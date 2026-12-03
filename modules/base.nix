@@ -49,9 +49,10 @@
     };
   };
 
+  # mkDefault: the Kubernetes kubelet module also sets ip_forward.
   boot.kernel.sysctl = {
-    "net.ipv4.ip_forward" = 1;
-    "net.ipv6.conf.all.forwarding" = 1;
+    "net.ipv4.ip_forward" = lib.mkDefault 1;
+    "net.ipv6.conf.all.forwarding" = lib.mkDefault 1;
     "net.ipv6.conf.default.accept_ra" = 2;
     "net.ipv6.conf.${vars.iface}.accept_ra" = 2;
   };
