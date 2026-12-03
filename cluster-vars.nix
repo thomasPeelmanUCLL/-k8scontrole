@@ -14,7 +14,7 @@ let
   };
 in {
   # Primary remote. Switching to GitHub = change this URL + Flux deploy key.
-  gitUrl = "ssh://git@git.iswleuven.be/CHANGE-ME/nixos-k8s-fleet.git";
+  gitUrl = "ssh://git@git.iswleuven.be/Pants/k8scontrole.git";
 
   iface = "ens3"; # confirmed on both nodes
   pods4 = "10.244.0.0/16";
