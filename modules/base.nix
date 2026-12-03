@@ -5,6 +5,9 @@
   networking.extraHosts = lib.concatStringsSep "\n"
     (lib.mapAttrsToList (n: h: "${h.ip4} ${n}") vars.hosts);
 
+  # Servers should not rotate source addresses (Flannel / kubelet nodeIp).
+  networking.tempAddresses = "disabled";
+
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   services.openssh.enable = true;
 
