@@ -1,0 +1,29 @@
+{ config, lib, pkgs, vars, host, ... }:
+let
+  api = "https://${vars.control.ip4}:6443";
+in
+{
+  services.kubernetes = {
+    package = pkgs.kubernetes;
+    roles = [ "node" ];
+    masterAddress = vars.control.name;
+    apiserverAddress = api;
+    easyCerts = true;
+
+    kubelet = {
+      nodeIp = "${host.ip4},${host.ip6}";
+      clusterDns = [ vars.dns4 ];
+      kubeconfig.server = api;
+    };
+
+    addons.dns.enable = false;
+  };
+
+  # Join once per node (token from the control node):
+  #   echo <TOKEN> | sudo nixos-kubernetes-node-join
+
+  assertions = [{
+    assertion = config.services.kubernetes.package.version == vars.k8sVersion;
+    message = "Targets Kubernetes ${vars.k8sVersion}; review before changing the package version.";
+  }];
+}

@@ -1,0 +1,10 @@
+# Thin wrapper: the real logic lives in flake.nix (checks build every host).
+check:
+  image: nixos/nix:latest
+  variables:
+    NIX_CONFIG: "experimental-features = nix-command flakes"
+  script:
+    - nix flake check --print-build-logs
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
