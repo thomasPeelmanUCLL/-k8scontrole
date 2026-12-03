@@ -3,20 +3,22 @@ let
     k8s-control-1 = {
       role = "control-plane";
       ip4 = "10.1.1.237";
-      # Stable (non-temporary) SLAAC address, verified with: ip -6 addr show ens3
-      ip6 = "2001:6a8:2880:1483:e632:18bb:42b5:3671";
+      # CloudStack-assigned IPv6 (EUI-64 from MAC 02:01:00:d6:00:23), set statically in modules/base.nix
+      ip6 = "2001:6a8:2880:1483:1:ff:fed6:23";
     };
     k8s-worker-1 = {
       role = "worker";
       ip4 = "10.1.1.71";
-      ip6 = "2001:6a8:2880:1483:7145:4d72:a74d:4a32";
+      # CloudStack-assigned IPv6 (EUI-64 from MAC 02:01:00:d6:00:24)
+      ip6 = "2001:6a8:2880:1483:1:ff:fed6:24";
     };
   };
 in {
-  # Primary remote. Switching to GitHub = change this URL + Flux deploy key.
-  gitUrl = "ssh://git@git.iswleuven.be/Pants/k8scontrole.git";
+  # Primary remote. SSH (port 22) is blocked from some networks, so HTTPS is the safe default.
+  gitUrl = "https://git.iswleuven.be/Pants/k8scontrole.git";
 
   iface = "ens3"; # confirmed on both nodes
+  ip6PrefixLength = 64;
   pods4 = "10.244.0.0/16";
   pods6 = "fd73:7ab4:1c90:100::/56";
   svc4 = "10.96.0.0/16";
