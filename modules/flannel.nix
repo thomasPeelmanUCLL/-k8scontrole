@@ -18,4 +18,8 @@
     };
   };
   systemd.services.flannel.environment.FLANNELD_IP_MASQ = "true";
+
+  # Pods must reach host services (API server via ClusterIP, DNS, kubelet).
+  # Without this, nixos-fw only accepts 6443 on the LAN interface.
+  networking.firewall.trustedInterfaces = [ "mynet" "flannel.1" "flannel-v6.1" ];
 }
