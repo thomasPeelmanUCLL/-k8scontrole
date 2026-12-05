@@ -1,0 +1,830 @@
+---
+# Source: cloudstack-csi/templates/csi-controller-sa.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudstack-csi-controller
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: cloudstack-csi/templates/csi-node-sa.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudstack-csi-node
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: cloudstack-csi/templates/syncer-rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudstack-csi-sc-syncer
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: cloudstack-csi/templates/csi-clusterrole.yaml
+# external Attacher
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-attacher-role
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csinodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["volumeattachments"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["volumeattachments/status"]
+    verbs: ["patch"]
+---
+# Source: cloudstack-csi/templates/csi-clusterrole.yaml
+# external Provisioner
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-provisioner-role
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "update"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list", "watch", "create", "update", "patch"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshots"]
+    verbs: ["get", "list"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshotcontents"]
+    verbs: ["get", "list"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csinodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["volumeattachments"]
+    verbs: ["get", "list", "watch"]
+---
+# Source: cloudstack-csi/templates/csi-clusterrole.yaml
+# external Resizer
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-resizer-role
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+rules:
+  # The following rule should be uncommented for plugins that require secrets
+  # for provisioning.
+  # - apiGroups: [""]
+  #   resources: ["secrets"]
+  #   verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims/status"]
+    verbs: ["patch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list", "watch", "create", "update", "patch"]
+---
+# Source: cloudstack-csi/templates/csi-node-clusterrole.yaml
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: cloudstack-csi-node-role
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["volumeattachments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csinodes"]
+    verbs: ["get"]
+---
+# Source: cloudstack-csi/templates/syncer-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: csi-sc-syncer-role
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["get", "create", "list", "update", "delete"]
+---
+# Source: cloudstack-csi/templates/csi-controller-clusterrolebinding.yaml
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-attacher-binding
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: cloudstack-csi-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: csi-attacher-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: cloudstack-csi/templates/csi-controller-clusterrolebinding.yaml
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-provisioner-binding
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: cloudstack-csi-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: csi-provisioner-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: cloudstack-csi/templates/csi-controller-clusterrolebinding.yaml
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-resizer-binding
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: cloudstack-csi-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: csi-resizer-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: cloudstack-csi/templates/csi-node-clusterrolebinding.yaml
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: cloudstack-csi-node-binding
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: cloudstack-csi-node
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: cloudstack-csi-node-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: cloudstack-csi/templates/syncer-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: csi-sc-syncer-binding
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: cloudstack-csi-sc-syncer
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: csi-sc-syncer-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: cloudstack-csi/templates/csi-controller-role-leases.yaml
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  namespace: kube-system
+  name: csi-leases-role
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "watch", "list", "delete", "update", "create"]
+---
+# Source: cloudstack-csi/templates/csi-controller-rolebinding-leases.yaml
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: csi-leases-rolebinding
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: cloudstack-csi-controller
+    namespace: kube-system
+roleRef:
+  kind: Role
+  name: csi-leases-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: cloudstack-csi/templates/csi-node-ds.yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cloudstack-csi-node
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+spec:
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: cloudstack-csi-node
+      app.kubernetes.io/name: cloudstack-csi
+      app.kubernetes.io/instance: csi
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 10%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: cloudstack-csi-node
+        app.kubernetes.io/name: cloudstack-csi
+        app.kubernetes.io/instance: csi
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+      serviceAccountName: cloudstack-csi-node
+      terminationGracePeriodSeconds: 30
+      priorityClassName: system-node-critical
+      tolerations:
+        - effect: NoSchedule
+          operator: Exists
+        - effect: NoExecute
+          operator: Exists
+          tolerationSeconds: 300
+      securityContext:
+        fsGroup: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        runAsUser: 0
+      containers:
+        - name: cloudstack-csi-node
+          image: "ghcr.io/cloudstack/cloudstack-csi-driver:3.0.0"
+          imagePullPolicy: IfNotPresent
+          args:
+            - node
+            - --endpoint=$(CSI_ENDPOINT)
+            - --cloudstack-config=$(CLOUD_CONFIG)
+            - --node-name=$(NODE_NAME)
+            - --logging-format=text
+            - --v=2
+          env:
+            - name: CSI_ENDPOINT
+              value: unix:///csi/csi.sock
+            - name: CLOUD_CONFIG
+              value: /etc/config/cloud-config
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            - name: kubelet-dir
+              mountPath: /var/lib/kubernetes
+              mountPropagation: "Bidirectional"
+            - name: plugin-dir
+              mountPath: /csi
+            - name: device-dir
+              mountPath: /dev
+            - name: cloud-config
+              mountPath: /etc/config
+            - name: ignition-dir
+              mountPath: /run/metadata
+          ports:
+            - name: healthz
+              containerPort: 9808
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: healthz
+            initialDelaySeconds: 10
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            privileged: true
+        - name: node-driver-registrar
+          image: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.10.1"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --csi-address=$(ADDRESS)
+            - --kubelet-registration-path=$(DRIVER_REG_SOCK_PATH)
+            - --health-port=9809
+            - --v=2
+          env:
+            - name: ADDRESS
+              value: /csi/csi.sock
+            - name: DRIVER_REG_SOCK_PATH
+              value: /var/lib/kubernetes/plugins/csi.cloudstack.apache.org/csi.sock
+          ports:
+            - containerPort: 9809
+              name: healthz
+          livenessProbe:
+            exec:
+              command:
+              - /csi-node-driver-registrar
+              - --kubelet-registration-path=$(DRIVER_REG_SOCK_PATH)
+              - --mode=kubelet-registration-probe
+            initialDelaySeconds: 30
+            periodSeconds: 90
+            timeoutSeconds: 15
+          volumeMounts:
+            - name: plugin-dir
+              mountPath: /csi
+            - name: registration-dir
+              mountPath: /registration
+            - name: probe-dir
+              mountPath: /var/lib/kubernetes/plugins/csi.cloudstack.apache.org/
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+        - name: liveness-probe
+          image: "registry.k8s.io/sig-storage/livenessprobe:v2.12.0"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --csi-address=/csi/csi.sock
+          volumeMounts:
+            - name: plugin-dir
+              mountPath: /csi
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: kubelet-dir
+          hostPath:
+            path: /var/lib/kubernetes
+            type: Directory
+        - name: plugin-dir
+          hostPath:
+            path: /var/lib/kubernetes/plugins/csi.cloudstack.apache.org/
+            type: DirectoryOrCreate
+        - name: registration-dir
+          hostPath:
+            path: /var/lib/kubernetes/plugins_registry/
+            type: Directory
+        - name: device-dir
+          hostPath:
+            path: /dev
+            type: Directory
+        - name: probe-dir
+          emptyDir: {}
+        - name: ignition-dir
+          hostPath:
+            path: /run/metadata
+            type: Directory
+        - name: cloud-config
+          secret:
+            secretName: cloudstack-secret
+---
+# Source: cloudstack-csi/templates/csi-controller-deploy.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudstack-csi-controller
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: cloudstack-csi-controller
+      app.kubernetes.io/name: cloudstack-csi
+      app.kubernetes.io/instance: csi
+  template:
+    metadata:
+      labels:
+        app: cloudstack-csi-controller
+        app.kubernetes.io/name: cloudstack-csi
+        app.kubernetes.io/instance: csi
+        helm.sh/chart: cloudstack-csi-3.0.2
+        app.kubernetes.io/version: "3.0.0"
+        app.kubernetes.io/component: csi-driver
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+      serviceAccount: cloudstack-csi-controller
+      priorityClassName: system-cluster-critical
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                - cloudstack-csi-controller
+            topologyKey: kubernetes.io/hostname
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+        - key: CriticalAddonsOnly
+          operator: Exists
+        - effect: NoExecute
+          operator: Exists
+          tolerationSeconds: 300
+      securityContext:
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: cloudstack-csi-controller
+          image: "ghcr.io/cloudstack/cloudstack-csi-driver:3.0.0"
+          imagePullPolicy: IfNotPresent
+          args:
+            - "controller"
+            - "--endpoint=$(CSI_ENDPOINT)"
+            - "--cloudstack-config=$(CLOUD_CONFIG)"
+            - "--logging-format=text"
+            - "--v=2"
+          env:
+            - name: CSI_ENDPOINT
+              value: unix:///var/lib/csi/sockets/pluginproxy/csi.sock
+            - name: CLOUD_CONFIG
+              value: /etc/config/cloud-config
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /var/lib/csi/sockets/pluginproxy/
+            - name: cloud-config
+              mountPath: /etc/config/
+          ports:
+            - containerPort: 9808
+              name: healthz
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: healthz
+            initialDelaySeconds: 10
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+        - name: external-provisioner
+          image: "registry.k8s.io/sig-storage/csi-provisioner:v5.0.1"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --timeout=60s
+            - --csi-address=$(ADDRESS)
+            - --v=2
+            - --feature-gates=Topology=true
+            - --extra-create-metadata
+            - --leader-election=true
+            - --default-fstype=ext4
+            - --kube-api-qps=20
+            - --kube-api-burst=100
+            - --worker-threads=100
+            - --retry-interval-max=30m
+            - --strict-topology
+          env:
+            - name: ADDRESS
+              value: /var/lib/csi/sockets/pluginproxy/csi.sock
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /var/lib/csi/sockets/pluginproxy/
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+        - name: external-attacher
+          image: "registry.k8s.io/sig-storage/csi-attacher:v4.6.1"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --timeout=60s
+            - --csi-address=$(ADDRESS)
+            - --v=2
+            - --leader-election=true
+            - --kube-api-qps=20
+            - --kube-api-burst=100
+            - --worker-threads=100
+            - --retry-interval-max=5m
+          env:
+            - name: ADDRESS
+              value: /var/lib/csi/sockets/pluginproxy/csi.sock
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /var/lib/csi/sockets/pluginproxy/
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+        - name: external-resizer
+          image: "registry.k8s.io/sig-storage/csi-resizer:v1.11.1"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --timeout=60s
+            - --csi-address=$(ADDRESS)
+            - --v=2
+            - --handle-volume-inuse-error=false
+            - --leader-election=true
+            - --kube-api-qps=20
+            - --kube-api-burst=100
+            - --workers=100
+            - --retry-interval-max=30m
+          env:
+            - name: ADDRESS
+              value: /var/lib/csi/sockets/pluginproxy/csi.sock
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /var/lib/csi/sockets/pluginproxy/
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+        - name: liveness-probe
+          image: "registry.k8s.io/sig-storage/livenessprobe:v2.12.0"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --csi-address=/csi/csi.sock
+          env:
+            - name: ADDRESS
+              value: /var/lib/csi/sockets/pluginproxy/csi.sock
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 40Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: socket-dir
+          emptyDir: {}
+        - name: cloud-config
+          secret:
+            secretName: cloudstack-secret
+---
+# Source: cloudstack-csi/templates/syncer-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cloudstack-csi-sc-syncer
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 60
+  template:
+    spec:
+      securityContext:
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+      serviceAccountName: cloudstack-csi-sc-syncer
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+        - effect: NoSchedule
+          key: node.kubernetes.io/not-ready
+          operator: Exists
+      nodeSelector:
+        kubernetes.io/os: linux
+      containers:
+        - image: "ghcr.io/cloudstack/cloudstack-csi-sc-syncer:3.0.0"
+          imagePullPolicy: IfNotPresent
+          name: cloudstack-csi-sc-syncer
+          args:
+            - "--cloudstackconfig=$(CLOUD_CONFIG)"
+            - "--kubeconfig=-"
+            - "--volumeExpansion=true"
+          env:
+            - name: CLOUD_CONFIG
+              value: /etc/config/cloud-config
+          volumeMounts:
+            - name: cloud-config
+              mountPath: /etc/config/
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: cloud-config
+          secret:
+            secretName: cloudstack-secret
+      restartPolicy: Never
+---
+# Source: cloudstack-csi/templates/csi-driver.yaml
+apiVersion: storage.k8s.io/v1
+kind: CSIDriver
+metadata:
+  name: csi.cloudstack.apache.org
+  labels:
+    app.kubernetes.io/name: cloudstack-csi
+    app.kubernetes.io/instance: csi
+    helm.sh/chart: cloudstack-csi-3.0.2
+    app.kubernetes.io/version: "3.0.0"
+    app.kubernetes.io/component: csi-driver
+    app.kubernetes.io/managed-by: Helm
+spec:
+  attachRequired: true
+  podInfoOnMount: false
+  # Supports only persistent volumes.
+  volumeLifecycleModes:
+    - Persistent
