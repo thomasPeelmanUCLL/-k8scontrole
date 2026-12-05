@@ -512,7 +512,7 @@ spec:
         - name: ignition-dir
           hostPath:
             path: /run/metadata
-            type: Directory
+            type: DirectoryOrCreate
         - name: cloud-config
           secret:
             secretName: cloudstack-secret
@@ -531,7 +531,7 @@ metadata:
     app.kubernetes.io/component: csi-driver
     app.kubernetes.io/managed-by: Helm
 spec:
-  replicas: 2
+  replicas: 1
   revisionHistoryLimit: 10
   strategy:
     rollingUpdate:
@@ -577,6 +577,12 @@ spec:
       tolerations:
         - effect: NoSchedule
           key: node-role.kubernetes.io/control-plane
+          operator: Exists
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/master
+          operator: Exists
+        - effect: NoSchedule
+          key: unschedulable
           operator: Exists
         - key: CriticalAddonsOnly
           operator: Exists
