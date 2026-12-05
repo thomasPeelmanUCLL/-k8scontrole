@@ -382,7 +382,7 @@ spec:
         runAsUser: 0
       containers:
         - name: cloudstack-csi-node
-          image: "ghcr.io/cloudstack/cloudstack-csi-driver:3.0.0"
+          image: "ghcr.io/cloudstack/cloudstack-csi-driver:main@sha256:298ed03e650150f006df91b0e17a9302a628a2a9a7cbecc6f13322ff956ae427"
           imagePullPolicy: IfNotPresent
           args:
             - node
@@ -597,7 +597,7 @@ spec:
         runAsUser: 65532
       containers:
         - name: cloudstack-csi-controller
-          image: "ghcr.io/cloudstack/cloudstack-csi-driver:3.0.0"
+          image: "ghcr.io/cloudstack/cloudstack-csi-driver:main@sha256:298ed03e650150f006df91b0e17a9302a628a2a9a7cbecc6f13322ff956ae427"
           imagePullPolicy: IfNotPresent
           args:
             - "controller"

@@ -1,5 +1,7 @@
 controller:
   replicaCount: 1
+  image:
+    tag: "main@sha256:298ed03e650150f006df91b0e17a9302a628a2a9a7cbecc6f13322ff956ae427"
   tolerations:
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
@@ -17,3 +19,5 @@ controller:
       tolerationSeconds: 300
 node:
   kubeletPath: /var/lib/kubernetes
+  image:
+    tag: "main@sha256:298ed03e650150f006df91b0e17a9302a628a2a9a7cbecc6f13322ff956ae427"
