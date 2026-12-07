@@ -22,6 +22,10 @@ spec:
         name: nginx
       service:
         type: NodePort
+        ipFamilyPolicy: RequireDualStack
+        ipFamilies:
+          - IPv4
+          - IPv6
         nodePorts:
           http: 31644
           https: 31079
