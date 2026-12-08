@@ -175,27 +175,42 @@ addressed for the intended availability and threat model:
 ## Calico clean-rebuild bootstrap
 
 The configured Calico version is 3.33.1, which is tested with Kubernetes 1.36.
-The first install must happen before Flux bootstrap because Flux cannot
-reconcile the Calico Helm releases until its controllers can run. From a
-trusted shell with API access and a cluster-admin kubeconfig, run these
-commands from the repository root:
+The control-plane configuration provides `kubectl` and Helm. The CRD chart is
+too large to store as a Helm release in Kubernetes' 1 MiB Secret limit, so
+Flux applies its rendered CRDs server-side from `infrastructure/calico-crds`.
+The first install must happen before Flux bootstrap because Flux cannot run
+until the CNI is installed. From a trusted shell with API access and a
+cluster-admin kubeconfig, run these commands from the repository root:
 
 ```sh
+kubectl apply --server-side --force-conflicts \
+  --field-manager=kustomize-controller -k infrastructure/calico-crds
 helm repo add projectcalico https://docs.tigera.io/calico/charts
 helm repo update
-helm upgrade --install calico-crds projectcalico/projectcalico.org.v3 \
-  --version v3.33.1 --namespace tigera-operator --create-namespace
 helm upgrade --install calico projectcalico/tigera-operator \
-  --version v3.33.1 --namespace tigera-operator \
+  --version v3.33.1 --namespace tigera-operator --create-namespace \
   --values infrastructure/calico/values.yaml
 ```
 
+The checked-in CRD manifest is rendered from the pinned chart. To update it
+when upgrading Calico, regenerate it with the Kubernetes 1.36 API version
+enabled, then validate the rendered Kustomize directory:
+
+```sh
+helm template calico-crds projectcalico/projectcalico.org.v3 \
+  --version v3.33.1 \
+  --api-versions admissionregistration.k8s.io/v1/MutatingAdmissionPolicy \
+  > infrastructure/calico-crds/projectcalico-crds.yaml
+kubectl kustomize infrastructure/calico-crds
+```
+
 Wait for Calico to become healthy and both node and IPv4/IPv6 connectivity
-checks to pass before bootstrapping Flux. The Helm release names and settings
-match the Flux HelmReleases, allowing Flux to take over their reconciliation.
-This branch's Flux source points to `feat/calico-dual-stack` so it can reconcile
-these resources. Do not apply this CNI change to the existing Flannel cluster;
-rebuild the cluster with the new NixOS configuration first.
+checks to pass before bootstrapping Flux. Flux reconciles the CRDs through a
+dedicated Kustomization before the infrastructure Kustomization, and adopts
+the `calico` Helm release. This branch's Flux source points to
+`feat/calico-dual-stack` so it can reconcile these resources. Do not apply this
+CNI change to the existing Flannel cluster; rebuild the cluster with the new
+NixOS configuration first.
 
 ## Validation
 

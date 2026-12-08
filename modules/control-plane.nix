@@ -4,7 +4,7 @@ let
   svc = "${vars.svc4},${vars.svc6}";
 in
 {
-  environment.systemPackages = [ pkgs.kubectl ];
+  environment.systemPackages = [ pkgs.kubectl pkgs.kubernetes-helm ];
 
   services.kubernetes = {
     package = pkgs.kubernetes;
