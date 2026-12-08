@@ -2,6 +2,9 @@ installation:
   enabled: true
   kubeletVolumePluginPath: "None"
   controlPlaneReplicas: 1
+  cni:
+    binDir: /var/lib/cni/bin
+    confDir: /var/lib/cni/net.d
   calicoNetwork:
     bgp: Disabled
     nodeAddressAutodetectionV4:

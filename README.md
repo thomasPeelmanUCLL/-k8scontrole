@@ -217,6 +217,12 @@ the `calico` Helm release. This branch's Flux source points to
 CNI change to the existing Flannel cluster; rebuild the cluster with the new
 NixOS configuration first.
 
+Calico's CNI binaries and config use `/var/lib/cni/bin` and
+`/var/lib/cni/net.d`, matching the containerd configuration. The NixOS kubelet
+startup script clears `/opt/cni/bin`, and NixOS manages `/etc/cni/net.d`; using
+separate paths keeps Calico's CNI installation intact across kubelet restarts
+and NixOS activations.
+
 ## Validation
 
 Build and check the declared NixOS configurations with:
