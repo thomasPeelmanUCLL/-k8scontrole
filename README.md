@@ -49,8 +49,11 @@ the full dual-stack CNI for a clean rebuild, replacing Flannel and enabling
 Kubernetes NetworkPolicy enforcement when policies are defined. This has not
 been deployed or validated against CloudStack. See the
 [Calico dual-stack documentation](https://docs.tigera.io/calico/latest/networking/ipam/ipv6).
-The CloudStack cloud-controller-manager and CSI driver provide CloudStack
-integration and storage.
+CloudStack CCM and CSI manifests are retained under `infrastructure/cloudstack`
+but are not enabled by default. Kubernetes and Calico do not need CloudStack
+API credentials; enable these integrations only if workloads need
+CloudStack-managed load balancers or persistent volumes. Check externally
+sourced applications for storage requirements before enabling the CSI driver.
 
 Ingress NGINX is configured as a dual-stack `NodePort` service. The configured
 ports are `31644` (HTTP) and `31079` (HTTPS); a load balancer or other network
@@ -92,9 +95,10 @@ used as an internal backend.
   cluster.
 - The `shores-of-ebaria` application is sourced from its own public GitHub
   repository, separately from this cluster repository.
-- Flux references a `flux-system` source credential, and the CloudStack
-  controller references a `cloudstack-secret`. Those Secrets are not defined
-  in this repository and must be provisioned separately.
+- Flux references a `flux-system` source credential, which is not defined in
+  this repository and must be provisioned separately. CloudStack credentials
+  are not needed while CCM and CSI are disabled; if enabled, provision
+  `cloudstack-secret` in `kube-system` outside Git.
 
 Adding a NixOS node requires a `hosts` entry in `cluster-vars.nix` and a
 `hosts/<name>/hardware-configuration.nix` file. A Kubernetes node must also be
@@ -154,10 +158,10 @@ addressed for the intended availability and threat model:
   snapshot schedule, retention policy, or tested restore procedure is
   configured here. VM snapshots alone are not a complete etcd and
   persistent-volume backup strategy; that remains a production-readiness gap.
-  The current CSI manifests do not include the VolumeSnapshot controller,
-  CRDs, or a VolumeSnapshotClass; CSI volume snapshots would need to be
-  configured and validated separately. CloudStack snapshots may also share the
-  provider failure domain.
+  If CloudStack CSI is enabled, its manifests do not include the
+  VolumeSnapshot controller, CRDs, or a VolumeSnapshotClass; CSI volume
+  snapshots would need to be configured and validated separately. CloudStack
+  snapshots may also share the provider failure domain.
 - **Operations and isolation:** Calico 3.33.1 is configured in Flux as the
   full dual-stack CNI and replaces Flannel in the NixOS host configuration.
   This is a clean-rebuild target, not a live migration; the existing cluster is

@@ -3,7 +3,5 @@ kind: Kustomization
 resources:
   - calico
   - calico-helmrepository.yaml
-  - cloudstack/ccm.yaml
-  - cloudstack/csi.yaml
   - coredns.yaml
   - ingress-nginx
