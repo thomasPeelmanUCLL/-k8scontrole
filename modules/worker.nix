@@ -9,6 +9,7 @@ in
     masterAddress = vars.control.name;
     apiserverAddress = api;
     easyCerts = true;
+    clusterCidr = "${vars.pods4},${vars.pods6}";
 
     kubelet = {
       nodeIp = "${host.ip4},${host.ip6}";
