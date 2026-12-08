@@ -123,10 +123,11 @@ addressed for the intended availability and threat model:
   configured yet; trust distribution, expiry monitoring, and renewal still
   need design. Kubernetes certificates are separate from website TLS at NPM.
 - **Network access:** [`modules/firewall.nix`](./modules/firewall.nix) allows
-  Kubernetes and Calico VXLAN ports on the node interface and has a TODO to
-  restrict sources. Review host and CloudStack network rules together. Calico
-  pod interfaces are trusted by the host firewall to preserve pod-to-host
-  access; configure Calico host-endpoint policy before tightening this trust.
+  Kubernetes and Calico Typha (TCP 5473) and VXLAN (UDP 4789) ports on the node
+  interface and has a TODO to restrict sources. Review host and CloudStack
+  network rules together. The host firewall trusts Calico pod interfaces to
+  preserve pod-to-host access; configure Calico host-endpoint policy before
+  tightening this trust.
   The selected direction is a per-source
   allowlist. The NPM instance's private IPv4 address has been identified, but
   the administrator/VPN source and exact node-network ranges still need
