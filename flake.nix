@@ -14,7 +14,7 @@
         modules = [
           ./modules/base.nix
           ./modules/firewall.nix
-          ./modules/flannel.nix
+          ./modules/calico.nix
           (./modules + "/${host.role}.nix")
         ] ++ nixpkgs.lib.optional (builtins.pathExists (hw name)) (hw name);
       };

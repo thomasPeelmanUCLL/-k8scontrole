@@ -1,0 +1,18 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: calico-crds
+  namespace: tigera-operator
+spec:
+  interval: 30m
+  releaseName: calico-crds
+  install:
+    createNamespace: true
+  chart:
+    spec:
+      chart: projectcalico.org.v3
+      version: "v3.33.1"
+      sourceRef:
+        kind: HelmRepository
+        name: calico
+        namespace: flux-system

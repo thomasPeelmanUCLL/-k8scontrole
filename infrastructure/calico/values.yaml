@@ -1,0 +1,27 @@
+installation:
+  enabled: true
+  kubeletVolumePluginPath: "None"
+  controlPlaneReplicas: 1
+  calicoNetwork:
+    bgp: Disabled
+    nodeAddressAutodetectionV4:
+      interface: ens3
+    nodeAddressAutodetectionV6:
+      interface: ens3
+    ipPools:
+      - cidr: 10.244.0.0/16
+        blockSize: 26
+        encapsulation: VXLAN
+        natOutgoing: Enabled
+        nodeSelector: all()
+      - cidr: fd73:7ab4:1c90:100::/56
+        blockSize: 122
+        encapsulation: VXLAN
+        natOutgoing: Enabled
+        nodeSelector: all()
+apiServer:
+  enabled: false
+goldmane:
+  enabled: false
+whisker:
+  enabled: false
