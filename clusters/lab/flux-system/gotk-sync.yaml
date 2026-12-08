@@ -8,7 +8,7 @@ metadata:
 spec:
   interval: 1m0s
   ref:
-    branch: main
+    branch: feat/calico-dual-stack
   secretRef:
     name: flux-system
   url: https://git.iswleuven.be/Pants/k8scontrole.git

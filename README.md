@@ -193,8 +193,9 @@ helm upgrade --install calico projectcalico/tigera-operator \
 Wait for Calico to become healthy and both node and IPv4/IPv6 connectivity
 checks to pass before bootstrapping Flux. The Helm release names and settings
 match the Flux HelmReleases, allowing Flux to take over their reconciliation.
-Do not apply this CNI change to the existing Flannel cluster; rebuild the
-cluster with the new NixOS configuration first.
+This branch's Flux source points to `feat/calico-dual-stack` so it can reconcile
+these resources. Do not apply this CNI change to the existing Flannel cluster;
+rebuild the cluster with the new NixOS configuration first.
 
 ## Validation
 
