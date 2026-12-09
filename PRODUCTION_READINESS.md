@@ -74,14 +74,22 @@ rotation before replacing the current setup.
 
 ### 4. Network exposure and firewall allowlists
 
-**Status:** node firewall rules still need source restrictions. A VPN/admin
-source range and stable private API DNS name are not configured.
+**Status:** source-specific NixOS host rules are configured in
+`modules/firewall.nix` for the two current nodes. API `6443` and CFSSL `8888`
+are restricted to node IPv4 addresses; kubelet `10250` is restricted to the
+control-plane node addresses; Typha `5473` and VXLAN `4789` are restricted to
+the current node addresses for both families. MobaXterm SSH is unchanged.
+These host rules have not yet been applied and validated on the nodes. No VPN
+or direct administrator API source is configured, so direct remote `kubectl`
+must wait until an admin/VPN range is chosen. A stable private API DNS name is
+also not configured. Metrics Server traffic is not included in the kubelet
+allowlist; add its verified source path on TCP `10250` when deploying it.
 
-Inventory actual node, NPM, VPN, and administrator source ranges. Restrict
-Kubernetes API `6443` to cluster nodes and the VPN/admin network; restrict
-CFSSL `8888` to cluster nodes. Review Calico Typha TCP `5473`, VXLAN UDP `4789`,
-and ingress NodePorts `31644`/`31079` together with CloudStack security rules.
-Do not expose the API publicly. Configure a stable private API DNS alias and
+Verify the host rules on both nodes and review CloudStack security rules for
+ingress NodePorts `31644`/`31079`. The reported NPM source addresses are
+`10.1.1.3` (IPv4) and `2001:6a8:2880:1483:1:ff:fed6:e` (IPv6); permit only the
+sources and address families actually used by NPM. Keep the API private.
+Configure a stable private API DNS alias when VPN access is designed, then
 include it in the replacement API certificate.
 
 **Benefit:** narrows reachable control-plane and node services.
