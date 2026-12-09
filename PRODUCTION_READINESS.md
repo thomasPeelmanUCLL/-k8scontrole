@@ -163,17 +163,18 @@ provider-specific behavior; validate before enabling.
 ### 10. Headlamp access model
 
 **Status:** deployed by Flux at revision `e435783` using chart `0.46.0`. The
-Headlamp pod is Ready behind ClusterIP `10.96.110.76:80`; no Ingress exists.
-The Helm values use the built-in read-only `view` ClusterRole, disable Helm
-operations and shared service-account authentication, and keep the Service
-internal. The desired public hostname is `headlamp.iswleuven.be`, but
-publishing it through NPM is deferred.
+Helm values use the built-in read-only `view` ClusterRole and disable Helm
+operations and shared service-account authentication. A temporary Ingress for
+`headlamp.iswleuven.be` is being prepared. The operator reports that NPM has an
+Access List and HTTPS, DNS points to NPM, and TCP NodePort `31644` is restricted
+to NPM's private IP `10.1.1.3`.
 
 Use per-user Kubernetes credentials or OIDC so the API server enforces each
-user's RBAC. Before publishing the hostname, require HTTPS and NPM
-Access-List/SSO protection, and restrict ingress NodePort `31644` at the
-firewall to the NPM source. Do not rely on a Kubernetes token as a perimeter
-control, and do not publish an unauthenticated administrative UI.
+user's RBAC. NPM should proxy HTTP to worker `10.1.1.71`, NodePort `31644`, with
+its Access List enabled and TLS terminated at NPM. Do not rely on a Kubernetes
+token as a perimeter control or publish an unauthenticated administrative UI.
+To turn off the temporary route, remove the NPM proxy host and
+`apps/headlamp-ingress.yaml`, then push; Flux pruning removes the Ingress.
 
 **Benefit:** convenient cluster inspection and operations.
 **Tradeoff:** a reachable dashboard expands the attack surface; service-account
