@@ -170,15 +170,16 @@ List and HTTPS, DNS points to NPM, and TCP NodePort `31644` is restricted to
 NPM's private IP `10.1.1.3`.
 
 The current UI login uses the Headlamp service account's short-lived,
-read-only token. An explicit ClusterRole adds only `get`/`list` access to
-`nodes` and `pods` in `metrics.k8s.io` for the metrics views. For multiple users
-or administrative actions, use per-user Kubernetes credentials or OIDC so the
-API server enforces each user's RBAC. NPM proxies HTTP to worker
-`10.1.1.71:31644`, with its Access List enabled and TLS terminated at NPM. Do
-not rely on a Kubernetes token as a perimeter control or publish an
-unauthenticated administrative UI. To turn off the temporary route, remove the
-NPM proxy host and `apps/headlamp-ingress.yaml`, then push; Flux pruning removes
-the Ingress.
+read-only token. Metrics Server is not installed, so the `metrics.k8s.io` API
+and CPU/memory metrics in Headlamp are unavailable. Do not enable insecure
+kubelet TLS as a workaround; configure trusted kubelet serving certificates
+before adding Metrics Server if those metrics are needed. For multiple users or
+administrative actions, use per-user Kubernetes credentials or OIDC so the API
+server enforces each user's RBAC. NPM proxies HTTP to worker `10.1.1.71:31644`,
+with its Access List enabled and TLS terminated at NPM. Do not rely on a
+Kubernetes token as a perimeter control or publish an unauthenticated
+administrative UI. To turn off the temporary route, remove the NPM proxy host
+and `apps/headlamp-ingress.yaml`, then push; Flux pruning removes the Ingress.
 
 **Benefit:** convenient cluster inspection and operations.
 **Tradeoff:** a reachable dashboard expands the attack surface; service-account
@@ -188,9 +189,11 @@ permissions and ingress/authentication must be designed before exposing it.
 
 1. Replace the temporary Headlamp service-account login with per-user identity
    before expanding access to other users or granting write privileges.
-2. Define backup coverage and test a restore.
-3. Inventory application/storage and network dependencies.
-4. Add monitoring and external alerting.
-5. Apply network and firewall restrictions incrementally.
-6. Design PKI and control-plane HA, then schedule the required migration.
-7. Re-run dual-stack, restore, and failure-mode tests before production use.
+2. Configure trusted kubelet serving certificates before deploying Metrics
+   Server, if CPU/memory metrics or metrics-based autoscaling are needed.
+3. Define backup coverage and test a restore.
+4. Inventory application/storage and network dependencies.
+5. Add monitoring and external alerting.
+6. Apply network and firewall restrictions incrementally.
+7. Design PKI and control-plane HA, then schedule the required migration.
+8. Re-run dual-stack, restore, and failure-mode tests before production use.

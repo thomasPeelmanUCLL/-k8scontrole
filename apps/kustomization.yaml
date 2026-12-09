@@ -3,5 +3,4 @@ kind: Kustomization
 resources:
   - headlamp.yaml
   - headlamp-ingress.yaml
-  - headlamp-rbac.yaml
   - shores-of-ebaria-source.yaml
