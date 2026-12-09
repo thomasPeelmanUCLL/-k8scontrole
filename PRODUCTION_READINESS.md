@@ -162,10 +162,11 @@ provider-specific behavior; validate before enabling.
 
 ### 10. Headlamp access model
 
-**Status:** deployment is being prepared as an internal-only Flux HelmRelease
-using chart `0.46.0`, a ClusterIP Service, the built-in read-only `view`
-ClusterRole, disabled Helm operations, and no shared service-account
-authentication. The desired public hostname is `headlamp.iswleuven.be`, but
+**Status:** deployed by Flux at revision `e435783` using chart `0.46.0`. The
+Headlamp pod is Ready behind ClusterIP `10.96.110.76:80`; no Ingress exists.
+The Helm values use the built-in read-only `view` ClusterRole, disable Helm
+operations and shared service-account authentication, and keep the Service
+internal. The desired public hostname is `headlamp.iswleuven.be`, but
 publishing it through NPM is deferred.
 
 Use per-user Kubernetes credentials or OIDC so the API server enforces each
