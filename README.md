@@ -3,8 +3,9 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: Flannel on the existing cluster; Calico dual-stack is configured for a
-  clean rebuild.
+- CNI: Calico 3.33.1 dual-stack is active on both lab nodes. The cluster still
+  has outstanding production-hardening work; see
+  [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
 - GitOps: Flux, one path per cluster under `clusters/`.
 - Updates: Renovate (runs on the primary only).
 
@@ -43,11 +44,11 @@ HA design has not yet been validated or implemented.
 
 The cluster uses IPv4 and IPv6 pod and service ranges defined in
 [`cluster-vars.nix`](./cluster-vars.nix). Node IPv4 addresses are obtained by
-DHCP; node IPv6 addresses are configured statically. Flannel provides pod
-networking on the existing cluster. The repository now configures Calico as
-the full dual-stack CNI for a clean rebuild, replacing Flannel and enabling
-Kubernetes NetworkPolicy enforcement when policies are defined. This has not
-been deployed or validated against CloudStack. See the
+DHCP; node IPv6 addresses are configured statically. Calico is the active
+dual-stack CNI, and IPv4/IPv6 pod and Service connectivity has been tested.
+Calico enables Kubernetes NetworkPolicy enforcement, but no workload policies
+are defined yet. The cluster still needs CloudStack routing, firewall, and MTU
+validation. See the
 [Calico dual-stack documentation](https://docs.tigera.io/calico/latest/networking/ipam/ipv6).
 CloudStack CCM and CSI manifests are retained under `infrastructure/cloudstack`
 but are not enabled by default. Kubernetes and Calico do not need CloudStack
@@ -162,16 +163,13 @@ addressed for the intended availability and threat model:
   VolumeSnapshot controller, CRDs, or a VolumeSnapshotClass; CSI volume
   snapshots would need to be configured and validated separately. CloudStack
   snapshots may also share the provider failure domain.
-- **Operations and isolation:** Calico 3.33.1 is configured in Flux as the
-  full dual-stack CNI and replaces Flannel in the NixOS host configuration.
-  This is a clean-rebuild target, not a live migration; the existing cluster is
-  still running Flannel. No workload NetworkPolicy objects have been defined,
-  so installing Calico alone will not isolate workloads. Before cutover,
-  validate the existing pod/service CIDRs, CloudStack routing, node IPv6
-  forwarding, kernel VXLAN support, firewall rules, and MTU; then test
-  pod-to-pod and service traffic over both IPv4 and IPv6, plus policy
-  enforcement. Establish monitoring, incident response, and workload isolation
-  before relying on the cluster for important workloads.
+- **Operations and isolation:** Calico 3.33.1 is active and reconciled by Flux.
+  CNI files are configured under `/var/lib/cni` to survive NixOS kubelet
+  cleanup. No workload NetworkPolicy objects have been defined, so Calico alone
+  does not isolate workloads. Re-run dual-stack smoke tests after changes, and
+  validate CloudStack routing, node IPv6 forwarding, kernel VXLAN support,
+  firewall rules, and MTU. Establish monitoring, incident response, and
+  workload isolation before relying on the cluster for important workloads.
 - **Monitoring decision:** run Prometheus/Grafana in-cluster for metrics.
   This is not configured yet. Discord is the selected chat notification
   destination, but the webhook is not configured. No external uptime monitor
@@ -214,8 +212,8 @@ checks to pass before bootstrapping Flux. Flux reconciles the CRDs through a
 dedicated Kustomization before the infrastructure Kustomization, and adopts
 the `calico` Helm release. This branch's Flux source points to
 `feat/calico-dual-stack` so it can reconcile these resources. Do not apply this
-CNI change to the existing Flannel cluster; rebuild the cluster with the new
-NixOS configuration first.
+CNI change to a separate cluster still running Flannel without planning and
+testing a clean rebuild.
 
 The kubelet uses the `kube-dns` Service IP, and CoreDNS is managed by Flux
 under `infrastructure`. Bootstrap CoreDNS before Flux so the source controller

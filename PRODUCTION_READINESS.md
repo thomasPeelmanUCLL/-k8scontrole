@@ -1,0 +1,190 @@
+# Production-readiness worklist
+
+This document tracks the remaining work for the `lab` Kubernetes cluster. It
+is a worklist, not a production-readiness certification.
+
+Last verified: 2026-12-09
+
+## Verified baseline
+
+- Two NixOS 26.05 nodes run Kubernetes 1.36.3: one control-plane and one
+  schedulable worker. Both nodes were Ready after the CNI path fix and NixOS
+  rebuilds.
+- Calico 3.33.1 dual-stack is active. Its CNI binaries and config use
+  `/var/lib/cni/bin` and `/var/lib/cni/net.d`, avoiding NixOS kubelet cleanup
+  paths.
+- Calico node, Typha, and kube-controller pods were Ready after both node
+  rebuilds. IPv4 and IPv6 pod and Service connectivity had passed earlier
+  smoke tests; repeat those tests as part of future change validation.
+- CoreDNS was bootstrapped before Flux could resolve the Git host, then
+  reconciled from Git. Both CoreDNS pods and the `kube-dns` Service were Ready.
+- Flux's source and `apps`, `calico-crds`, `infrastructure`, and root
+  Kustomizations were Ready at commit `31f1124`.
+- CloudStack CCM and CSI remain disabled by default. They are not required for
+  Kubernetes or Calico; enable them only for a chosen CloudStack integration.
+
+## Remaining work
+
+### 1. Backups and restore
+
+**Status:** CloudStack VM snapshots were selected, but no schedule, retention
+policy, off-site copy, or restore drill is configured.
+
+Define backup coverage for etcd/Kubernetes state and application persistent
+data, with retention, encryption, failure-domain separation, RPO/RTO, and
+documented restore steps. VM snapshots alone may not provide a consistent,
+independent backup of etcd and volumes. If CloudStack CSI is enabled, configure
+and test its snapshot controller, CRDs, and VolumeSnapshotClass separately.
+
+**Benefit:** limits data loss and gives a measured recovery path.
+**Tradeoff:** consumes storage and requires recurring restore tests and
+operational ownership.
+
+### 2. Availability and capacity
+
+**Status:** one control-plane is a management single point of failure; one
+worker hosts the workloads and currently carries the CoreDNS, Flux, and ingress
+pods.
+
+Design failure domains and placement together. A second worker improves
+workload capacity and worker resilience, but does not remove the control-plane
+single point of failure. A three-control-plane target needs a stable API VIP or
+load balancer, a supported etcd/control-plane join procedure, and replacement
+of the current `easyCerts` configuration. Two control-plane nodes alone do not
+provide a safe etcd quorum.
+
+**Benefit:** reduces downtime from node failures.
+**Tradeoff:** requires more CloudStack resources and careful sequencing;
+control-plane HA also requires a PKI and API-endpoint redesign.
+
+### 3. PKI and certificate lifecycle
+
+**Status:** the NixOS Kubernetes `easyCerts` option is still used.
+
+Design and implement an offline root CA, a supported online issuing CA, trust
+distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
+The selected direction is `sops-nix` for host certificate delivery, with age
+identities and private keys kept outside Git. Keep the root signing key offline.
+The HA control-plane design must use a supported PKI approach rather than
+extending `easyCerts`.
+
+**Benefit:** explicit trust boundaries and controllable renewal.
+**Tradeoff:** certificate mistakes can interrupt API access; test issuance and
+rotation before replacing the current setup.
+
+### 4. Network exposure and firewall allowlists
+
+**Status:** node firewall rules still need source restrictions. A VPN/admin
+source range and stable private API DNS name are not configured.
+
+Inventory actual node, NPM, VPN, and administrator source ranges. Restrict
+Kubernetes API `6443` to cluster nodes and the VPN/admin network; restrict
+CFSSL `8888` to cluster nodes. Review Calico Typha TCP `5473`, VXLAN UDP `4789`,
+and ingress NodePorts `31644`/`31079` together with CloudStack security rules.
+Do not expose the API publicly. Configure a stable private API DNS alias and
+include it in the replacement API certificate.
+
+**Benefit:** narrows reachable control-plane and node services.
+**Tradeoff:** an incorrect allowlist can lock out administration or break
+cluster networking; validate rules from each required source before enforcing.
+
+### 5. Workload and host-endpoint policy
+
+**Status:** no workload NetworkPolicy objects are defined. Calico being
+installed does not isolate workloads. Calico pod interfaces are trusted by the
+host firewall; host-endpoint policy is not yet configured.
+
+Inventory application traffic and dependencies, then introduce default-deny
+and explicit allow policies in stages. Include DNS, ingress, monitoring,
+control-plane, and required egress. Define and test host-endpoint policy before
+removing the trusted-interface exception.
+
+**Benefit:** reduces lateral movement and limits accidental exposure.
+**Tradeoff:** incomplete rules can break DNS, app dependencies, health checks,
+or node/control-plane traffic. Apply incrementally with recovery access.
+
+### 6. Secrets and credential rotation
+
+**Status:** the Flux Git credential is provisioned out-of-band. SOPS/age and
+`sops-nix` are not configured. CloudStack credentials are not needed while CCM
+and CSI remain disabled.
+
+Configure SOPS with age-encrypted Kubernetes secrets and `sops-nix` for NixOS
+host secrets. Document initial bootstrap, key recovery, deploy-token rotation,
+and revocation. Never commit plaintext secrets or age private keys.
+
+**Benefit:** repeatable, auditable secret delivery without plaintext Git
+secrets.
+**Tradeoff:** key loss or incorrect decryption configuration can block
+deployments; securely back up recovery material and test rotation.
+
+### 7. Monitoring and incident response
+
+**Status:** Prometheus/Grafana are selected but not deployed. Discord is the
+selected notification destination, but no webhook is configured. No external
+uptime monitor is selected.
+
+Define node, control-plane, etcd, CNI, storage, ingress, certificate-expiry,
+and workload alerts. Route critical alerts outside the cluster and document
+who responds and how to recover if the cluster is unavailable.
+
+**Benefit:** improves detection and diagnosis.
+**Tradeoff:** consumes resources and needs maintenance; in-cluster-only alerts
+cannot report a total cluster outage.
+
+### 8. CloudStack and dual-stack validation
+
+**Status:** pod and Service connectivity has been tested over both IP families,
+but provider routing, firewalls, and MTU still need explicit validation.
+
+Verify IPv4/IPv6 forwarding, node routes, VXLAN UDP `4789`, Typha TCP `5473`,
+MTU/fragmentation behavior, and ingress reachability across nodes and from the
+NPM network. Retest after provider or CNI changes.
+
+**Benefit:** catches provider-specific failures before important workloads
+depend on the cluster.
+**Tradeoff:** requires access to CloudStack/network configuration and testing
+from representative paths.
+
+### 9. External edge, storage, and application recovery
+
+**Status:** Nginx Proxy Manager is external to this repository and is a
+potential single point of failure. CloudStack CCM/CSI are disabled. The
+application storage and recovery requirements have not been fully inventoried.
+
+Confirm NPM upstreams, TLS, allowed sources, and recovery/backup. Inventory
+application PVC and data requirements before enabling CSI or selecting another
+storage path. Document application restore and dependency ordering.
+
+**Benefit:** makes the complete user-facing and data path recoverable.
+**Tradeoff:** provider-managed load balancing or storage adds cost and
+provider-specific behavior; validate before enabling.
+
+### 10. Headlamp access model
+
+**Status:** deployment is being prepared as an internal-only Flux HelmRelease
+using chart `0.46.0`, a ClusterIP Service, the built-in read-only `view`
+ClusterRole, disabled Helm operations, and no shared service-account
+authentication. The desired public hostname is `headlamp.iswleuven.be`, but
+publishing it through NPM is deferred.
+
+Use per-user Kubernetes credentials or OIDC so the API server enforces each
+user's RBAC. Before publishing the hostname, require HTTPS and NPM
+Access-List/SSO protection, and restrict ingress NodePort `31644` at the
+firewall to the NPM source. Do not rely on a Kubernetes token as a perimeter
+control, and do not publish an unauthenticated administrative UI.
+
+**Benefit:** convenient cluster inspection and operations.
+**Tradeoff:** a reachable dashboard expands the attack surface; service-account
+permissions and ingress/authentication must be designed before exposing it.
+
+## Suggested order
+
+1. Deploy Headlamp internally with least privilege; publish only after NPM
+   authentication and source restrictions are verified.
+2. Define backup coverage and test a restore.
+3. Inventory application/storage and network dependencies.
+4. Add monitoring and external alerting.
+5. Apply network and firewall restrictions incrementally.
+6. Design PKI and control-plane HA, then schedule the required migration.
+7. Re-run dual-stack, restore, and failure-mode tests before production use.
