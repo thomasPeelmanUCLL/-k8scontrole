@@ -79,18 +79,23 @@ rotation before replacing the current setup.
 are restricted to node IPv4 addresses; kubelet `10250` is restricted to the
 control-plane node addresses; Typha `5473` and VXLAN `4789` are restricted to
 the current node addresses for both families. MobaXterm SSH is unchanged.
-These host rules have not yet been applied and validated on the nodes. No VPN
-or direct administrator API source is configured, so direct remote `kubectl`
-must wait until an admin/VPN range is chosen. A stable private API DNS name is
-also not configured. Metrics Server traffic is not included in the kubelet
-allowlist; add its verified source path on TCP `10250` when deploying it.
+These host rules are applied on both nodes; the operator confirmed nodes and
+pods remained healthy after switching. No VPN or direct administrator API
+source is configured, so direct remote `kubectl` must wait until an admin/VPN
+range is chosen. A stable private API DNS name is also not configured. Metrics
+Server traffic is not included in the kubelet allowlist; add its verified
+source path on TCP `10250` when deploying it.
 
-Verify the host rules on both nodes and review CloudStack security rules for
-ingress NodePorts `31644`/`31079`. The reported NPM source addresses are
-`10.1.1.3` (IPv4) and `2001:6a8:2880:1483:1:ff:fed6:e` (IPv6); permit only the
-sources and address families actually used by NPM. Keep the API private.
-Configure a stable private API DNS alias when VPN access is designed, then
-include it in the replacement API certificate.
+CloudStack review found an all-source TCP `6443` firewall rule on the public
+Source NAT IP, but no matching port-forward entry; remove that unused allow
+rule. Public SSH forwards on ports `1222` and `1223` target the control-plane
+and worker from `0.0.0.0/0`; these are being retained temporarily, but should
+be restricted to an admin/VPN source before production. Public TCP `80`/`443`
+forward to NPM as intended. The current NPM upstream is HTTP over the private
+network to worker `10.1.1.71:31644`, so no public NodePort forward is needed;
+the reported NPM IPv4 source is `10.1.1.3`. Keep the API private. Configure a
+stable private API DNS alias when VPN access is designed, then include it in
+the replacement API certificate.
 
 **Benefit:** narrows reachable control-plane and node services.
 **Tradeoff:** an incorrect allowlist can lock out administration or break

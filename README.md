@@ -130,16 +130,19 @@ addressed for the intended availability and threat model:
 - **Network access:** [`modules/firewall.nix`](./modules/firewall.nix) now
   source-restricts Kubernetes API (`6443`), CFSSL (`8888`), kubelet (`10250`),
   Calico Typha (`5473`), and VXLAN (`4789`) traffic to the current node
-  addresses. The control-plane API is not open to direct administrator access;
-  MobaXterm SSH access remains available, and remote `kubectl` over VPN is a
-  later task. New nodes must be added to `cluster-vars.nix` before they can use
-  these services. The host firewall still trusts Calico pod interfaces; define
-  Calico host-endpoint policy before tightening that trust. Kubernetes
-  NodePorts are forwarded traffic and must be restricted in CloudStack security
-  rules, not by these host input rules. The reported NPM addresses are
-  `10.1.1.3` (IPv4) and `2001:6a8:2880:1483:1:ff:fed6:e` (IPv6); verify the
-  CloudStack NodePort rules allow only the address families and sources that
-  NPM actually uses. Do not expose the API publicly.
+  addresses and is applied on both nodes. The control-plane API is not open to
+  direct administrator access; MobaXterm SSH access remains available, and
+  remote `kubectl` over VPN is a later task. New nodes must be added to
+  `cluster-vars.nix` before they can use these services. The host firewall
+  still trusts Calico pod interfaces; define Calico host-endpoint policy before
+  tightening that trust. Kubernetes NodePorts are forwarded traffic and must
+  be restricted in CloudStack security rules, not by these host input rules.
+  The current NPM upstream is HTTP over the private network to worker
+  `10.1.1.71:31644`; no public NodePort forward is needed. The reported NPM
+  IPv4 address is `10.1.1.3`. A public CloudStack TCP `6443` allow rule has no
+  corresponding port forward and should be removed. Public SSH forwards on
+  ports `1222`/`1223` currently allow `0.0.0.0/0`; restrict these to an
+  administrator/VPN source before production. Do not expose the API publicly.
   The VPN implementation and address range are not configured. Use a stable
   private DNS alias for the API, initially resolving to the single
   control-plane and later to the HA endpoint; the DNS name and HA endpoint are
