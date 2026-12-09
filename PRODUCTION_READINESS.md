@@ -165,16 +165,20 @@ provider-specific behavior; validate before enabling.
 **Status:** deployed by Flux at revision `e435783` using chart `0.46.0`. The
 Helm values use the built-in read-only `view` ClusterRole and disable Helm
 operations and shared service-account authentication. A temporary Ingress for
-`headlamp.iswleuven.be` is being prepared. The operator reports that NPM has an
-Access List and HTTPS, DNS points to NPM, and TCP NodePort `31644` is restricted
-to NPM's private IP `10.1.1.3`.
+`headlamp.iswleuven.be` is active. The operator reports that NPM has an Access
+List and HTTPS, DNS points to NPM, and TCP NodePort `31644` is restricted to
+NPM's private IP `10.1.1.3`.
 
-Use per-user Kubernetes credentials or OIDC so the API server enforces each
-user's RBAC. NPM should proxy HTTP to worker `10.1.1.71`, NodePort `31644`, with
-its Access List enabled and TLS terminated at NPM. Do not rely on a Kubernetes
-token as a perimeter control or publish an unauthenticated administrative UI.
-To turn off the temporary route, remove the NPM proxy host and
-`apps/headlamp-ingress.yaml`, then push; Flux pruning removes the Ingress.
+The current UI login uses the Headlamp service account's short-lived,
+read-only token. An explicit ClusterRole adds only `get`/`list` access to
+`nodes` and `pods` in `metrics.k8s.io` for the metrics views. For multiple users
+or administrative actions, use per-user Kubernetes credentials or OIDC so the
+API server enforces each user's RBAC. NPM proxies HTTP to worker
+`10.1.1.71:31644`, with its Access List enabled and TLS terminated at NPM. Do
+not rely on a Kubernetes token as a perimeter control or publish an
+unauthenticated administrative UI. To turn off the temporary route, remove the
+NPM proxy host and `apps/headlamp-ingress.yaml`, then push; Flux pruning removes
+the Ingress.
 
 **Benefit:** convenient cluster inspection and operations.
 **Tradeoff:** a reachable dashboard expands the attack surface; service-account
@@ -182,8 +186,8 @@ permissions and ingress/authentication must be designed before exposing it.
 
 ## Suggested order
 
-1. Deploy Headlamp internally with least privilege; publish only after NPM
-   authentication and source restrictions are verified.
+1. Replace the temporary Headlamp service-account login with per-user identity
+   before expanding access to other users or granting write privileges.
 2. Define backup coverage and test a restore.
 3. Inventory application/storage and network dependencies.
 4. Add monitoring and external alerting.
