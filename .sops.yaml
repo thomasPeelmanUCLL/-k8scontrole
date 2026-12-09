@@ -1,0 +1,5 @@
+creation_rules:
+  - path_regex: ^secrets/nixos/k8s-control-1\.yaml$
+    age: age12nk604a9e57x2p22r0ec2pyv20mwd4sz29nkyz3h7sq3vvrwu33s0f5n7v
+  - path_regex: ^secrets/nixos/k8s-worker-1\.yaml$
+    age: age1gtyfmsvf0ypmhalrj8l6cyh2pwrgadejg9m5fs7sn0pysur0qamsm7t0lf

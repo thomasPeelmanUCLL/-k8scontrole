@@ -6,6 +6,8 @@ in
 {
   environment.systemPackages = [ pkgs.kubectl pkgs.kubernetes-helm ];
 
+  sops.age.keyFile = "/var/lib/sops-nix/key.txt";
+
   services.kubernetes = {
     package = pkgs.kubernetes;
     roles = [ "master" ];

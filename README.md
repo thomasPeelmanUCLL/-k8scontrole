@@ -121,12 +121,13 @@ addressed for the intended availability and threat model:
   an intentionally managed certificate authority and rotation process before
   production use. The selected direction is to replace `easyCerts` during a
   clean rebuild with a private cluster CA whose root remains offline; this is
-  not configured yet. Host certificate delivery is planned through
-  `sops-nix` with a dedicated age identity per host. The issuing/intermediate
-  CA will be online under the offline root, using NixOS CFSSL/certmgr on the
-  control-plane for the initial single-control-plane stage. This is not
-  configured yet; trust distribution, expiry monitoring, and renewal still
-  need design. Kubernetes certificates are separate from website TLS at NPM.
+  not configured yet. The `sops-nix` module and per-host age identity paths are
+  configured for future NixOS host secrets; no certificate secrets are
+  provisioned yet. The issuing/intermediate CA will be online under the offline
+  root, using NixOS CFSSL/certmgr on the control-plane for the initial
+  single-control-plane stage. Trust distribution, expiry monitoring, renewal,
+  and recovery still need design. Kubernetes certificates are separate from
+  website TLS at NPM.
 - **Network access:** [`modules/firewall.nix`](./modules/firewall.nix) now
   source-restricts Kubernetes API (`6443`), CFSSL (`8888`), kubelet (`10250`),
   Calico Typha (`5473`), and VXLAN (`4789`) traffic to the current node
@@ -139,10 +140,13 @@ addressed for the intended availability and threat model:
   be restricted in CloudStack security rules, not by these host input rules.
   The current NPM upstream is HTTP over the private network to worker
   `10.1.1.71:31644`; no public NodePort forward is needed. The reported NPM
-  IPv4 address is `10.1.1.3`. A public CloudStack TCP `6443` allow rule has no
-  corresponding port forward and should be removed. Public SSH forwards on
+  IPv4 address is `10.1.1.3`. A public CloudStack TCP `6443` allow rule is
+  reported to serve another service; its owner and traffic path are not yet
+  verified. Do not remove it until that dependency is identified, and restrict
+  its source to the required network before production. Public SSH forwards on
   ports `1222`/`1223` currently allow `0.0.0.0/0`; restrict these to an
-  administrator/VPN source before production. Do not expose the API publicly.
+  administrator/VPN source before production. Do not expose the Kubernetes API
+  publicly.
   The VPN implementation and address range are not configured. Use a stable
   private DNS alias for the API, initially resolving to the single
   control-plane and later to the HA endpoint; the DNS name and HA endpoint are
@@ -151,15 +155,19 @@ addressed for the intended availability and threat model:
   VPN/admin network. Restrict the CFSSL issuer port (`8888`) to cluster nodes;
   it must not be exposed publicly.
 - **Secrets:** the credentials referenced by Flux and the CloudStack
-  controller are not currently defined in this repository. Until SOPS is
-  configured, provision them separately and document their secure rotation;
-  do not commit plaintext credentials.
+  controller are not currently defined in this repository. SOPS transport
+  plumbing is configured, but no encrypted secret files or Flux SOPS
+  decryption are configured yet. Continue provisioning credentials separately
+  until those are implemented; do not commit plaintext credentials.
 - **Secrets decision:** target SOPS with age-encrypted manifests for
   Kubernetes secrets and `sops-nix` for NixOS host secrets, including
-  certificates. These are not configured yet. Keep age private keys outside
-  Git, use a dedicated age identity per host, protect and back them up securely,
-  and provision the initial Flux source credential through a separate secure
-  bootstrap process. The private CA root signing key must remain offline.
+  certificates. The `sops-nix` module uses a dedicated key path on each host;
+  [`.sops.yaml`](./.sops.yaml) defines host-specific recipients. Both new
+  identities are root-only and have encrypted password-manager backups. The
+  worker's pre-existing key has unknown provenance, so it is preserved but not
+  trusted or used. Do not commit private keys or plaintext secrets. Provision
+  the initial Flux source credential through a separate secure bootstrap
+  process. The private CA root signing key must remain offline.
 - **Backups:** CloudStack VM/instance snapshots are selected for now, but no
   snapshot schedule, retention policy, or tested restore procedure is
   configured here. VM snapshots alone are not a complete etcd and

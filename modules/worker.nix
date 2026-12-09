@@ -3,6 +3,8 @@ let
   api = "https://${vars.control.ip4}:6443";
 in
 {
+  sops.age.keyFile = "/var/lib/sops-nix/k8s-worker-1-key.txt";
+
   services.kubernetes = {
     package = pkgs.kubernetes;
     roles = [ "node" ];

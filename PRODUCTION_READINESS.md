@@ -59,14 +59,19 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 
 ### 3. PKI and certificate lifecycle
 
-**Status:** the NixOS Kubernetes `easyCerts` option is still used.
+**Status:** the NixOS Kubernetes `easyCerts` option is still used. The
+`sops-nix` module and per-host age key paths are configured, but no certificate
+secrets or replacement PKI are deployed.
 
 Design and implement an offline root CA, a supported online issuing CA, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
 The selected direction is `sops-nix` for host certificate delivery, with age
-identities and private keys kept outside Git. Keep the root signing key offline.
-The HA control-plane design must use a supported PKI approach rather than
-extending `easyCerts`.
+identities and private keys kept outside Git. `.sops.yaml` currently trusts the
+new per-host identities, with encrypted backups in the operator's password
+manager. The worker's pre-existing identity has unknown provenance and is
+preserved but not trusted or used. Keep the root signing key offline. The HA
+control-plane design must use a supported PKI approach rather than extending
+`easyCerts`.
 
 **Benefit:** explicit trust boundaries and controllable renewal.
 **Tradeoff:** certificate mistakes can interrupt API access; test issuance and
@@ -87,15 +92,18 @@ Server traffic is not included in the kubelet allowlist; add its verified
 source path on TCP `10250` when deploying it.
 
 CloudStack review found an all-source TCP `6443` firewall rule on the public
-Source NAT IP, but no matching port-forward entry; remove that unused allow
-rule. Public SSH forwards on ports `1222` and `1223` target the control-plane
-and worker from `0.0.0.0/0`; these are being retained temporarily, but should
-be restricted to an admin/VPN source before production. Public TCP `80`/`443`
+Source NAT IP. The operator reports another service uses it, so do not remove
+it until its owner and traffic path are identified. No matching port-forward
+appears in the provided list; check other CloudStack forwarding/load-balancing
+configuration and restrict the rule to its required source when known. Public
+SSH forwards on ports `1222` and `1223` target the control-plane and worker
+from `0.0.0.0/0`; these are being retained temporarily, but should be
+restricted to an admin/VPN source before production. Public TCP `80`/`443`
 forward to NPM as intended. The current NPM upstream is HTTP over the private
 network to worker `10.1.1.71:31644`, so no public NodePort forward is needed;
-the reported NPM IPv4 source is `10.1.1.3`. Keep the API private. Configure a
-stable private API DNS alias when VPN access is designed, then include it in
-the replacement API certificate.
+the reported NPM IPv4 source is `10.1.1.3`. Keep the Kubernetes API private.
+Configure a stable private API DNS alias when VPN access is designed, then
+include it in the replacement API certificate.
 
 **Benefit:** narrows reachable control-plane and node services.
 **Tradeoff:** an incorrect allowlist can lock out administration or break
@@ -118,13 +126,18 @@ or node/control-plane traffic. Apply incrementally with recovery access.
 
 ### 6. Secrets and credential rotation
 
-**Status:** the Flux Git credential is provisioned out-of-band. SOPS/age and
-`sops-nix` are not configured. CloudStack credentials are not needed while CCM
-and CSI remain disabled.
+**Status:** the Flux Git credential is provisioned out-of-band. The
+`sops-nix` NixOS module, host key paths, and host-specific age encryption rules
+are configured, and the new host identities have encrypted password-manager
+backups. The worker's pre-existing key remains untouched and unused because
+its provenance is unknown. No encrypted secrets or Flux SOPS decryption are
+configured.
+CloudStack credentials are not needed while CCM and CSI remain disabled.
 
-Configure SOPS with age-encrypted Kubernetes secrets and `sops-nix` for NixOS
-host secrets. Document initial bootstrap, key recovery, deploy-token rotation,
-and revocation. Never commit plaintext secrets or age private keys.
+Add encrypted NixOS host secrets and configure Flux decryption for
+age-encrypted Kubernetes secrets. Test key recovery, document deploy-token
+rotation and revocation, and never commit plaintext secrets or age private
+keys.
 
 **Benefit:** repeatable, auditable secret delivery without plaintext Git
 secrets.
