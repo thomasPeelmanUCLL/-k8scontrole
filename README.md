@@ -217,6 +217,17 @@ the `calico` Helm release. This branch's Flux source points to
 CNI change to the existing Flannel cluster; rebuild the cluster with the new
 NixOS configuration first.
 
+The kubelet uses the `kube-dns` Service IP, and CoreDNS is managed by Flux
+under `infrastructure`. Bootstrap CoreDNS before Flux so the source controller
+can resolve the Git repository hostname. Apply the same manifest that Flux
+will later reconcile:
+
+```sh
+kubectl apply --server-side --force-conflicts \
+  --field-manager=kustomize-controller -f infrastructure/coredns.yaml
+kubectl rollout status deployment/coredns -n kube-system --timeout=180s
+```
+
 Calico's CNI binaries and config use `/var/lib/cni/bin` and
 `/var/lib/cni/net.d`, matching the containerd configuration. The NixOS kubelet
 startup script clears `/opt/cni/bin`, and NixOS manages `/etc/cni/net.d`; using

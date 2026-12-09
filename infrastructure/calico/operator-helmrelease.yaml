@@ -6,8 +6,6 @@ metadata:
 spec:
   interval: 30m
   releaseName: calico
-  dependsOn:
-    - name: calico-crds
   install:
     createNamespace: true
   chart:
