@@ -33,6 +33,13 @@ in {
   k8sVersion = "1.36.3";
 
   inherit hosts;
+  # Staged only; this host is not included in the active flake configurations.
+  plannedControlPlanes = {
+    k8s-control-2 = {
+      ip4 = "10.1.1.178";
+      ip6 = "2001:6a8:2880:1483:1:ff:fed6:29";
+    };
+  };
   # Current single-control-plane endpoint. Replace with the private HA endpoint
   # and DNS name before adding more control-plane hosts.
   apiEndpoint = {

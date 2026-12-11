@@ -40,7 +40,8 @@ clusters. Before adding control-plane nodes, establish a stable private API
 endpoint and replace the cluster-wide `easyCerts` configuration with a
 supported PKI/control-plane design.
 Three control-plane nodes are needed for safe etcd quorum; two alone do not
-provide HA. See the
+provide HA. Control-plane 2's metadata and hardware file are staged, but it is
+not part of the active flake configurations. See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and
