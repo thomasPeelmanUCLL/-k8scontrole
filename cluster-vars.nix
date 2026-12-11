@@ -12,12 +12,17 @@ let
       # CloudStack-assigned IPv6 (EUI-64 from MAC 02:01:00:d6:00:24)
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:24";
     };
+    k8s-worker-2 = {
+      role = "worker";
+      ip4 = "10.1.1.154";
+      ip6 = "2001:6a8:2880:1483:1:ff:fed6:28";
+    };
   };
 in {
   # Primary remote. SSH (port 22) is blocked from some networks, so HTTPS is the safe default.
   gitUrl = "https://git.iswleuven.be/Pants/k8scontrole.git";
 
-  iface = "ens3"; # confirmed on both nodes
+  iface = "ens3"; # default interface confirmed on existing nodes
   ip6PrefixLength = 64;
   pods4 = "10.244.0.0/16";
   pods6 = "fd73:7ab4:1c90:100::/56";

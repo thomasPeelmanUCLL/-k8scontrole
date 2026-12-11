@@ -11,12 +11,15 @@ NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 ## Current cluster
 
-The `lab` cluster currently has two NixOS machines:
+The `lab` cluster currently has two active NixOS machines. A third node
+configuration is prepared in this repository but still needs provisioning and
+joining:
 
 | Node | Role | Scheduling |
 | --- | --- | --- |
 | `k8s-control-1` | Kubernetes control plane | Marked unschedulable |
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
+| `k8s-worker-2` | Kubernetes worker | Configured; not yet joined |
 
 This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
@@ -24,18 +27,18 @@ the worker makes workloads unschedulable or unavailable.
 
 The intended capacity progression is:
 
-1. Keep the current one-control-plane, one-worker cluster while hardening it.
-2. Add a second worker for workload capacity and worker-level redundancy.
-3. Grow to three control-plane nodes and two workers for a control-plane HA
+1. Provision and join `k8s-worker-2` for additional workload capacity and
+   worker-level redundancy while hardening the cluster.
+2. Grow to three control-plane nodes and two workers for a control-plane HA
    target.
 
-The first two stages still have a single control-plane failure point. Before
-stage 3, validate the Kubernetes distribution's multi-control-plane/etcd
-procedure and establish a stable API endpoint in front of the control-plane
-nodes; the current configuration points clients at the single control-plane
-IPv4 address. The NixOS Kubernetes `easyCerts` setup does not support
-multi-master clusters, so stage 3 requires replacing it with a supported
-HA-capable PKI/control-plane design, not just adding two hosts. See the
+The cluster still has a single control-plane failure point until the HA stage
+is completed. Before adding control-plane nodes, validate the Kubernetes
+distribution's multi-control-plane/etcd procedure and establish a stable API
+endpoint in front of the control-plane nodes; clients currently use the single
+control-plane IPv4 address. The NixOS Kubernetes `easyCerts` setup does not
+support multi-master clusters, so the HA target requires replacing it with a
+supported PKI/control-plane design, not just adding two hosts. See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and

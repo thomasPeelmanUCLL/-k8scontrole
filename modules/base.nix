@@ -1,4 +1,7 @@
 { lib, pkgs, vars, name, host, ... }:
+let
+  iface = host.iface or vars.iface;
+in
 {
   networking.hostName = name;
   networking.extraHosts = lib.concatStringsSep "\n"
@@ -17,8 +20,8 @@
   networking.useNetworkd = true;
   networking.useDHCP = false;
   networking.networkmanager.enable = false;
-  systemd.network.networks."10-${vars.iface}" = {
-    matchConfig.Name = vars.iface;
+  systemd.network.networks."10-${iface}" = {
+    matchConfig.Name = iface;
     address = [ "${host.ip6}/${toString vars.ip6PrefixLength}" ];
     networkConfig = {
       DHCP = "ipv4";
@@ -54,7 +57,7 @@
     "net.ipv4.ip_forward" = lib.mkDefault 1;
     "net.ipv6.conf.all.forwarding" = lib.mkDefault 1;
     "net.ipv6.conf.default.accept_ra" = 2;
-    "net.ipv6.conf.${vars.iface}.accept_ra" = 2;
+    "net.ipv6.conf.${iface}.accept_ra" = 2;
   };
 
   system.stateVersion = "26.05";

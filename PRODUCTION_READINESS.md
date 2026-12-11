@@ -18,10 +18,17 @@ Last verified: 2026-12-09
   smoke tests; repeat those tests as part of future change validation.
 - CoreDNS was bootstrapped before Flux could resolve the Git host, then
   reconciled from Git. Both CoreDNS pods and the `kube-dns` Service were Ready.
-- Flux's source and `apps`, `calico-crds`, `infrastructure`, and root
-  Kustomizations were Ready at commit `31f1124`.
+- Following the service-account signing-key recovery on 2026-12-09, both nodes
+  were `Ready`; all Calico pods and all four Flux controllers were `1/1`.
+  Flux's `apps`, `calico-crds`, `infrastructure`, and root Kustomizations and
+  both GitRepositories were Ready. The cluster source was at
+  `feat/calico-dual-stack@sha1:76811d58a9c167d09947979c47c7872ee8bfdfd8`;
+  the application source was at
+  `main@sha1:7268c639a4739c01d45df933ac424eef535adebe`.
 - CloudStack CCM and CSI remain disabled by default. They are not required for
   Kubernetes or Calico; enable them only for a chosen CloudStack integration.
+- `k8s-worker-2` is now defined in the NixOS flake, but it has not yet been
+  provisioned or joined; the live cluster still has one schedulable worker.
 
 ## Remaining work
 
@@ -46,12 +53,12 @@ operational ownership.
 worker hosts the workloads and currently carries the CoreDNS, Flux, and ingress
 pods.
 
-Design failure domains and placement together. A second worker improves
-workload capacity and worker resilience, but does not remove the control-plane
-single point of failure. A three-control-plane target needs a stable API VIP or
-load balancer, a supported etcd/control-plane join procedure, and replacement
-of the current `easyCerts` configuration. Two control-plane nodes alone do not
-provide a safe etcd quorum.
+Provision and join the configured second worker to improve workload capacity
+and worker resilience, but note that this does not remove the control-plane
+single point of failure. Design failure domains and placement together. A
+three-control-plane target needs a stable API VIP or load balancer, a supported
+etcd/control-plane join procedure, and replacement of the current `easyCerts`
+configuration. Two control-plane nodes alone do not provide a safe etcd quorum.
 
 **Benefit:** reduces downtime from node failures.
 **Tradeoff:** requires more CloudStack resources and careful sequencing;
