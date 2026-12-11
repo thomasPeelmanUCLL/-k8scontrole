@@ -1,6 +1,8 @@
-{ config, lib, pkgs, vars, host, ... }:
+{ config, lib, pkgs, vars, host, name, ... }:
 let
-  c = vars.control;
+  api = vars.apiEndpoint;
+  controlPlaneHosts = builtins.attrValues
+    (lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts);
   svc = "${vars.svc4},${vars.svc6}";
 in
 {
@@ -11,28 +13,30 @@ in
   services.kubernetes = {
     package = pkgs.kubernetes;
     roles = [ "master" ];
-    masterAddress = c.name;
-    apiserverAddress = "https://${c.ip4}:6443";
+    masterAddress = api.host;
+    apiserverAddress = "https://${api.address}:${toString api.port}";
     # Lab convenience only; replace with proper PKI before production.
     easyCerts = true;
     clusterCidr = "${vars.pods4},${vars.pods6}";
 
     apiserver = {
-      bindAddress = c.ip4;
-      advertiseAddress = c.ip4;
-      securePort = 6443;
+      bindAddress = host.ip4;
+      advertiseAddress = host.ip4;
+      securePort = api.port;
       serviceClusterIpRange = svc;
       runtimeConfig = "";
       allowPrivileged = true;
-      extraSANs = [ c.name c.ip4 c.ip6 vars.svcApi6 ];
+      extraSANs = lib.unique [
+        api.host api.address name host.ip4 host.ip6 vars.svcApi6
+      ];
     };
 
     controllerManager.extraOpts =
       "--service-cluster-ip-range=${svc} --node-cidr-mask-size-ipv4=24 --node-cidr-mask-size-ipv6=64";
 
     kubelet = {
-      address = c.ip4;
-      nodeIp = "${c.ip4},${c.ip6}";
+      address = host.ip4;
+      nodeIp = "${host.ip4},${host.ip6}";
       clusterDns = [ vars.dns4 ];
       unschedulable = true;
     };
@@ -41,10 +45,18 @@ in
     addons.dns.enable = false;
   };
 
-  services.cfssl.address = lib.mkForce c.ip4;
+  services.cfssl.address = lib.mkForce host.ip4;
 
-  assertions = [{
-    assertion = config.services.kubernetes.package.version == vars.k8sVersion;
-    message = "Targets Kubernetes ${vars.k8sVersion}; review before changing the package version.";
-  }];
+  assertions = [
+    {
+      assertion =
+        builtins.length controlPlaneHosts == 1
+        || !config.services.kubernetes.easyCerts;
+      message = "Multiple control-plane hosts require replacing easyCerts with a validated HA PKI first.";
+    }
+    {
+      assertion = config.services.kubernetes.package.version == vars.k8sVersion;
+      message = "Targets Kubernetes ${vars.k8sVersion}; review before changing the package version.";
+    }
+  ];
 }

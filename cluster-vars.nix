@@ -33,5 +33,11 @@ in {
   k8sVersion = "1.36.3";
 
   inherit hosts;
-  control = hosts.k8s-control-1 // { name = "k8s-control-1"; };
+  # Current single-control-plane endpoint. Replace with the private HA endpoint
+  # and DNS name before adding more control-plane hosts.
+  apiEndpoint = {
+    host = "k8s-control-1";
+    address = hosts.k8s-control-1.ip4;
+    port = 6443;
+  };
 }

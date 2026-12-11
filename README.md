@@ -3,42 +3,44 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: Calico 3.33.1 dual-stack is active on both lab nodes. The cluster still
-  has outstanding production-hardening work; see
+- CNI: Calico 3.33.1 dual-stack is active on all three lab nodes. The cluster
+  still has outstanding production-hardening work; see
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
 - GitOps: Flux, one path per cluster under `clusters/`.
 - Updates: Renovate (runs on the primary only).
 
 ## Current cluster
 
-The `lab` cluster currently has two active NixOS machines. A third node
-configuration is prepared in this repository but still needs provisioning and
-joining:
+The `lab` cluster currently has three active NixOS machines:
 
 | Node | Role | Scheduling |
 | --- | --- | --- |
 | `k8s-control-1` | Kubernetes control plane | Marked unschedulable |
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
-| `k8s-worker-2` | Kubernetes worker | Configured; not yet joined |
+| `k8s-worker-2` | Kubernetes worker | Runs application workloads |
 
 This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
-the worker makes workloads unschedulable or unavailable.
+either worker reduces workload capacity and may make workloads unavailable.
 
 The intended capacity progression is:
 
-1. Provision and join `k8s-worker-2` for additional workload capacity and
-   worker-level redundancy while hardening the cluster.
-2. Grow to three control-plane nodes and two workers for a control-plane HA
-   target.
+1. Keep the one-control-plane, two-worker cluster while choosing and validating
+   a private API endpoint and HA-capable PKI.
+2. Grow to three control-plane nodes and two workers after the endpoint,
+   certificate, and etcd procedures are ready.
 
-The cluster still has a single control-plane failure point until the HA stage
-is completed. Before adding control-plane nodes, validate the Kubernetes
-distribution's multi-control-plane/etcd procedure and establish a stable API
-endpoint in front of the control-plane nodes; clients currently use the single
-control-plane IPv4 address. The NixOS Kubernetes `easyCerts` setup does not
-support multi-master clusters, so the HA target requires replacing it with a
-supported PKI/control-plane design, not just adding two hosts. See the
+The cluster still has a single control-plane failure point. The shared API
+endpoint is centralized in `cluster-vars.nix`, but currently points directly
+to control 1 (`10.1.1.237`); no private VIP or DNS name has been selected. The
+control-plane definitions now bind to each host's own addresses, and kubelet
+firewall rules derive from the declared control-plane hosts. This is groundwork
+only: the NixOS Kubernetes `easyCerts` setup does not support multi-master
+clusters. Before adding control-plane nodes, establish a stable private API
+endpoint and replace the cluster-wide `easyCerts` configuration with a
+supported PKI/control-plane design.
+Three control-plane nodes are needed for safe etcd quorum; two alone do not
+provide HA. See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and
@@ -115,7 +117,7 @@ recovery procedure.
 Treat the current configuration as a lab setup until the following are
 addressed for the intended availability and threat model:
 
-- **Availability:** there is one control-plane node and one schedulable worker.
+- **Availability:** there is one control-plane node and two schedulable workers.
   Additional nodes alone do not provide HA; control-plane quorum, placement,
   failure domains, and ingress availability must be designed together.
 - **Certificates:** the control-plane uses the NixOS Kubernetes module's
@@ -134,8 +136,8 @@ addressed for the intended availability and threat model:
 - **Network access:** [`modules/firewall.nix`](./modules/firewall.nix) now
   source-restricts Kubernetes API (`6443`), CFSSL (`8888`), kubelet (`10250`),
   Calico Typha (`5473`), and VXLAN (`4789`) traffic to the current node
-  addresses and is applied on both nodes. The control-plane API is not open to
-  direct administrator access; MobaXterm SSH access remains available, and
+  addresses and is applied on all three nodes. The control-plane API is not
+  open to direct administrator access; MobaXterm SSH access remains available, and
   remote `kubectl` over VPN is a later task. New nodes must be added to
   `cluster-vars.nix` before they can use these services. The host firewall
   still trusts Calico pod interfaces; define Calico host-endpoint policy before

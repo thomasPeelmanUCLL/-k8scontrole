@@ -1,6 +1,8 @@
 { config, lib, vars, host, ... }:
 let
   peers = builtins.attrValues vars.hosts;
+  controlPlanes = builtins.attrValues
+    (lib.filterAttrs (_: peer: peer.role == "control-plane") vars.hosts);
   iface = host.iface or vars.iface;
 
   ipv4PeerRules = lib.concatMapStringsSep "\n" (peer: ''
@@ -13,10 +15,10 @@ let
     ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p udp --dport 4789 -j nixos-fw-accept
   '') peers;
 
-  kubeletRules = ''
-    iptables -A nixos-fw -i ${iface} -s ${vars.control.ip4} -p tcp --dport 10250 -j nixos-fw-accept
-    ip6tables -A nixos-fw -i ${iface} -s ${vars.control.ip6} -p tcp --dport 10250 -j nixos-fw-accept
-  '';
+  kubeletRules = lib.concatMapStringsSep "\n" (peer: ''
+    iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 10250 -j nixos-fw-accept
+    ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p tcp --dport 10250 -j nixos-fw-accept
+  '') controlPlanes;
 
   controlPlaneRules = lib.optionalString (host.role == "control-plane")
     (lib.concatMapStringsSep "\n" (peer: ''

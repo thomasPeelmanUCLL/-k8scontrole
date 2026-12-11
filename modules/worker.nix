@@ -1,6 +1,7 @@
 { config, lib, pkgs, vars, host, name, ... }:
 let
-  api = "https://${vars.control.ip4}:6443";
+  endpoint = vars.apiEndpoint;
+  api = "https://${endpoint.address}:${toString endpoint.port}";
 in
 {
   sops.age.keyFile = "/var/lib/sops-nix/${name}-key.txt";
@@ -8,7 +9,7 @@ in
   services.kubernetes = {
     package = pkgs.kubernetes;
     roles = [ "node" ];
-    masterAddress = vars.control.name;
+    masterAddress = endpoint.host;
     apiserverAddress = api;
     easyCerts = true;
     clusterCidr = "${vars.pods4},${vars.pods6}";

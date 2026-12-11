@@ -3,13 +3,12 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last verified: 2026-12-09
+Last verified: 2026-12-11
 
 ## Verified baseline
 
-- Two NixOS 26.05 nodes run Kubernetes 1.36.3: one control-plane and one
-  schedulable worker. Both nodes were Ready after the CNI path fix and NixOS
-  rebuilds.
+- Three NixOS 26.05 nodes run Kubernetes 1.36.3: one control-plane and two
+  schedulable workers. All three were `Ready` on 2026-12-11.
 - Calico 3.33.1 dual-stack is active. Its CNI binaries and config use
   `/var/lib/cni/bin` and `/var/lib/cni/net.d`, avoiding NixOS kubelet cleanup
   paths.
@@ -27,8 +26,7 @@ Last verified: 2026-12-09
   `main@sha1:7268c639a4739c01d45df933ac424eef535adebe`.
 - CloudStack CCM and CSI remain disabled by default. They are not required for
   Kubernetes or Calico; enable them only for a chosen CloudStack integration.
-- `k8s-worker-2` is now defined in the NixOS flake, but it has not yet been
-  provisioned or joined; the live cluster still has one schedulable worker.
+- `k8s-worker-2` was provisioned and joined on 2026-12-11.
 
 ## Remaining work
 
@@ -49,16 +47,22 @@ operational ownership.
 
 ### 2. Availability and capacity
 
-**Status:** one control-plane is a management single point of failure; one
-worker hosts the workloads and currently carries the CoreDNS, Flux, and ingress
-pods.
+**Status:** one control-plane remains a management single point of failure;
+the cluster has two schedulable workers.
 
-Provision and join the configured second worker to improve workload capacity
-and worker resilience, but note that this does not remove the control-plane
-single point of failure. Design failure domains and placement together. A
-three-control-plane target needs a stable API VIP or load balancer, a supported
-etcd/control-plane join procedure, and replacement of the current `easyCerts`
-configuration. Two control-plane nodes alone do not provide a safe etcd quorum.
+The API endpoint is centralized in `cluster-vars.nix` but still points directly
+to control 1 (`10.1.1.237`). The NixOS definitions bind each control-plane API
+server to its host address, and kubelet firewall rules are derived from all
+declared control-plane hosts. This is groundwork, not an HA deployment:
+`easyCerts` remains enabled, no private API VIP or DNS name is selected, and
+control-plane 2 and 3 have not been provisioned.
+
+Before adding another control-plane host, obtain a stable private endpoint
+reachable on the current isolated network, choose and validate the replacement
+PKI to replace the cluster-wide `easyCerts` configuration, and document the
+supported etcd/control-plane join and recovery procedure. Then provision three
+control-plane nodes total and test loss/recovery of one member. Two
+control-plane nodes alone do not provide a safe etcd quorum.
 
 **Benefit:** reduces downtime from node failures.
 **Tradeoff:** requires more CloudStack resources and careful sequencing;
@@ -87,12 +91,12 @@ rotation before replacing the current setup.
 ### 4. Network exposure and firewall allowlists
 
 **Status:** source-specific NixOS host rules are configured in
-`modules/firewall.nix` for the two current nodes. API `6443` and CFSSL `8888`
+`modules/firewall.nix` for the three current nodes. API `6443` and CFSSL `8888`
 are restricted to node IPv4 addresses; kubelet `10250` is restricted to the
 control-plane node addresses; Typha `5473` and VXLAN `4789` are restricted to
 the current node addresses for both families. MobaXterm SSH is unchanged.
-These host rules are applied on both nodes; the operator confirmed nodes and
-pods remained healthy after switching. No VPN or direct administrator API
+These host rules are applied on all three nodes; the operator confirmed nodes
+and pods remained healthy after switching. No VPN or direct administrator API
 source is configured, so direct remote `kubectl` must wait until an admin/VPN
 range is chosen. A stable private API DNS name is also not configured. Metrics
 Server traffic is not included in the kubelet allowlist; add its verified
