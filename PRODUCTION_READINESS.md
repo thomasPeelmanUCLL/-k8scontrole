@@ -55,9 +55,9 @@ to control 1 (`10.1.1.237`). The NixOS definitions bind each control-plane API
 server to its host address, and kubelet firewall rules are derived from all
 declared control-plane hosts. This is groundwork, not an HA deployment:
 `easyCerts` remains enabled, no private API VIP or DNS name is selected, and
-control-plane 2 is not registered in the active host list. Its address metadata
-is staged in `plannedControlPlanes`, and its hardware configuration is stored
-under `hosts/k8s-control-2/`; control-plane 3 has not been provisioned.
+control-plane 2 and 3 are provisioned, with address metadata staged in
+`plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
+`hosts/k8s-control-3/`. Neither is registered in the active host list.
 
 Before adding another control-plane host, obtain a stable private endpoint
 reachable on the current isolated network, choose and validate the replacement
