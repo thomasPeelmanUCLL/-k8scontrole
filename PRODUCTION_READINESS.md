@@ -76,6 +76,13 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 `sops-nix` module and per-host age key paths are configured, but no certificate
 secrets or replacement PKI are deployed.
 
+A configuration-only replacement is staged in `modules/pki-staged.nix` and
+evaluated for the current control plane and workers through the
+`pki-stage-*` Flake checks. Active host configurations still use `easyCerts`;
+the staged PKI must not be activated until its certificate chain, renewal,
+recovery, and cutover are fully tested. The staged cert-manager specs avoid
+adding client identity CNs as DNS SANs.
+
 Design and implement an offline root CA, a supported online issuing CA, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
 The selected direction is `sops-nix` for host certificate delivery, with age

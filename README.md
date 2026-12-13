@@ -40,8 +40,11 @@ clusters. Before adding control-plane nodes, establish a stable private API
 endpoint and replace the cluster-wide `easyCerts` configuration with a
 supported PKI/control-plane design.
 Three control-plane nodes are needed for safe etcd quorum; two alone do not
-provide HA. Control-plane 2 and 3 metadata and hardware files are staged, but
-neither is part of the active flake configurations. See the
+provide HA. Control-plane 2 and 3 have buildable Flake configurations, but
+remain outside the active cluster inventory. Their configurations still use
+the current `easyCerts` setup and are for evaluation/build preparation only;
+do not activate them as Kubernetes control planes until the PKI, API endpoint,
+and multi-member etcd design are ready. See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and
@@ -90,8 +93,12 @@ used as an internal backend.
 
 ## Configuration and reconciliation
 
-- [`flake.nix`](./flake.nix) builds one NixOS configuration per entry in
-  `vars.hosts`; `nix flake check` evaluates the configured host builds.
+- [`flake.nix`](./flake.nix) builds a NixOS configuration per active host and
+  staged control-plane target; `nix flake check` evaluates all of these builds.
+- Control-plane 2 and 3 can be evaluated individually with
+  `nix build .#nixosConfigurations.k8s-control-2.config.system.build.toplevel`
+  and the corresponding `k8s-control-3` attribute. Buildable does not mean safe
+  to activate: keep them staged until the HA prerequisites above are complete.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes

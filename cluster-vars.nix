@@ -33,7 +33,7 @@ in {
   k8sVersion = "1.36.3";
 
   inherit hosts;
-  # Staged only; this host is not included in the active flake configurations.
+  # Buildable Flake targets, but not active Kubernetes cluster members.
   plannedControlPlanes = {
     k8s-control-2 = {
       ip4 = "10.1.1.178";
