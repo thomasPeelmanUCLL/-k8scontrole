@@ -5,10 +5,11 @@ is a worklist, not a production-readiness certification.
 
 Last verified: 2026-12-11
 
-The baseline below predates the 2026-12-14 Cilium cutover. The former CNI has
-been uninstalled, pod-originated connectivity is failing, worker 2 is
-cordoned, and Flux reconciliation is suspended. Do not treat the historical
-network or Flux observations below as the current state.
+The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
+basic cross-node dual-stack pod connectivity and IPv4 API access passed after
+changing reverse-path filtering to loose mode. Flux resumed and all nodes were
+Ready, but periodic API-server restarts remain unresolved. Do not treat the
+historical network or Flux observations below as the current state.
 
 ## Verified baseline
 
@@ -53,7 +54,7 @@ operational ownership.
 ### 2. Availability and capacity
 
 **Status:** one control-plane remains a management single point of failure;
-the cluster has two workers, one of which is currently cordoned.
+the cluster has two schedulable workers. API-server restarts remain unresolved.
 
 The API endpoint is centralized in `cluster-vars.nix` but still points directly
 to control 1 (`10.1.1.237`). The NixOS definitions bind each control-plane API
@@ -109,7 +110,7 @@ rotation before replacing the current setup.
 are restricted to node IPv4 addresses; kubelet `10250` is restricted to the
 control-plane node addresses; Cilium VXLAN `8473` and health TCP `4240` are
 restricted to current node addresses for both families. MobaXterm SSH is
-unchanged. Cilium pod connectivity is currently failing. No VPN or direct
+unchanged. Basic Cilium connectivity has passed, but broader tests remain. No VPN or direct
 administrator API source is configured, so direct remote `kubectl` must wait
 until an admin/VPN range is chosen. A stable private API DNS name is also not
 configured. Metrics
@@ -189,8 +190,8 @@ cannot report a total cluster outage.
 
 ### 8. CloudStack and dual-stack validation
 
-**Status:** pod-originated connectivity fails after the Cilium cutover.
-Provider routing, firewalls, and MTU also need explicit validation.
+**Status:** cross-node IPv4 and IPv6 pod ping and IPv4 API access passed after
+the Cilium cutover. Provider routing, firewalls, and MTU need further validation.
 
 Verify IPv4/IPv6 forwarding, node routes, VXLAN UDP `8473`, health TCP `4240`,
 MTU/fragmentation behavior, and ingress reachability across nodes and from the

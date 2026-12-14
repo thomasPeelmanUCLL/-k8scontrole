@@ -3,8 +3,8 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: all three hosts are configured for Cilium. Pod-originated connectivity
-  is failing, Flux reconciliation is suspended, and worker 2 remains cordoned.
+- CNI: all three hosts use Cilium. Basic dual-stack pod connectivity and IPv4
+  API access passed after the migration; further validation remains.
   The cluster still has outstanding production-hardening work; see
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
 - GitOps: Flux, one path per cluster under `clusters/`.
@@ -18,7 +18,7 @@ The `lab` cluster currently has three active NixOS machines:
 | --- | --- | --- |
 | `k8s-control-1` | Kubernetes control plane | Marked unschedulable |
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
-| `k8s-worker-2` | Kubernetes worker | Cordoned during Cilium migration |
+| `k8s-worker-2` | Kubernetes worker | Schedulable |
 
 This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
@@ -55,8 +55,8 @@ HA design has not yet been validated or implemented.
 The cluster uses IPv4 and IPv6 pod and service ranges defined in
 [`cluster-vars.nix`](./cluster-vars.nix). Node IPv4 addresses are obtained by
 DHCP; node IPv6 addresses are configured statically. All three hosts have
-Cilium CNI configuration, but Cilium pod traffic to the API and nodes fails.
-The former CNI release was uninstalled; host cleanup is still in progress. See
+Cilium CNI configuration. Cross-node IPv4 and IPv6 pod ping and IPv4 API
+access passed; the Calico release and CNI files were removed. See
 [`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) for the risks and current status.
 The cluster still needs CloudStack routing, firewall, and MTU validation.
 CloudStack CCM and CSI manifests are retained under `infrastructure/cloudstack`
@@ -125,8 +125,8 @@ recovery procedure.
 Treat the current configuration as a lab setup until the following are
 addressed for the intended availability and threat model:
 
-- **Availability:** there is one control-plane node and two workers; worker 2
-  is currently cordoned.
+- **Availability:** there is one control-plane node and two schedulable workers.
+  The API server has experienced recurring restarts at roughly 31-minute intervals.
   Additional nodes alone do not provide HA; control-plane quorum, placement,
   failure domains, and ingress availability must be designed together.
 - **Certificates:** the control-plane uses the NixOS Kubernetes module's
@@ -189,10 +189,10 @@ addressed for the intended availability and threat model:
   VolumeSnapshot controller, CRDs, or a VolumeSnapshotClass; CSI volume
   snapshots would need to be configured and validated separately. CloudStack
   snapshots may also share the provider failure domain.
-- **Operations and isolation:** the CNI migration is incomplete and Flux
-  reconciliation is suspended. CNI files are configured under `/var/lib/cni`
+- **Operations and isolation:** Flux reconciliation is active and Ready.
+  CNI files are configured under `/var/lib/cni`
   to survive NixOS kubelet cleanup. Cilium's configured policy mode is
-  `default`; policy behavior and dual-stack connectivity remain unverified.
+  `default`; policy behavior and comprehensive connectivity remain unverified.
   The host firewall retains filtering, with reverse-path checks in loose mode
   to accommodate Cilium overlay routing.
   Re-run dual-stack smoke tests after changes, and

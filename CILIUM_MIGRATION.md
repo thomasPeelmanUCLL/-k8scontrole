@@ -5,15 +5,20 @@
 On 2026-12-14, all three hosts were switched to Cilium CNI configuration and
 the Calico Helm release was uninstalled. Its CRDs were deleted, with IP pools
 and tiers initially blocked by finalizers that were subsequently removed.
-Host-level cleanup remains. Cilium pods cannot reach the API or their own node,
-and Flux reconciliation is suspended. Worker 2 remains cordoned.
+The Calico CNI binaries, configuration backups, and kubeconfigs were removed
+from the three nodes after rebooting them.
 
-The NixOS firewall's default strict reverse-path filter is a suspected cause:
-its iptables chain has recorded drops, but those counters were not correlated
-with a controlled probe. The host profile is being changed to loose mode,
-which retains source reachability validation while allowing asymmetric Cilium
-overlay routes. This is a targeted diagnostic relaxation, not a general
-firewall or Cilium policy disable.
+The NixOS firewall's reverse-path filter was switched from strict to loose on
+all nodes. Afterward, probes on both workers reached the Kubernetes IPv4 API
+Service and direct API address; cross-node pod ping passed over IPv4 and
+IPv6, and an IPv4 DNS query succeeded. This strongly implicates strict
+reverse-path filtering, although other traffic and policy behavior still need
+validation. The Kubernetes API Service is IPv4-only.
+
+Flux reconciliation resumed on `feat/cilium-migration`; its controllers and
+Kustomizations reported Ready. Worker 2 was uncordoned and all three nodes
+reported Ready. The API server continues to restart periodically; its cause
+remains unconfirmed.
 
 The remainder of this document is historical. The Calico manifests and staged
 host profiles it references are no longer retained in this branch; its
