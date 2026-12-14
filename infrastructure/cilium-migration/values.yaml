@@ -1,0 +1,35 @@
+# Draft-only CIDRs. Verify they are unused before reconciling this overlay.
+ipv4:
+  enabled: true
+ipv6:
+  enabled: true
+
+kubeProxyReplacement: false
+routingMode: tunnel
+tunnelProtocol: vxlan
+tunnelPort: 8473
+bpf:
+  hostLegacyRouting: true
+
+cni:
+  binPath: /var/lib/cni/bin
+  confPath: /var/lib/cni/net.d
+  hostConfDirMountPath: /host/var/lib/cni/net.d
+  customConf: true
+  uninstall: false
+
+ipam:
+  mode: cluster-pool
+  operator:
+    clusterPoolIPv4PodCIDRList:
+      - 10.245.0.0/16
+    clusterPoolIPv4MaskSize: 24
+    clusterPoolIPv6PodCIDRList:
+      - fd73:7ab4:1c90:300::/56
+    clusterPoolIPv6MaskSize: 64
+
+operator:
+  unmanagedPodWatcher:
+    restart: false
+
+policyEnforcementMode: never

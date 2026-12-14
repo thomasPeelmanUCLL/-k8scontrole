@@ -16,23 +16,30 @@
         vars.plannedControlPlanes;
       flakeHosts = vars.hosts // stagedHosts;
       hw = name: ./hosts + "/${name}/hardware-configuration.nix";
-      mkHost = name: host: extraModules: nixpkgs.lib.nixosSystem {
+      mkHost = name: host: cniModule: extraModules: nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = { inherit vars host name; };
         modules = [
           sops-nix.nixosModules.sops
           ./modules/base.nix
           ./modules/firewall.nix
-          ./modules/calico.nix
+          cniModule
           (./modules + "/${host.role}.nix")
         ] ++ nixpkgs.lib.optional (builtins.pathExists (hw name)) (hw name)
           ++ extraModules;
       };
     in {
-      # Staged hosts have buildable configurations, but remain outside vars.hosts
-      # so they are not treated as active Kubernetes cluster members.
-      nixosConfigurations = nixpkgs.lib.mapAttrs
-        (name: host: mkHost name host []) flakeHosts;
+      # Planned control planes and Cilium-stage hosts are separate from the
+      # active host configurations and must not be activated prematurely.
+      nixosConfigurations =
+        nixpkgs.lib.mapAttrs
+          (name: host: mkHost name host ./modules/calico.nix [])
+          flakeHosts
+        // nixpkgs.lib.mapAttrs'
+          (name: host: nixpkgs.lib.nameValuePair
+            "cilium-stage-${name}"
+            (mkHost name host ./modules/cilium-staged.nix []))
+          vars.hosts;
       checks.${system} =
         nixpkgs.lib.mapAttrs
           (_: c: c.config.system.build.toplevel)
@@ -40,7 +47,7 @@
         // nixpkgs.lib.mapAttrs'
           (name: host: nixpkgs.lib.nameValuePair
             "pki-stage-${name}"
-            (mkHost name host [ ./modules/pki-staged.nix ]).config.system.build.toplevel)
+            (mkHost name host ./modules/calico.nix [ ./modules/pki-staged.nix ]).config.system.build.toplevel)
           vars.hosts;
     };
 }
