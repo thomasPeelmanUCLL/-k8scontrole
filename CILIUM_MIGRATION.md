@@ -17,10 +17,19 @@ families; DNS, API, and website Service requests from the Cilium pod also
 timed out. The cause remains under investigation. The operator approved an
 immediate full cutover despite the risk of a cluster-wide outage and untested
 recovery; switching all nodes has not been shown to fix this failure. Calico
-remains active on the other nodes, and Cilium policy enforcement is disabled.
+remains active on the other nodes; Cilium policy enforcement was disabled
+before the failed upgrade described below.
 At 18:40 UTC, the API server stopped and certmgr again reported certificate
 refreshes due to changed DNS names; the API restarted at 18:41 and readiness
 later passed. etcd logged slow ReadIndex responses. The cause is not confirmed.
+
+The subsequent full-Cilium Helm upgrade timed out with one of two operator
+replicas pending. Worker 1 already hosted an operator using the required host
+ports, worker 2 was cordoned, and control 1 had an untolerated `unschedulable`
+taint. The proposed operator toleration allows placement on control 1 while
+leaving worker 2 cordoned; it has not yet been applied or verified. The failed
+upgrade changed the Cilium ConfigMap, so effective agent configuration must
+be verified rather than inferred from the previous release.
 
 On 2026-12-14, directory listings from control 1, worker 1, and a host
 reporting hostname `k8s-01` each showed `10-calico.conflist` and

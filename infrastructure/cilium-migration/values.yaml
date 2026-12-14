@@ -29,6 +29,20 @@ ipam:
     clusterPoolIPv6MaskSize: 64
 
 operator:
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+    - key: node-role.kubernetes.io/master
+      operator: Exists
+    - key: node-role.kubernetes.io/etcd
+      operator: Exists
+    - key: node.kubernetes.io/not-ready
+      operator: Exists
+    - key: node.cloudprovider.kubernetes.io/uninitialized
+      operator: Exists
+    - key: unschedulable
+      operator: Exists
+      effect: NoSchedule
   unmanagedPodWatcher:
     restart: true
 
