@@ -3,8 +3,8 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: a migration from Calico 3.33.1 to Cilium is in progress. Worker 2
-  uses Cilium but remains cordoned because pod-originated connectivity fails.
+- CNI: all three hosts are configured for Cilium. Pod-originated connectivity
+  is failing, Flux reconciliation is suspended, and worker 2 remains cordoned.
   The cluster still has outstanding production-hardening work; see
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
 - GitOps: Flux, one path per cluster under `clusters/`.
@@ -54,10 +54,9 @@ HA design has not yet been validated or implemented.
 
 The cluster uses IPv4 and IPv6 pod and service ranges defined in
 [`cluster-vars.nix`](./cluster-vars.nix). Node IPv4 addresses are obtained by
-DHCP; node IPv6 addresses are configured statically. Control 1 and worker 1
-still use Calico; worker 2 has moved to Cilium but its pod-originated traffic
-fails. The proposed configuration switches the remaining nodes to Cilium;
-it has not yet been deployed or validated. See
+DHCP; node IPv6 addresses are configured statically. All three hosts have
+Cilium CNI configuration, but Cilium pod traffic to the API and nodes fails.
+The former CNI release was uninstalled; host cleanup is still in progress. See
 [`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) for the risks and current status.
 The cluster still needs CloudStack routing, firewall, and MTU validation.
 CloudStack CCM and CSI manifests are retained under `infrastructure/cloudstack`
@@ -190,11 +189,11 @@ addressed for the intended availability and threat model:
   VolumeSnapshot controller, CRDs, or a VolumeSnapshotClass; CSI volume
   snapshots would need to be configured and validated separately. CloudStack
   snapshots may also share the provider failure domain.
-- **Operations and isolation:** the CNI migration is incomplete. CNI files
-  are configured under `/var/lib/cni` to survive NixOS kubelet cleanup.
-  Kubernetes and Calico-specific network policies require review during the
-  switch; Cilium policy enforcement is currently disabled. Re-run dual-stack
-  smoke tests after changes, and
+- **Operations and isolation:** the CNI migration is incomplete and Flux
+  reconciliation is suspended. CNI files are configured under `/var/lib/cni`
+  to survive NixOS kubelet cleanup. Cilium's configured policy mode is
+  `default`; policy behavior and dual-stack connectivity remain unverified.
+  Re-run dual-stack smoke tests after changes, and
   validate CloudStack routing, node IPv6 forwarding, kernel VXLAN support,
   firewall rules, and MTU. Establish monitoring, incident response, and
   workload isolation before relying on the cluster for important workloads.
@@ -205,10 +204,8 @@ addressed for the intended availability and threat model:
 
 ## CNI bootstrap
 
-The proposed Cilium configuration has not been validated as a clean-rebuild
-bootstrap. Do not use the retained Calico manifests as a bootstrap for this
-branch: its intended Flux configuration removes Calico resources. See
-[`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) before changing the live cluster.
+The Cilium configuration has not been validated as a clean-rebuild bootstrap.
+See [`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) before changing the live cluster.
 
 The kubelet uses the `kube-dns` Service IP, and CoreDNS is managed by Flux
 under `infrastructure`. Bootstrap CoreDNS before Flux so the source controller

@@ -2,6 +2,16 @@
 
 ## Status
 
+On 2026-12-14, all three hosts were switched to Cilium CNI configuration and
+the Calico Helm release was uninstalled. Its CRDs were deleted, with IP pools
+and tiers initially blocked by finalizers that were subsequently removed.
+Host-level cleanup remains. Cilium pods cannot reach the API or their own node,
+and Flux reconciliation is suspended. Worker 2 remains cordoned.
+
+The remainder of this document is historical. The Calico manifests and staged
+host profiles it references are no longer retained in this branch; its
+commands are not an executable recovery or cutover procedure.
+
 This is a migration on `feat/cilium-migration`. On 2026-12-14 the
 operator manually applied the secondary-mode Cilium HelmRepository,
 HelmRelease, and values ConfigMap. A subsequent check showed HelmRelease

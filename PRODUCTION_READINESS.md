@@ -5,6 +5,11 @@ is a worklist, not a production-readiness certification.
 
 Last verified: 2026-12-11
 
+The baseline below predates the 2026-12-14 Cilium cutover. The former CNI has
+been uninstalled, pod-originated connectivity is failing, worker 2 is
+cordoned, and Flux reconciliation is suspended. Do not treat the historical
+network or Flux observations below as the current state.
+
 ## Verified baseline
 
 - Three NixOS 26.05 nodes run Kubernetes 1.36.3: one control-plane and two
@@ -48,7 +53,7 @@ operational ownership.
 ### 2. Availability and capacity
 
 **Status:** one control-plane remains a management single point of failure;
-the cluster has two schedulable workers.
+the cluster has two workers, one of which is currently cordoned.
 
 The API endpoint is centralized in `cluster-vars.nix` but still points directly
 to control 1 (`10.1.1.237`). The NixOS definitions bind each control-plane API
@@ -102,11 +107,10 @@ rotation before replacing the current setup.
 **Status:** source-specific NixOS host rules are configured in
 `modules/firewall.nix` for the three current nodes. API `6443` and CFSSL `8888`
 are restricted to node IPv4 addresses; kubelet `10250` is restricted to the
-control-plane node addresses; Typha `5473` and VXLAN `4789` are restricted to
-the current node addresses for both families. MobaXterm SSH is unchanged.
-These host rules are applied on all three nodes; the operator confirmed nodes
-and pods remained healthy after switching. No VPN or direct administrator API
-source is configured, so direct remote `kubectl` must wait until an admin/VPN
+control-plane node addresses; Cilium VXLAN `8473` and health TCP `4240` are
+restricted to current node addresses for both families. MobaXterm SSH is
+unchanged. Cilium pod connectivity is currently failing. No VPN or direct
+administrator API source is configured, so direct remote `kubectl` must wait until an admin/VPN
 range is chosen. A stable private API DNS name is also not configured. Metrics
 Server traffic is not included in the kubelet allowlist; add its verified
 source path on TCP `10250` when deploying it.
@@ -131,9 +135,9 @@ cluster networking; validate rules from each required source before enforcing.
 
 ### 5. Workload and host-endpoint policy
 
-**Status:** no workload NetworkPolicy objects are defined. Calico being
-installed does not isolate workloads. Calico pod interfaces are trusted by the
-host firewall; host-endpoint policy is not yet configured.
+**Status:** Cilium uses default policy enforcement and its pod interfaces are
+trusted by the host firewall. Existing policies and host protection require
+review and validation.
 
 Inventory application traffic and dependencies, then introduce default-deny
 and explicit allow policies in stages. Include DNS, ingress, monitoring,
@@ -180,10 +184,10 @@ cannot report a total cluster outage.
 
 ### 8. CloudStack and dual-stack validation
 
-**Status:** pod and Service connectivity has been tested over both IP families,
-but provider routing, firewalls, and MTU still need explicit validation.
+**Status:** pod-originated connectivity fails after the Cilium cutover.
+Provider routing, firewalls, and MTU also need explicit validation.
 
-Verify IPv4/IPv6 forwarding, node routes, VXLAN UDP `4789`, Typha TCP `5473`,
+Verify IPv4/IPv6 forwarding, node routes, VXLAN UDP `8473`, health TCP `4240`,
 MTU/fragmentation behavior, and ingress reachability across nodes and from the
 NPM network. Retest after provider or CNI changes.
 

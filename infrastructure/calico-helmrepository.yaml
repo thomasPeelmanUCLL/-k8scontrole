@@ -1,8 +1,0 @@
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: calico
-  namespace: flux-system
-spec:
-  interval: 1h
-  url: https://docs.tigera.io/calico/charts
