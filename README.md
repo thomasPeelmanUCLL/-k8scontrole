@@ -24,6 +24,17 @@ This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
 either worker reduces workload capacity and may make workloads unavailable.
 
+The repository targets NixOS 26.11 and Kubernetes 1.37.2; the running nodes
+were last confirmed on NixOS 26.05 and Kubernetes 1.36.3. The upgrade has not
+been deployed. Cilium 1.20 does not list Kubernetes 1.37 among its tested
+versions, so validate compatibility before rollout. The target also upgrades
+etcd to 3.7.4: verify the current version is at least 3.6.11 and prepare a
+tested etcd snapshot and recovery procedure first. Rolling back a NixOS
+generation alone may not roll back etcd data. Keep `system.stateVersion` at
+its existing value; it is not the NixOS release selector.
+`flake.lock` pins the stable branch revision; review Kubernetes compatibility
+and update `k8sVersion` when a lock update changes its package version.
+
 The intended capacity progression is:
 
 1. Keep the one-control-plane, two-worker cluster while choosing and validating
@@ -59,11 +70,9 @@ Cilium CNI configuration. Cross-node IPv4 and IPv6 pod ping and IPv4 API
 access passed; the Calico release and CNI files were removed. See
 [`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) for the risks and current status.
 The cluster still needs CloudStack routing, firewall, and MTU validation.
-CloudStack CCM and CSI manifests are retained under `infrastructure/cloudstack`
-but are not enabled by default. Kubernetes and the CNI do not need CloudStack
-API credentials; enable these integrations only if workloads need
-CloudStack-managed load balancers or persistent volumes. Check externally
-sourced applications for storage requirements before enabling the CSI driver.
+CloudStack CCM and CSI are not configured. Kubernetes and the CNI do not need
+CloudStack API credentials; a provider integration would need separate setup
+if workloads later require provider-managed load balancers or volumes.
 
 Ingress NGINX is configured as a dual-stack `NodePort` service. The configured
 ports are `31644` (HTTP) and `31079` (HTTPS); a load balancer or other network
@@ -110,9 +119,7 @@ used as an internal backend.
 - The `shores-of-ebaria` application is sourced from its own public GitHub
   repository, separately from this cluster repository.
 - Flux references a `flux-system` source credential, which is not defined in
-  this repository and must be provisioned separately. CloudStack credentials
-  are not needed while CCM and CSI are disabled; if enabled, provision
-  `cloudstack-secret` in `kube-system` outside Git.
+  this repository and must be provisioned separately.
 
 Adding a NixOS node requires a `hosts` entry in `cluster-vars.nix` and a
 `hosts/<name>/hardware-configuration.nix` file. A Kubernetes node must also be
@@ -136,7 +143,8 @@ addressed for the intended availability and threat model:
   production use. The current lab will keep `easyCerts` and use a targeted
   certmgr SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix);
   this must be validated on the running nodes over a full refresh interval.
-  An alternative private CA with an offline root remains staged but inactive.
+  The unused private-CA configuration was removed; its public certificates and
+  encrypted issuer backup remain in the repository.
   Kubernetes certificates are separate from website TLS at NPM.
 - **Network access:** the host firewall source-restricts Kubernetes API
   (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
@@ -163,9 +171,9 @@ addressed for the intended availability and threat model:
   and the host firewall must allow `6443` only from cluster nodes and the
   VPN/admin network. Restrict the CFSSL issuer port (`8888`) to cluster nodes;
   it must not be exposed publicly.
-- **Secrets:** the credentials referenced by Flux and the CloudStack
-  controller are not currently defined in this repository. A SOPS-encrypted
-  issuer key is staged for NixOS, but Flux SOPS decryption is not configured.
+- **Secrets:** the Flux credential is not currently defined in this repository.
+  An inactive SOPS-encrypted issuer-key backup is retained, but Flux SOPS
+  decryption is not configured.
   Continue provisioning Kubernetes credentials separately; do not commit
   plaintext credentials.
 - **Secrets decision:** target SOPS with age-encrypted manifests for
@@ -181,9 +189,8 @@ addressed for the intended availability and threat model:
   snapshot schedule, retention policy, or tested restore procedure is
   configured here. VM snapshots alone are not a complete etcd and
   persistent-volume backup strategy; that remains a production-readiness gap.
-  If CloudStack CSI is enabled, its manifests do not include the
-  VolumeSnapshot controller, CRDs, or a VolumeSnapshotClass; CSI volume
-  snapshots would need to be configured and validated separately. CloudStack
+  If CSI is configured later, its snapshot controller, CRDs, and
+  VolumeSnapshotClass must be configured and validated separately. CloudStack
   snapshots may also share the provider failure domain.
 - **Operations and isolation:** Flux reconciliation is active and Ready.
   CNI files are configured under `/var/lib/cni`

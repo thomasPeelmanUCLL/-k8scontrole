@@ -32,7 +32,7 @@ in {
   svc6 = "fd73:7ab4:1c90:200::/112";
   svcApi6 = "fd73:7ab4:1c90:200::1";
   dns4 = "10.96.0.10";
-  k8sVersion = "1.36.3";
+  k8sVersion = "1.37.2";
 
   inherit hosts;
   # Buildable Flake targets, but not active Kubernetes cluster members.

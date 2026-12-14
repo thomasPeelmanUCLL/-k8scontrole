@@ -11,6 +11,13 @@ changing reverse-path filtering to loose mode. Flux resumed and all nodes were
 Ready, but periodic API-server restarts remain unresolved. Do not treat the
 historical network or Flux observations below as the current state.
 
+The repository targets NixOS 26.11 and Kubernetes 1.37.2, but the live
+upgrade remains unverified. Cilium 1.20 lists Kubernetes 1.33 through 1.36
+as tested, not 1.37; validate compatibility before rollout. The target also
+upgrades etcd to 3.7.4. Verify the current version is at least 3.6.11 and
+prepare a tested snapshot and recovery before upgrading; a NixOS generation
+rollback alone may not restore etcd data.
+
 ## Verified baseline
 
 - Three NixOS 26.05 nodes run Kubernetes 1.36.3: one control-plane and two
@@ -30,8 +37,8 @@ historical network or Flux observations below as the current state.
   `feat/calico-dual-stack@sha1:76811d58a9c167d09947979c47c7872ee8bfdfd8`;
   the application source was at
   `main@sha1:7268c639a4739c01d45df933ac424eef535adebe`.
-- CloudStack CCM and CSI remain disabled by default. They are not required for
-  Kubernetes or Calico; enable them only for a chosen CloudStack integration.
+- CloudStack CCM and CSI are not configured; they are not required for
+  Kubernetes or Cilium.
 - `k8s-worker-2` was provisioned and joined on 2026-12-11.
 
 ## Remaining work
@@ -88,10 +95,8 @@ certmgr's requested SANs while retaining those CNs as certificate identities.
 Validate it on each node and monitor for at least one full certmgr refresh
 interval before assuming the repeated restarts are fixed.
 
-An alternative private CA is staged in `modules/pki-staged.nix`, but is not
-selected or active. Do not activate it without testing issuance, renewal,
-recovery, certificate-chain trust, and clean bootstrap. Certmgr writes only
-the leaf, not a server-sent intermediate chain.
+The unused alternative private-CA configuration was removed. Its public
+certificates and encrypted issuer-key backup are retained.
 
 For a future production or HA deployment, design a supported PKI, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
@@ -164,9 +169,8 @@ or node/control-plane traffic. Apply incrementally with recovery access.
 `sops-nix` NixOS module, host key paths, and host-specific age encryption rules
 are configured, and the new host identities have encrypted password-manager
 backups. The worker's pre-existing key remains untouched and unused because
-its provenance is unknown. No encrypted secrets or Flux SOPS decryption are
-configured.
-CloudStack credentials are not needed while CCM and CSI remain disabled.
+its provenance is unknown. An inactive encrypted issuer-key backup remains in
+the repository; Flux SOPS decryption is not configured.
 
 Add encrypted NixOS host secrets and configure Flux decryption for
 age-encrypted Kubernetes secrets. Test key recovery, document deploy-token
@@ -209,7 +213,7 @@ from representative paths.
 ### 9. External edge, storage, and application recovery
 
 **Status:** Nginx Proxy Manager is external to this repository and is a
-potential single point of failure. CloudStack CCM/CSI are disabled. The
+potential single point of failure. CloudStack CCM/CSI are not configured. The
 application storage and recovery requirements have not been fully inventoried.
 
 Confirm NPM upstreams, TLS, allowed sources, and recovery/backup. Inventory
