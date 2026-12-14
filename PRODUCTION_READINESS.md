@@ -110,10 +110,15 @@ are restricted to node IPv4 addresses; kubelet `10250` is restricted to the
 control-plane node addresses; Cilium VXLAN `8473` and health TCP `4240` are
 restricted to current node addresses for both families. MobaXterm SSH is
 unchanged. Cilium pod connectivity is currently failing. No VPN or direct
-administrator API source is configured, so direct remote `kubectl` must wait until an admin/VPN
-range is chosen. A stable private API DNS name is also not configured. Metrics
+administrator API source is configured, so direct remote `kubectl` must wait
+until an admin/VPN range is chosen. A stable private API DNS name is also not
+configured. Metrics
 Server traffic is not included in the kubelet allowlist; add its verified
 source path on TCP `10250` when deploying it.
+
+Reverse-path filtering is configured in loose mode to accommodate asymmetric
+Cilium overlay routes. This retains source reachability validation but is less
+strict than requiring the return route to use the packet's ingress interface.
 
 CloudStack review found an all-source TCP `6443` firewall rule on the public
 Source NAT IP. The operator reports another service uses it, so do not remove

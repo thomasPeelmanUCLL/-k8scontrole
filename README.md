@@ -193,6 +193,8 @@ addressed for the intended availability and threat model:
   reconciliation is suspended. CNI files are configured under `/var/lib/cni`
   to survive NixOS kubelet cleanup. Cilium's configured policy mode is
   `default`; policy behavior and dual-stack connectivity remain unverified.
+  The host firewall retains filtering, with reverse-path checks in loose mode
+  to accommodate Cilium overlay routing.
   Re-run dual-stack smoke tests after changes, and
   validate CloudStack routing, node IPv6 forwarding, kernel VXLAN support,
   firewall rules, and MTU. Establish monitoring, incident response, and

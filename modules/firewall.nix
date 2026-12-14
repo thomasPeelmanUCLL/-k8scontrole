@@ -17,6 +17,10 @@ let
     '') peers);
 in
 {
+  # Cilium overlay routing is asymmetric; retain reverse-path source validation
+  # without requiring the return route to use the packet's ingress interface.
+  networking.firewall.checkReversePath = "loose";
+
   assertions = [{
     assertion = config.networking.firewall.backend == "iptables";
     message = "Source-specific Kubernetes firewall rules require the iptables backend.";

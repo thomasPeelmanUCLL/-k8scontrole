@@ -8,6 +8,13 @@ and tiers initially blocked by finalizers that were subsequently removed.
 Host-level cleanup remains. Cilium pods cannot reach the API or their own node,
 and Flux reconciliation is suspended. Worker 2 remains cordoned.
 
+The NixOS firewall's default strict reverse-path filter is a suspected cause:
+its iptables chain has recorded drops, but those counters were not correlated
+with a controlled probe. The host profile is being changed to loose mode,
+which retains source reachability validation while allowing asymmetric Cilium
+overlay routes. This is a targeted diagnostic relaxation, not a general
+firewall or Cilium policy disable.
+
 The remainder of this document is historical. The Calico manifests and staged
 host profiles it references are no longer retained in this branch; its
 commands are not an executable recovery or cutover procedure.
