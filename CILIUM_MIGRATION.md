@@ -2,13 +2,25 @@
 
 ## Status
 
-This is a staged migration on `feat/cilium-migration`. On 2026-12-14 the
+This is a migration on `feat/cilium-migration`. On 2026-12-14 the
 operator manually applied the secondary-mode Cilium HelmRepository,
 HelmRelease, and values ConfigMap. A subsequent check showed HelmRelease
 `Ready=True`, all three Cilium agents and Envoy pods and both operator pods
 Running and Ready, all nodes Ready, and Calico node pods Running.
-Secondary-mode health probes pass, but application connectivity remains
-unverified. Calico remains the configured CNI; no node takeover was requested.
+Secondary-mode health probes passed before the first node takeover.
+
+The operator subsequently approved takeover of worker 2 only. Worker 2 was
+cordoned, drained, labeled, and rebooted with Cilium as its CNI; it remains
+cordoned. A test pod received Cilium IPv4 and IPv6 addresses. Calico-to-Cilium
+ICMP passed, but Cilium-initiated ICMP to Calico pods and nodes failed in both
+families; DNS, API, and website Service requests from the Cilium pod also
+timed out. The cause remains under investigation. The operator approved an
+immediate full cutover despite the risk of a cluster-wide outage and untested
+recovery; switching all nodes has not been shown to fix this failure. Calico
+remains active on the other nodes, and Cilium policy enforcement is disabled.
+At 18:40 UTC, the API server stopped and certmgr again reported certificate
+refreshes due to changed DNS names; the API restarted at 18:41 and readiness
+later passed. etcd logged slow ReadIndex responses. The cause is not confirmed.
 
 On 2026-12-14, directory listings from control 1, worker 1, and a host
 reporting hostname `k8s-01` each showed `10-calico.conflist` and
@@ -35,13 +47,36 @@ was subsequently applied on all three nodes. All three agents then reported
 3/3 reachable, with IPv4 and IPv6 host and health-endpoint ICMP and HTTP
 probes passing. These results do not prove application connectivity.
 
-`infrastructure/cilium-migration/` is not referenced by the active Git Flux
-infrastructure Kustomization, so the manually applied resources are not
-managed by that Kustomization. Flux's Helm controller reconciles the manually
-applied HelmRelease. The `nixosConfigurations.cilium-stage-<host>` targets
-retain Calico and add source-restricted UDP 8473 and TCP 4240 rules. The
-per-node takeover config is separate and must not be applied without further
-approval.
+The live Flux GitRepository still tracks `feat/calico-dual-stack`; its
+infrastructure Kustomization does not own the manually applied Cilium
+resources. Flux's Helm controller reconciles the manually applied HelmRelease.
+The proposed GitRepository manifest points to `feat/cilium-migration`, but
+changing only the local Git checkout will not deploy the cutover. The live
+source must first be switched to that branch after the changes are published.
+
+The proposed repository configuration selects Cilium for the normal NixOS
+host profiles and Flux infrastructure, and removes Calico from active Flux
+resources. The `cilium-stage-<host>` profiles retain both CNIs' host firewall
+rules. The Cilium profile trusts `lxc+` pod interfaces and allows UDP 8473
+and TCP 4240 only from configured peers. This host trust broadens pod access
+to the host and has not been shown to fix the connectivity failure.
+
+The proposed Cilium cluster-pool uses `10.245.0.0/16` and
+`fd73:7ab4:1c90:300::/56`; kube-proxy uses these ranges. The controller
+manager retains the old Calico ranges for existing Node PodCIDR allocations,
+while Cilium allocates pod addresses independently. This combination has not
+been validated on the live cluster.
+
+The proposed Helm values enable exclusive CNI configuration and Cilium's
+default policy enforcement. The unmanaged-pod watcher defaults to selecting
+CoreDNS pods, not all workloads; existing Calico pods must be recreated on
+Cilium separately. Flux pruning can uninstall Calico and delete its CRDs and
+custom resources, including Calico-specific policies. Those policies are not
+automatically translated to Cilium. Kubernetes NetworkPolicies will be
+enforced by Cilium and may affect connectivity. Reconciliation may trigger
+CoreDNS restarts before all nodes are ready. Once the source is switched, Flux
+can reconcile and prune resources automatically; publishing the branch alone
+does not switch the live source.
 
 ## Current network
 
@@ -181,6 +216,11 @@ approval.
 
 ## Gates before creating an activatable Cilium release
 
+The following checklist and staged sequence record the original safer plan,
+not the operator-approved immediate cutover. Some gates remain unmet, and the
+current repository values no longer describe the secondary-mode installation.
+The historical commands below are not an executable cutover runbook.
+
 1. The node NICs' CloudStack guest network and upstream routing have been
    checked and do not conflict with the candidate pod ranges. Confirm no
    DHCP ranges or load-balancer pools overlap them.
@@ -198,11 +238,9 @@ approval.
    migration guide specifies `policyEnforcementMode: never` during migration:
    this disables Cilium policy enforcement on Cilium endpoints even when
    selected by policy. The guide says an existing NetworkPolicy provider is
-   not a tested    migration case and recommends a trial migration. The operator accepted the
-   temporary policy and API-restart risks on 2026-12-14 for preparation of
-   the secondary installation only, not for node takeover. Plan tested
-   replacement policies and re-enablement, and obtain separate approval before
-   applying the release or migrating any node.
+   not a tested migration case and recommends a trial migration. The operator
+   subsequently approved immediate full cutover despite these risks. Replacement
+   policies and policy behavior still need validation.
 
 ## Pre-activation checklist
 
@@ -213,8 +251,9 @@ render or node reboot is not sufficient proof that the migration is safe.
 On 2026-12-14, the operator accepted the known risks for a secondary-mode
 installation on this test cluster, including API instability and no verified
 backup. This is an explicit exception to the pre-activation checklist, not
-confirmation that its remaining checks passed. Node takeover still requires
-separate approval and a policy and recovery plan.
+confirmation that its remaining checks passed. The operator later separately
+approved worker 2 takeover, accepting the temporary policy exposure and
+unrehearsed rollback; further nodes require separate approval.
 
 ### 1. Routing and addresses
 
@@ -382,6 +421,13 @@ from known node peers. The updated targets were applied on all three nodes.
 Afterward all nodes were Ready, both Calico and Cilium daemonsets were 3/3
 Ready, and each Cilium agent reported 3/3 nodes reachable.
 
+Before node takeover, temporary Calico-managed pods on both workers passed
+cross-worker IPv4 and IPv6 ICMP in both directions. From both pods, the API
+Service returned HTTP 200 over IPv4, the website Service returned HTTP 200
+over IPv4 and IPv6, and the IPv4 and IPv6 DNS Service addresses answered A
+and AAAA queries for the website. The temporary pods were removed. These
+checks do not validate Cilium-managed workloads or policy enforcement.
+
 ### Worker 2 (completed)
 
 On `k8s-worker-2` (`10.1.1.154`), from the repository root:
@@ -413,13 +459,16 @@ sudo kubectl get nodes
 sudo kubectl get pods -A | grep -E 'calico-node|tigera'
 ```
 
-The Cilium HelmRelease is installed in secondary mode; do not apply the
-per-node takeover config without further approval. If a host's firewall change
-causes trouble, restore its Calico-only target, for example on worker 2:
+The Cilium HelmRelease is installed, and the per-node takeover config currently
+selects worker 2. Do not select another node without further approval. If a
+host's firewall change causes trouble, restore its Calico-only firewall target,
+for example on worker 2:
 
 ```sh
 sudo nixos-rebuild switch --flake .#k8s-worker-2
 ```
+
+This restores only the host firewall target; it does not roll back the CNI.
 
 Do not apply the node takeover config or migrate a node until its gates are
 resolved and the operator explicitly approves.

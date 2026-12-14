@@ -3,8 +3,9 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: Calico 3.33.1 dual-stack is active on all three lab nodes. The cluster
-  still has outstanding production-hardening work; see
+- CNI: a migration from Calico 3.33.1 to Cilium is in progress. Worker 2
+  uses Cilium but remains cordoned because pod-originated connectivity fails.
+  The cluster still has outstanding production-hardening work; see
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
 - GitOps: Flux, one path per cluster under `clusters/`.
 - Updates: Renovate (runs on the primary only).
@@ -17,7 +18,7 @@ The `lab` cluster currently has three active NixOS machines:
 | --- | --- | --- |
 | `k8s-control-1` | Kubernetes control plane | Marked unschedulable |
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
-| `k8s-worker-2` | Kubernetes worker | Runs application workloads |
+| `k8s-worker-2` | Kubernetes worker | Cordoned during Cilium migration |
 
 This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
@@ -53,14 +54,14 @@ HA design has not yet been validated or implemented.
 
 The cluster uses IPv4 and IPv6 pod and service ranges defined in
 [`cluster-vars.nix`](./cluster-vars.nix). Node IPv4 addresses are obtained by
-DHCP; node IPv6 addresses are configured statically. Calico is the active
-dual-stack CNI, and IPv4/IPv6 pod and Service connectivity has been tested.
-Calico enables Kubernetes NetworkPolicy enforcement, but no workload policies
-are defined yet. The cluster still needs CloudStack routing, firewall, and MTU
-validation. See the
-[Calico dual-stack documentation](https://docs.tigera.io/calico/latest/networking/ipam/ipv6).
+DHCP; node IPv6 addresses are configured statically. Control 1 and worker 1
+still use Calico; worker 2 has moved to Cilium but its pod-originated traffic
+fails. The proposed configuration switches the remaining nodes to Cilium;
+it has not yet been deployed or validated. See
+[`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) for the risks and current status.
+The cluster still needs CloudStack routing, firewall, and MTU validation.
 CloudStack CCM and CSI manifests are retained under `infrastructure/cloudstack`
-but are not enabled by default. Kubernetes and Calico do not need CloudStack
+but are not enabled by default. Kubernetes and the CNI do not need CloudStack
 API credentials; enable these integrations only if workloads need
 CloudStack-managed load balancers or persistent volumes. Check externally
 sourced applications for storage requirements before enabling the CSI driver.
@@ -102,7 +103,7 @@ used as an internal backend.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
-  control-plane, worker, firewall, and Calico configuration.
+  control-plane, worker, firewall, and CNI configurations.
 - [`clusters/lab/`](./clusters/lab/) is the Flux entry point. Flux reconciles
   `infrastructure/` first, then `apps/`. Both Flux Kustomizations enable
   pruning, so removing a managed resource from Git can delete it from the
@@ -125,7 +126,8 @@ recovery procedure.
 Treat the current configuration as a lab setup until the following are
 addressed for the intended availability and threat model:
 
-- **Availability:** there is one control-plane node and two schedulable workers.
+- **Availability:** there is one control-plane node and two workers; worker 2
+  is currently cordoned.
   Additional nodes alone do not provide HA; control-plane quorum, placement,
   failure domains, and ingress availability must be designed together.
 - **Certificates:** the control-plane uses the NixOS Kubernetes module's
@@ -141,14 +143,13 @@ addressed for the intended availability and threat model:
   single-control-plane stage. Trust distribution, expiry monitoring, renewal,
   and recovery still need design. Kubernetes certificates are separate from
   website TLS at NPM.
-- **Network access:** [`modules/firewall.nix`](./modules/firewall.nix) now
-  source-restricts Kubernetes API (`6443`), CFSSL (`8888`), kubelet (`10250`),
-  Calico Typha (`5473`), and VXLAN (`4789`) traffic to the current node
-  addresses and is applied on all three nodes. The control-plane API is not
+- **Network access:** the host firewall source-restricts Kubernetes API
+  (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
+  traffic to the current node addresses. The control-plane API is not
   open to direct administrator access; MobaXterm SSH access remains available, and
   remote `kubectl` over VPN is a later task. New nodes must be added to
   `cluster-vars.nix` before they can use these services. The host firewall
-  still trusts Calico pod interfaces; define Calico host-endpoint policy before
+  trusts pod interfaces for the selected CNI; evaluate host protection before
   tightening that trust. Kubernetes NodePorts are forwarded traffic and must
   be restricted in CloudStack security rules, not by these host input rules.
   The current NPM upstream is HTTP over the private network to worker
@@ -189,10 +190,11 @@ addressed for the intended availability and threat model:
   VolumeSnapshot controller, CRDs, or a VolumeSnapshotClass; CSI volume
   snapshots would need to be configured and validated separately. CloudStack
   snapshots may also share the provider failure domain.
-- **Operations and isolation:** Calico 3.33.1 is active and reconciled by Flux.
-  CNI files are configured under `/var/lib/cni` to survive NixOS kubelet
-  cleanup. No workload NetworkPolicy objects have been defined, so Calico alone
-  does not isolate workloads. Re-run dual-stack smoke tests after changes, and
+- **Operations and isolation:** the CNI migration is incomplete. CNI files
+  are configured under `/var/lib/cni` to survive NixOS kubelet cleanup.
+  Kubernetes and Calico-specific network policies require review during the
+  switch; Cilium policy enforcement is currently disabled. Re-run dual-stack
+  smoke tests after changes, and
   validate CloudStack routing, node IPv6 forwarding, kernel VXLAN support,
   firewall rules, and MTU. Establish monitoring, incident response, and
   workload isolation before relying on the cluster for important workloads.
@@ -201,45 +203,12 @@ addressed for the intended availability and threat model:
   destination, but the webhook is not configured. No external uptime monitor
   was selected, so a full cluster/NPM outage could silence in-cluster alerts.
 
-## Calico clean-rebuild bootstrap
+## CNI bootstrap
 
-The configured Calico version is 3.33.1, which is tested with Kubernetes 1.36.
-The control-plane configuration provides `kubectl` and Helm. The CRD chart is
-too large to store as a Helm release in Kubernetes' 1 MiB Secret limit, so
-Flux applies its rendered CRDs server-side from `infrastructure/calico-crds`.
-The first install must happen before Flux bootstrap because Flux cannot run
-until the CNI is installed. From a trusted shell with API access and a
-cluster-admin kubeconfig, run these commands from the repository root:
-
-```sh
-kubectl apply --server-side --force-conflicts \
-  --field-manager=kustomize-controller -k infrastructure/calico-crds
-helm repo add projectcalico https://docs.tigera.io/calico/charts
-helm repo update
-helm upgrade --install calico projectcalico/tigera-operator \
-  --version v3.33.1 --namespace tigera-operator --create-namespace \
-  --values infrastructure/calico/values.yaml
-```
-
-The checked-in CRD manifest is rendered from the pinned chart. To update it
-when upgrading Calico, regenerate it with the Kubernetes 1.36 API version
-enabled, then validate the rendered Kustomize directory:
-
-```sh
-helm template calico-crds projectcalico/projectcalico.org.v3 \
-  --version v3.33.1 \
-  --api-versions admissionregistration.k8s.io/v1/MutatingAdmissionPolicy \
-  > infrastructure/calico-crds/projectcalico-crds.yaml
-kubectl kustomize infrastructure/calico-crds
-```
-
-Wait for Calico to become healthy and both node and IPv4/IPv6 connectivity
-checks to pass before bootstrapping Flux. Flux reconciles the CRDs through a
-dedicated Kustomization before the infrastructure Kustomization, and adopts
-the `calico` Helm release. This branch's Flux source points to
-`feat/calico-dual-stack` so it can reconcile these resources. Do not apply this
-CNI change to a separate cluster still running Flannel without planning and
-testing a clean rebuild.
+The proposed Cilium configuration has not been validated as a clean-rebuild
+bootstrap. Do not use the retained Calico manifests as a bootstrap for this
+branch: its intended Flux configuration removes Calico resources. See
+[`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) before changing the live cluster.
 
 The kubelet uses the `kube-dns` Service IP, and CoreDNS is managed by Flux
 under `infrastructure`. Bootstrap CoreDNS before Flux so the source controller
@@ -252,10 +221,10 @@ kubectl apply --server-side --force-conflicts \
 kubectl rollout status deployment/coredns -n kube-system --timeout=180s
 ```
 
-Calico's CNI binaries and config use `/var/lib/cni/bin` and
+The CNI binaries and config use `/var/lib/cni/bin` and
 `/var/lib/cni/net.d`, matching the containerd configuration. The NixOS kubelet
 startup script clears `/opt/cni/bin`, and NixOS manages `/etc/cni/net.d`; using
-separate paths keeps Calico's CNI installation intact across kubelet restarts
+separate paths keeps the CNI installation intact across kubelet restarts
 and NixOS activations.
 
 ## Validation

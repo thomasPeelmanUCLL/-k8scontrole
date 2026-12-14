@@ -33,7 +33,7 @@
       # active host configurations and must not be activated prematurely.
       nixosConfigurations =
         nixpkgs.lib.mapAttrs
-          (name: host: mkHost name host ./modules/calico.nix [])
+          (name: host: mkHost name host ./modules/cilium.nix [])
           flakeHosts
         // nixpkgs.lib.mapAttrs'
           (name: host: nixpkgs.lib.nameValuePair
@@ -47,7 +47,7 @@
         // nixpkgs.lib.mapAttrs'
           (name: host: nixpkgs.lib.nameValuePair
             "pki-stage-${name}"
-            (mkHost name host ./modules/calico.nix [ ./modules/pki-staged.nix ]).config.system.build.toplevel)
+            (mkHost name host ./modules/cilium.nix [ ./modules/pki-staged.nix ]).config.system.build.toplevel)
           vars.hosts;
     };
 }

@@ -26,6 +26,8 @@ in {
   ip6PrefixLength = 64;
   pods4 = "10.244.0.0/16";
   pods6 = "fd73:7ab4:1c90:100::/56";
+  ciliumPods4 = "10.245.0.0/16";
+  ciliumPods6 = "fd73:7ab4:1c90:300::/56";
   svc4 = "10.96.0.0/16";
   svc6 = "fd73:7ab4:1c90:200::/112";
   svcApi6 = "fd73:7ab4:1c90:200::1";

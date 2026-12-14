@@ -1,4 +1,4 @@
-# Draft-only CIDRs. Verify they are unused before reconciling this overlay.
+# Cilium cluster-pool CIDRs, also declared in cluster-vars.nix.
 ipv4:
   enabled: true
 ipv6:
@@ -15,7 +15,7 @@ cni:
   binPath: /var/lib/cni/bin
   confPath: /var/lib/cni/net.d
   hostConfDirMountPath: /host/var/lib/cni/net.d
-  customConf: true
+  customConf: false
   uninstall: false
 
 ipam:
@@ -30,6 +30,6 @@ ipam:
 
 operator:
   unmanagedPodWatcher:
-    restart: false
+    restart: true
 
-policyEnforcementMode: never
+policyEnforcementMode: default
