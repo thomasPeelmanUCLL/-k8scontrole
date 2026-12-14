@@ -3,20 +3,22 @@ let
   peers = builtins.attrValues vars.hosts;
   iface = host.iface or vars.iface;
 
-  ipv4TunnelRules = lib.concatMapStringsSep "\n" (peer: ''
+  ipv4CiliumRules = lib.concatMapStringsSep "\n" (peer: ''
     iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p udp --dport 8473 -j nixos-fw-accept
+    iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 4240 -j nixos-fw-accept
   '') peers;
 
-  ipv6TunnelRules = lib.concatMapStringsSep "\n" (peer: ''
+  ipv6CiliumRules = lib.concatMapStringsSep "\n" (peer: ''
     ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p udp --dport 8473 -j nixos-fw-accept
+    ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p tcp --dport 4240 -j nixos-fw-accept
   '') peers;
 in
 {
   imports = [ ./calico.nix ];
 
-  # Keep the migration tunnel restricted to the known node addresses.
+  # Restrict the migration tunnel and health checks to known nodes.
   networking.firewall.extraCommands = ''
-    ${ipv4TunnelRules}
-    ${ipv6TunnelRules}
+    ${ipv4CiliumRules}
+    ${ipv6CiliumRules}
   '';
 }
