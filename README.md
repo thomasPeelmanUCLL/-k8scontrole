@@ -133,15 +133,11 @@ addressed for the intended availability and threat model:
   `easyCerts` option, explicitly marked as a lab convenience in
   [`modules/control-plane.nix`](./modules/control-plane.nix). Replace this with
   an intentionally managed certificate authority and rotation process before
-  production use. The selected direction is to replace `easyCerts` during a
-  clean rebuild with a private cluster CA whose root remains offline; this is
-  not configured yet. The `sops-nix` module and per-host age identity paths are
-  configured for future NixOS host secrets; no certificate secrets are
-  provisioned yet. The issuing/intermediate CA will be online under the offline
-  root, using NixOS CFSSL/certmgr on the control-plane for the initial
-  single-control-plane stage. Trust distribution, expiry monitoring, renewal,
-  and recovery still need design. Kubernetes certificates are separate from
-  website TLS at NPM.
+  production use. The current lab will keep `easyCerts` and use a targeted
+  certmgr SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix);
+  this must be validated on the running nodes over a full refresh interval.
+  An alternative private CA with an offline root remains staged but inactive.
+  Kubernetes certificates are separate from website TLS at NPM.
 - **Network access:** the host firewall source-restricts Kubernetes API
   (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
   traffic to the current node addresses. The control-plane API is not
@@ -168,10 +164,10 @@ addressed for the intended availability and threat model:
   VPN/admin network. Restrict the CFSSL issuer port (`8888`) to cluster nodes;
   it must not be exposed publicly.
 - **Secrets:** the credentials referenced by Flux and the CloudStack
-  controller are not currently defined in this repository. SOPS transport
-  plumbing is configured, but no encrypted secret files or Flux SOPS
-  decryption are configured yet. Continue provisioning credentials separately
-  until those are implemented; do not commit plaintext credentials.
+  controller are not currently defined in this repository. A SOPS-encrypted
+  issuer key is staged for NixOS, but Flux SOPS decryption is not configured.
+  Continue provisioning Kubernetes credentials separately; do not commit
+  plaintext credentials.
 - **Secrets decision:** target SOPS with age-encrypted manifests for
   Kubernetes secrets and `sops-nix` for NixOS host secrets, including
   certificates. The `sops-nix` module uses a dedicated key path on each host;

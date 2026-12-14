@@ -82,17 +82,21 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 `sops-nix` module and per-host age key paths are configured, but no certificate
 secrets or replacement PKI are deployed.
 
-A configuration-only replacement is staged in `modules/pki-staged.nix` and
-evaluated for the current control plane and workers through the
-`pki-stage-*` Flake checks. Active host configurations still use `easyCerts`;
-the staged PKI must not be activated until its certificate chain, renewal,
-recovery, and cutover are fully tested. The staged cert-manager specs avoid
-adding client identity CNs as DNS SANs.
+The lab will retain `easyCerts`. A targeted change in
+`modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
+certmgr's requested SANs while retaining those CNs as certificate identities.
+Validate it on each node and monitor for at least one full certmgr refresh
+interval before assuming the repeated restarts are fixed.
 
-Design and implement an offline root CA, a supported online issuing CA, trust
+An alternative private CA is staged in `modules/pki-staged.nix`, but is not
+selected or active. Do not activate it without testing issuance, renewal,
+recovery, certificate-chain trust, and clean bootstrap. Certmgr writes only
+the leaf, not a server-sent intermediate chain.
+
+For a future production or HA deployment, design a supported PKI, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
-The selected direction is `sops-nix` for host certificate delivery, with age
-identities and private keys kept outside Git. `.sops.yaml` currently trusts the
+`sops-nix` is configured for host secrets, with age identities and private
+keys kept outside Git. `.sops.yaml` currently trusts the
 new per-host identities, with encrypted backups in the operator's password
 manager. The worker's pre-existing identity has unknown provenance and is
 preserved but not trusted or used. Keep the root signing key offline. The HA
