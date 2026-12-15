@@ -98,6 +98,12 @@ interval before assuming the repeated restarts are fixed.
 The unused alternative private-CA configuration was removed. Its public
 certificates and encrypted issuer-key backup are retained.
 
+The repository now stages pinned trust in the active CA, a stable shared
+service-account signing key, and automatic certificate renewal for the two
+planned control planes. Their CFSSL token and signing key require a one-time
+SSH copy; Kubernetes and etcd services remain disabled in those configurations.
+This preparation has not been deployed or validated against the live issuer.
+
 For a future production or HA deployment, design a supported PKI, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
 `sops-nix` is configured for host secrets, with age identities and private

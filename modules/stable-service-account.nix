@@ -1,0 +1,32 @@
+{ config, lib, name, vars, ... }:
+let
+  kube = config.services.kubernetes;
+  certificateOnly = builtins.hasAttr name vars.plannedControlPlanes;
+  token = "${kube.secretsPath}/apitoken.secret";
+  remote = "https://${vars.cfsslIssuerHost}:${toString config.services.cfssl.port}";
+  managedCerts = builtins.removeAttrs kube.pki.certs [ "serviceAccount" ];
+  mkSpec = _: cert: {
+    action = if certificateOnly then "" else cert.action;
+    authority = {
+      inherit remote;
+      root_ca = cert.caCert;
+      profile = "default";
+      auth_key_file = token;
+    };
+    certificate.path = cert.cert;
+    private_key = cert.privateKeyOptions;
+    request = {
+      inherit (cert) CN;
+      hosts = lib.optional (!lib.hasPrefix "system:" cert.CN) cert.CN ++ cert.hosts;
+      key = { algo = "rsa"; size = 2048; };
+      names = [ cert.fields ];
+    };
+  };
+in
+{
+  config = lib.mkIf kube.easyCerts {
+    services.certmgr.specs = lib.mkForce (lib.mapAttrs mkSpec managedCerts);
+    services.kubernetes.apiserver.serviceAccountKeyFile =
+      lib.mkForce kube.pki.certs.serviceAccount.key;
+  };
+}

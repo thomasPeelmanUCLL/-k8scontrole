@@ -7,6 +7,8 @@ let
   svc = "${vars.svc4},${vars.svc6}";
 in
 {
+  imports = [ ./stable-service-account.nix ];
+
   environment.systemPackages = [ pkgs.kubectl pkgs.kubernetes-helm ];
 
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";

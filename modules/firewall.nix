@@ -1,4 +1,4 @@
-{ config, lib, vars, host, ... }:
+{ config, lib, vars, host, name, ... }:
 let
   peers = builtins.attrValues vars.hosts;
   controlPlanes = builtins.attrValues
@@ -15,6 +15,10 @@ let
       iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 6443 -j nixos-fw-accept
       iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 8888 -j nixos-fw-accept
     '') peers);
+  plannedIssuerRules = lib.optionalString (name == vars.cfsslIssuerHost)
+    (lib.concatMapStringsSep "\n" (peer: ''
+      iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 8888 -j nixos-fw-accept
+    '') (builtins.attrValues vars.plannedControlPlanes));
 in
 {
   # Cilium overlay routing is asymmetric; retain reverse-path source validation
@@ -29,6 +33,7 @@ in
   networking.firewall.extraCommands = ''
     ${kubeletRules}
     ${controlPlaneRules}
+    ${plannedIssuerRules}
     ${lib.optionalString (host.role == "control-plane") ''
       iptables -A nixos-fw -i ${iface} -s ${vars.apiLoadBalancer.ip4} -p tcp --dport 6443 -j nixos-fw-accept
     ''}

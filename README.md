@@ -53,10 +53,10 @@ endpoint and replace the cluster-wide `easyCerts` configuration with a
 supported PKI/control-plane design.
 Three control-plane nodes are needed for safe etcd quorum; two alone do not
 provide HA. Control-plane 2 and 3 have buildable Flake configurations, but
-remain outside the active cluster inventory. Their configurations still use
-the current `easyCerts` setup and are for evaluation/build preparation only;
-do not activate them as Kubernetes control planes until the PKI, API endpoint,
-and multi-member etcd design are ready. See the
+remain outside the active cluster inventory. Their configurations stage
+certificate issuance only: etcd and Kubernetes services are disabled. They
+are not ready to join the cluster; the API endpoint and multi-member etcd
+design still need to be implemented and validated. See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and
@@ -170,9 +170,71 @@ addressed for the intended availability and threat model:
   The unused private-CA configuration was removed; its public certificates and
   encrypted issuer backup remain in the repository.
   Kubernetes certificates are separate from website TLS at NPM.
+- **HA PKI preparation:** [`pki/kubernetes-ca.pem`](./pki/kubernetes-ca.pem)
+  is the public certificate of the active CA, verified against control-1's
+  CFSSL and Kubernetes CA fingerprints. It is not the earlier
+  [`pki/root-ca.pem`](./pki/root-ca.pem). The `kubernetes-ca-fingerprint`
+  flake check verifies its SHA-256 fingerprint. The staged control-1
+  configuration stops certmgr from replacing the existing service-account
+  signing key and uses it to sign and verify tokens. This requires the existing
+  key and restarts the API server when applied. Signing-key rotation must be a
+  separate, coordinated operation; the key is not renewed automatically.
+  Planned control planes use the pinned CA and control-1 CFSSL for automatic
+  certificate issuance and renewal, with no local CA. Each new node needs a
+  one-time secure copy of the CFSSL token and shared signing key; these secrets
+  must not be committed. The signing key must match
+  [`pki/service-account-public.pem`](./pki/service-account-public.pem).
+  Copy the secrets only after control-1's stable-key change is applied and
+  verified. A token holder can request privileged certificates. Renewal
+  depends on control-1 and stops while its issuer is unavailable, though
+  already-issued certificates remain valid until expiry. The PKI-only mode
+  and live renewal path still need runtime validation; do not activate the
+  new configurations yet.
+
+  To provision the secrets, after verifying the SSH host key for control-1,
+  run this once on **each** new control-plane node. It requires SSH access to
+  control-1 as `tom` and passwordless sudo on both hosts.
+
+  ```bash
+  (
+    set -euo pipefail
+    case "$(hostname -s)" in
+      k8s-control-2) expected=10.1.1.178 ;;
+      k8s-control-3) expected=10.1.1.141 ;;
+      *) echo "Run on control-2 or control-3" >&2; exit 1 ;;
+    esac
+    ip -o -4 addr show | grep -qF "inet $expected/"
+    sudo -n true
+    sudo mkdir -p /var/lib/kubernetes/secrets
+    for file in apitoken.secret service-account-key.pem; do
+      dest="/var/lib/kubernetes/secrets/$file"
+      if sudo test -e "$dest" || sudo test -L "$dest"; then
+        echo "Refusing to overwrite $dest" >&2
+        exit 1
+      fi
+    done
+    ssh -T tom@10.1.1.237 \
+      'test "$(hostname -s)" = k8s-control-1 && ip -o -4 addr show | grep -qF "inet 10.1.1.237/"'
+    for file in apitoken.secret service-account-key.pem; do
+      dest="/var/lib/kubernetes/secrets/$file"
+      if ! ssh -T tom@10.1.1.237 "sudo -n cat /var/lib/kubernetes/secrets/$file" |
+        sudo -n sh -c 'umask 077; set -C; cat > "$1"' sh "$dest"; then
+        echo "Copy failed; inspect $dest before retrying." >&2
+        exit 1
+      fi
+    done
+    echo "Secrets copied; do not display them."
+  )
+  ```
+
+  Bootstrap checks the token and signing key before starting certmgr. Do not
+  copy the CA private key. A failed transfer can leave an incomplete file; the
+  command refuses to overwrite it on retry.
 - **Network access:** the host firewall source-restricts Kubernetes API
   (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
-  traffic to the current node addresses. The control-plane API is not
+  traffic to the current node addresses. Control-1 also allows the two
+  planned control-plane addresses to reach CFSSL for the PKI-only stage.
+  The control-plane API is not
   open to direct administrator access; MobaXterm SSH access remains available, and
   remote `kubectl` over VPN is a later task. New nodes must be added to
   `cluster-vars.nix` before they can use these services. The host firewall
@@ -201,8 +263,9 @@ addressed for the intended availability and threat model:
   Continue provisioning Kubernetes credentials separately; do not commit
   plaintext credentials.
 - **Secrets decision:** target SOPS with age-encrypted manifests for
-  Kubernetes secrets and `sops-nix` for NixOS host secrets, including
-  certificates. The `sops-nix` module uses a dedicated key path on each host;
+  Kubernetes secrets and `sops-nix` for other NixOS host secrets. The new
+  control-plane PKI bootstrap instead uses the one-time SSH copy above.
+  The `sops-nix` module uses a dedicated key path on each host;
   [`.sops.yaml`](./.sops.yaml) defines host-specific recipients. Both new
   identities are root-only and have encrypted password-manager backups. The
   worker's pre-existing key has unknown provenance, so it is preserved but not

@@ -35,6 +35,7 @@ in {
   k8sVersion = "1.37.2";
 
   inherit hosts;
+  cfsslIssuerHost = "k8s-control-1";
   apiLoadBalancer = {
     name = "k8s-lb-1";
     ip4 = "10.1.1.248";
