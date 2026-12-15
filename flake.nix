@@ -36,6 +36,12 @@
         specialArgs = { inherit vars; name = lb.name; host = lb; };
         modules = [ ./modules/base.nix ./modules/load-balancer.nix hardware ];
       };
+      etcdMemberTargets = nixpkgs.lib.mapAttrs'
+        (name: host: nixpkgs.lib.nameValuePair "etcd-member-${name}"
+          ((mkHost name (host // { role = "control-plane"; })).extendModules {
+            modules = [ ./modules/etcd-member.nix ];
+          }))
+        vars.plannedControlPlanes;
     in {
       # Planned control planes must not be activated prematurely.
       nixosConfigurations =
@@ -47,7 +53,15 @@
             (mkHost "k8s-control-1" vars.hosts.k8s-control-1).extendModules {
               modules = [ ./modules/etcd-peer-preparation.nix ];
             };
+          etcd-peer-ip-k8s-control-1 =
+            (mkHost "k8s-control-1" vars.hosts.k8s-control-1).extendModules {
+              modules = [
+                ./modules/etcd-peer-preparation.nix
+                ./modules/etcd-peer-identity.nix
+              ];
+            };
         }
+        // etcdMemberTargets
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
         };
@@ -96,6 +110,60 @@
             assert lib.all (peer: lib.hasInfix (rule peer) staged.networking.firewall.extraCommands)
                (builtins.attrValues vars.plannedControlPlanes);
             nixpkgs.legacyPackages.${system}.runCommand "etcd-peer-preparation" { } "touch $out";
+          etcd-member-configurations =
+            let
+              lib = nixpkgs.lib;
+              validMember = name:
+                let
+                  cfg = self.nixosConfigurations."etcd-member-${name}".config;
+                  host = vars.plannedControlPlanes.${name};
+                  peerNames =
+                    [ vars.cfsslIssuerHost ]
+                    ++ builtins.filter (peer: peer <= name) (builtins.attrNames vars.plannedControlPlanes);
+                  peerHost = peer:
+                    if builtins.hasAttr peer vars.hosts
+                    then vars.hosts.${peer}
+                    else vars.plannedControlPlanes.${peer};
+                  expectedCluster = map
+                    (peer: "${peer}=https://${(peerHost peer).ip4}:2380")
+                    peerNames;
+                  disabledKubernetes = [
+                    "kube-apiserver" "kube-controller-manager" "kube-scheduler"
+                    "kube-addon-manager" "kubelet" "kube-proxy"
+                  ];
+                  peerRule = peer:
+                    "iptables -A nixos-fw -i ${vars.iface} -s ${(peerHost peer).ip4} -d ${host.ip4} -p tcp --dport 2380 -j nixos-fw-accept";
+                in
+                cfg.services.etcd.enable
+                && cfg.services.etcd.name == name
+                && cfg.services.etcd.initialClusterState == "existing"
+                && cfg.services.etcd.initialCluster == expectedCluster
+                && cfg.services.etcd.initialAdvertisePeerUrls == [ "https://${host.ip4}:2380" ]
+                && cfg.services.etcd.listenClientUrls == [ "https://127.0.0.1:2379" ]
+                && cfg.systemd.services.etcd.enable
+                && cfg.systemd.services.etcd.wantedBy == [ "multi-user.target" ]
+                && cfg.services.certmgr.specs.etcd.action == "systemctl restart etcd.service"
+                && lib.all (service: !cfg.systemd.services.${service}.enable) disabledKubernetes
+                && lib.all (peer: lib.hasInfix (peerRule peer) cfg.networking.firewall.extraCommands)
+                  (builtins.filter (peer: peer != name)
+                    ([ vars.cfsslIssuerHost ] ++ builtins.attrNames vars.plannedControlPlanes));
+            in
+            assert lib.all validMember (builtins.attrNames vars.plannedControlPlanes);
+            nixpkgs.legacyPackages.${system}.runCommand "etcd-member-configurations" { } "touch $out";
+          etcd-peer-identity =
+            let
+              lib = nixpkgs.lib;
+              current = self.nixosConfigurations.k8s-control-1.config;
+              staged = self.nixosConfigurations.etcd-peer-ip-k8s-control-1.config;
+              host = vars.hosts.k8s-control-1;
+            in
+            assert staged.services.etcd.initialAdvertisePeerUrls == [ "https://${host.ip4}:2380" ];
+            assert staged.services.etcd.listenPeerUrls == [
+              "https://127.0.0.1:2380"
+              "https://${host.ip4}:2380"
+            ];
+            assert staged.services.etcd.initialCluster == current.services.etcd.initialCluster;
+            nixpkgs.legacyPackages.${system}.runCommand "etcd-peer-identity" { } "touch $out";
           etcd-peer-preparation-runtime =
             let
                pkgs = nixpkgs.legacyPackages.${system};

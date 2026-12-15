@@ -6,7 +6,9 @@ let
   remote = "https://${vars.cfsslIssuerHost}:${toString config.services.cfssl.port}";
   managedCerts = builtins.removeAttrs kube.pki.certs [ "serviceAccount" ];
   mkSpec = _: cert: {
-    action = if certificateOnly then "" else cert.action;
+    action =
+      if certificateOnly && !config.systemd.services.etcd.enable then ""
+      else cert.action;
     authority = {
       inherit remote;
       root_ca = cert.caCert;

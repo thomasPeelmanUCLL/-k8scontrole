@@ -77,9 +77,15 @@ control-1; clients have not been switched to it and it is a failure point.
 Before adding another control-plane host, obtain a stable private endpoint
 reachable on the current isolated network, choose and validate the replacement
 PKI to replace the cluster-wide `easyCerts` configuration, and document the
-supported etcd/control-plane join and recovery procedure. Then provision three
-control-plane nodes total and test loss/recovery of one member. Two
-control-plane nodes alone do not provide a safe etcd quorum.
+supported etcd/control-plane join and recovery procedure. A staged etcd-only
+member target now exists for each planned control-plane, while the default
+targets continue to keep etcd and Kubernetes disabled. Control-1 has a
+restricted peer listener; do not activate a secondary target until its learner
+is present in etcd membership. The sequential membership and failure-recovery
+procedure has passed an isolated etcd 3.7.4 test, but is not yet completed on
+the live cluster. Then provision three control-plane nodes total and test
+loss/recovery of one member. Two control-plane nodes alone do not provide a
+safe etcd quorum.
 
 **Benefit:** reduces downtime from node failures.
 **Tradeoff:** requires more CloudStack resources and careful sequencing;

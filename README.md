@@ -53,10 +53,18 @@ endpoint and replace the cluster-wide `easyCerts` configuration with a
 supported PKI/control-plane design.
 Three control-plane nodes are needed for safe etcd quorum; two alone do not
 provide HA. Control-plane 2 and 3 have buildable Flake configurations, but
-remain outside the active cluster inventory. Their configurations stage
-certificate issuance only: etcd and Kubernetes services are disabled. They
-are not ready to join the cluster; the API endpoint and multi-member etcd
-design still need to be implemented and validated. See the
+remain outside the active cluster inventory. Their default configurations
+stage certificate issuance only: etcd and Kubernetes services are disabled.
+Dedicated `etcd-member-k8s-control-2` and `etcd-member-k8s-control-3` targets
+enable only etcd and must be applied only after the matching learner is added
+to the live cluster. Control-1's `etcd-peer-prep-k8s-control-1` target opens a
+restricted peer listener; it is active now. The
+`etcd-peer-ip-k8s-control-1` target changes its advertised peer address and
+must only be activated immediately after updating that member's live peer URL.
+These staged targets do not join members or enable their Kubernetes services.
+The sequential membership and recovery procedure still needs to be completed
+on the live cluster; the API endpoint also remains a single point of failure.
+See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and
