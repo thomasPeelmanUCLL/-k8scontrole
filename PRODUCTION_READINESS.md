@@ -67,10 +67,12 @@ The API endpoint is centralized in `cluster-vars.nix` but still points directly
 to control 1 (`10.1.1.237`). The NixOS definitions bind each control-plane API
 server to its host address, and kubelet firewall rules are derived from all
 declared control-plane hosts. This is groundwork, not an HA deployment:
-`easyCerts` remains enabled, no private API VIP or DNS name is selected, and
+`easyCerts` remains enabled, no redundant API VIP or DNS name is configured, and
 control-plane 2 and 3 are provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
 `hosts/k8s-control-3/`. Neither is registered in the active host list.
+The single HAProxy VM at `10.1.1.248` is running and has been tested against
+control-1; clients have not been switched to it and it is a failure point.
 
 Before adding another control-plane host, obtain a stable private endpoint
 reachable on the current isolated network, choose and validate the replacement

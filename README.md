@@ -44,7 +44,7 @@ The intended capacity progression is:
 
 The cluster still has a single control-plane failure point. The shared API
 endpoint is centralized in `cluster-vars.nix`, but currently points directly
-to control 1 (`10.1.1.237`); no private VIP or DNS name has been selected. The
+to control 1 (`10.1.1.237`); no redundant private VIP or DNS name is configured. The
 control-plane definitions now bind to each host's own addresses, and kubelet
 firewall rules derive from the declared control-plane hosts. This is groundwork
 only: the NixOS Kubernetes `easyCerts` setup does not support multi-master
@@ -132,9 +132,9 @@ joined to the cluster; the worker module documents the join step. This
 repository does not currently document an automated host deployment or
 recovery procedure.
 
-### Staged API load balancer
+### API load balancer
 
-`k8s-lb-1` is planned at `10.1.1.248` with IPv6
+`k8s-lb-1` runs at `10.1.1.248` with IPv6
 `2001:6a8:2880:1483:1:ff:fed6:2c`. Its HAProxy configuration accepts API
 connections from `10.1.1.0/24` on IPv4 port 6443 and forwards TCP to active
 control-plane hosts only. Health checks test TCP connectivity, not API
@@ -145,10 +145,10 @@ The provisioned VM's generated hardware configuration is in
 [`hosts/k8s-lb-1/hardware-configuration.nix`](./hosts/k8s-lb-1/hardware-configuration.nix).
 Its reported root filesystem, BIOS boot, `/dev/sda`, `ens3`, state version
 `26.05`, and DHCP address match the target configuration. Verify these again
-before activation if the VM is rebuilt. The configuration is not yet deployed.
-Review the control-plane firewall and verify the live API certificate before
-testing HAProxy. Do not change clients to the load-balancer address until its
-certificate and connectivity have been verified.
+before activation if the VM is rebuilt. The persistent HAProxy configuration
+was tested through the API readiness endpoint from control-1 and worker-1.
+Clients still use control-1 directly. The single load balancer and its single
+backend are not highly available; changing clients requires a separate rollout.
 
 ## Production-readiness notes
 
