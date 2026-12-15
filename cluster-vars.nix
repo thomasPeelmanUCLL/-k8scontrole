@@ -35,6 +35,12 @@ in {
   k8sVersion = "1.37.2";
 
   inherit hosts;
+  apiLoadBalancer = {
+    name = "k8s-lb-1";
+    ip4 = "10.1.1.248";
+    ip6 = "2001:6a8:2880:1483:1:ff:fed6:2c";
+    allowedIPv4 = "10.1.1.0/24";
+  };
   # Buildable Flake targets, but not active Kubernetes cluster members.
   plannedControlPlanes = {
     k8s-control-2 = {

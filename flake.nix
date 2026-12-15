@@ -28,17 +28,35 @@
           (./modules + "/${host.role}.nix")
         ] ++ nixpkgs.lib.optional (builtins.pathExists (hw name)) (hw name);
       };
+      lb = vars.apiLoadBalancer;
+      mkLoadBalancer = hardware: nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = { inherit vars; name = lb.name; host = lb; };
+        modules = [ ./modules/base.nix ./modules/load-balancer.nix hardware ];
+      };
     in {
       # Planned control planes must not be activated prematurely.
       nixosConfigurations =
-        nixpkgs.lib.mapAttrs
+        (nixpkgs.lib.mapAttrs
           (name: host: mkHost name host)
-          flakeHosts;
+          flakeHosts)
+        // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
+          ${lb.name} = mkLoadBalancer (hw lb.name);
+        };
       checks.${system} =
         nixpkgs.lib.mapAttrs
           (_: c: c.config.system.build.toplevel)
           self.nixosConfigurations
         // {
+          load-balancer-config =
+            let
+              cfg = (mkLoadBalancer {
+                fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+              }).config;
+              pkgs = nixpkgs.legacyPackages.${system};
+            in
+            pkgs.runCommand "load-balancer-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
+              "haproxy -c -f ${cfg.system.build.toplevel}/etc/haproxy.cfg && touch $out";
           easy-certs-specs =
             let
               lib = nixpkgs.lib;

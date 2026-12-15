@@ -131,6 +131,26 @@ joined to the cluster; the worker module documents the join step. This
 repository does not currently document an automated host deployment or
 recovery procedure.
 
+### Staged API load balancer
+
+`k8s-lb-1` is planned at `10.1.1.248` with IPv6
+`2001:6a8:2880:1483:1:ff:fed6:2c`. Its HAProxy configuration accepts API
+connections from `10.1.1.0/24` on IPv4 port 6443 and forwards TCP to active
+control-plane hosts only. Health checks test TCP connectivity, not API
+readiness. No IPv6 API listener is enabled. The current API endpoint remains
+on control-1; adding the load balancer does not join the staged control planes.
+
+After provisioning the VM, generate its hardware configuration and add it as
+`hosts/k8s-lb-1/hardware-configuration.nix` (track it in Git). Only then does
+`nixosConfigurations.k8s-lb-1` appear. Verify the generated filesystem,
+bootloader device and interface before activation: the shared defaults assume
+BIOS GRUB on `/dev/sda`, interface `ens3`, and `system.stateVersion = "26.05"`.
+Preserve the VM's actual initial state version if it differs. The VM must receive
+the reserved IPv4 address by DHCP. Review and apply the control-plane firewall and API
+certificate changes before testing HAProxy; the certificate SAN addition may
+restart the API. Do not change clients to the load-balancer address until its
+certificate and connectivity have been verified.
+
 ## Production-readiness notes
 
 Treat the current configuration as a lab setup until the following are

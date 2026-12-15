@@ -29,5 +29,8 @@ in
   networking.firewall.extraCommands = ''
     ${kubeletRules}
     ${controlPlaneRules}
+    ${lib.optionalString (host.role == "control-plane") ''
+      iptables -A nixos-fw -i ${iface} -s ${vars.apiLoadBalancer.ip4} -p tcp --dport 6443 -j nixos-fw-accept
+    ''}
   '';
 }

@@ -28,7 +28,7 @@ in
       runtimeConfig = "";
       allowPrivileged = true;
       extraSANs = lib.unique [
-        api.host api.address name host.ip4 host.ip6 vars.svcApi6
+        api.host api.address name host.ip4 host.ip6 vars.svcApi6 vars.apiLoadBalancer.ip4
       ];
     };
 
