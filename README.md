@@ -42,19 +42,21 @@ The intended capacity progression is:
 2. Grow to three control-plane nodes and two workers after the endpoint,
    certificate, and etcd procedures are ready.
 
-The cluster still has a single control-plane failure point. The shared API
-endpoint is centralized in `cluster-vars.nix`, but currently points directly
-to control 1 (`10.1.1.237`); no redundant private VIP or DNS name is configured. The
-control-plane definitions now bind to each host's own addresses, and kubelet
+The cluster still has a single control-plane failure point. The shared
+`apiserverAddress` in `cluster-vars.nix` now targets the HAProxy VM at
+`10.1.1.248`; live nodes still use control 1 (`10.1.1.237`) until the candidate
+configuration is deployed. No redundant private VIP or DNS name is configured.
+The control-plane definitions bind to each host's own addresses, and kubelet
 firewall rules derive from the declared control-plane hosts. This is groundwork
 only: the NixOS Kubernetes `easyCerts` setup does not support multi-master
-clusters. Before adding control-plane nodes, establish a stable private API
-endpoint and replace the cluster-wide `easyCerts` configuration with a
-supported PKI/control-plane design.
-Three control-plane nodes are needed for safe etcd quorum; two alone do not
-provide HA. Control-plane 2 and 3 have buildable Flake configurations, but
-remain outside the active cluster inventory. Their default configurations
-stage certificate issuance only: etcd and Kubernetes services are disabled.
+clusters. Before adding control-plane nodes, establish a stable, redundant
+private API endpoint and replace the cluster-wide `easyCerts` configuration
+with a supported PKI/control-plane design.
+Three etcd voters are now live across control-1, control-2, and control-3; two
+voters alone would not provide quorum. Control-plane 2 and 3 have buildable
+Flake configurations, but remain outside the active Kubernetes control-plane
+inventory. Their default configurations stage certificate issuance only:
+etcd and Kubernetes services are disabled.
 Dedicated `etcd-member-k8s-control-2` and `etcd-member-k8s-control-3` targets
 enable only etcd and must be applied only after the matching learner is added
 to the live cluster. Control-1's `etcd-peer-prep-k8s-control-1` target opens a
@@ -62,8 +64,9 @@ restricted peer listener; it is active now. The
 `etcd-peer-ip-k8s-control-1` target changes its advertised peer address and
 must only be activated immediately after updating that member's live peer URL.
 These staged targets do not join members or enable their Kubernetes services.
-The sequential membership and recovery procedure still needs to be completed
-on the live cluster; the API endpoint also remains a single point of failure.
+The three-voter etcd membership and controlled single-member outage/recovery
+test have completed on the live cluster; unplanned host-loss behavior remains
+untested. The API endpoint also remains a single point of failure.
 See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
@@ -147,16 +150,18 @@ recovery procedure.
 connections from `10.1.1.0/24` on IPv4 port 6443 and forwards TCP to active
 control-plane hosts only. Health checks test TCP connectivity, not API
 readiness. No IPv6 API listener is enabled. The current API endpoint remains
-on control-1; adding the load balancer does not join the staged control planes.
+on control-1 until the candidate configuration is deployed; adding the load
+balancer does not join the staged control planes.
 
 The provisioned VM's generated hardware configuration is in
 [`hosts/k8s-lb-1/hardware-configuration.nix`](./hosts/k8s-lb-1/hardware-configuration.nix).
 Its reported root filesystem, BIOS boot, `/dev/sda`, `ens3`, state version
 `26.05`, and DHCP address match the target configuration. Verify these again
-before activation if the VM is rebuilt. The persistent HAProxy configuration
-was tested through the API readiness endpoint from control-1 and worker-1.
-Clients still use control-1 directly. The single load balancer and its single
-backend are not highly available; changing clients requires a separate rollout.
+before activation if the VM is rebuilt. On 2026-12-16, a TLS-verified
+`kubectl` probe through HAProxy from control-1 returned API `/readyz` `ok`.
+The candidate client endpoint now targets HAProxy, but deployed clients still
+use control-1 directly until their NixOS configurations are switched. The
+single load balancer and its single backend are not highly available.
 
 ## Production-readiness notes
 

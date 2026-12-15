@@ -18,6 +18,12 @@ let
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:28";
     };
   };
+  apiLoadBalancer = {
+    name = "k8s-lb-1";
+    ip4 = "10.1.1.248";
+    ip6 = "2001:6a8:2880:1483:1:ff:fed6:2c";
+    allowedIPv4 = "10.1.1.0/24";
+  };
 in {
   # Primary remote. SSH (port 22) is blocked from some networks, so HTTPS is the safe default.
   gitUrl = "https://git.iswleuven.be/Pants/k8scontrole.git";
@@ -35,13 +41,8 @@ in {
   k8sVersion = "1.37.2";
 
   inherit hosts;
+  inherit apiLoadBalancer;
   cfsslIssuerHost = "k8s-control-1";
-  apiLoadBalancer = {
-    name = "k8s-lb-1";
-    ip4 = "10.1.1.248";
-    ip6 = "2001:6a8:2880:1483:1:ff:fed6:2c";
-    allowedIPv4 = "10.1.1.0/24";
-  };
   # Buildable Flake targets, but not active Kubernetes cluster members.
   plannedControlPlanes = {
     k8s-control-2 = {
@@ -53,11 +54,11 @@ in {
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:2a";
     };
   };
-  # Current single-control-plane endpoint. Replace with the private HA endpoint
-  # and DNS name before adding more control-plane hosts.
+  # masterAddress also identifies the control-plane/etcd host; keep it on
+  # control-1. API clients use the load balancer's address below.
   apiEndpoint = {
     host = "k8s-control-1";
-    address = hosts.k8s-control-1.ip4;
+    address = apiLoadBalancer.ip4;
     port = 6443;
   };
 }

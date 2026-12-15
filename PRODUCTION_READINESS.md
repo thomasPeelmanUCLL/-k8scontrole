@@ -3,7 +3,8 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last verified: 2026-12-11
+Last live validation: 2026-12-16 (etcd outage/recovery and API readiness).
+Historical baseline below was verified on 2026-12-11.
 
 The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
 basic cross-node dual-stack pod connectivity and IPv4 API access passed after
@@ -13,10 +14,25 @@ historical network or Flux observations below as the current state.
 
 The repository targets NixOS 26.11 and Kubernetes 1.37.2, but the live
 upgrade remains unverified. Cilium 1.20 lists Kubernetes 1.33 through 1.36
-as tested, not 1.37; validate compatibility before rollout. The target also
-upgrades etcd to 3.7.4. Verify the current version is at least 3.6.11 and
-prepare a tested snapshot and recovery before upgrading; a NixOS generation
-rollback alone may not restore etcd data.
+as tested, not 1.37; validate compatibility before rollout. The live etcd
+cluster now runs 3.7.4. A NixOS generation rollback alone may not restore
+etcd data; backup and restore validation remain outstanding.
+
+On 2026-12-15, live etcd membership was migrated to three started voters:
+control-1 (`d579d2a9b6a65847`), control-2 (`ec0a8f144986116`), and control-3
+(`c10f11d754ee5b34`). The learner promotion completed; local status checks on
+all three nodes reported `IS LEARNER=false` and no endpoint errors. Control-1
+reported etcd healthy, `kube-controller-manager` active, and API `/readyz`
+returned `ok`. A controller-manager restart failure was reported during an
+earlier control-1 rebuild; it recovered and was active at the latest check.
+The etcd service was restarted on control-2 and control-3 individually; both
+rejoined. A controlled control-2 outage test then stopped its etcd service
+while control-1 and control-3 remained up. The leader committed a proposal,
+the controller manager stayed active, and API `/readyz` returned `ok`.
+Control-2 restarted and caught up. It logged transient `too many requests`
+warnings during an earlier startup before becoming ready. Unplanned host-loss
+behavior and API endpoint cutover have not been validated. Kubernetes
+control-plane services remain disabled on control-2 and control-3.
 
 ## Verified baseline
 
@@ -60,32 +76,43 @@ operational ownership.
 
 ### 2. Availability and capacity
 
-**Status:** one control-plane remains a management single point of failure;
-the cluster has two schedulable workers. API-server restarts remain unresolved.
+**Status:** Kubernetes still has one active control-plane and two schedulable
+workers, so the API remains a management single point of failure. API-server
+restarts remain unresolved. Etcd has three started voters. Controlled
+restarts and rejoin were verified on each secondary, and a controlled
+single-member outage/recovery test on control-2 passed. Unplanned host-loss
+behavior remains untested.
 
-The API endpoint is centralized in `cluster-vars.nix` but still points directly
-to control 1 (`10.1.1.237`). The NixOS definitions bind each control-plane API
-server to its host address, and kubelet firewall rules are derived from all
-declared control-plane hosts. This is groundwork, not an HA deployment:
+The checked-in `apiserverAddress` candidate in `cluster-vars.nix` now points to
+HAProxy at `10.1.1.248`; deployed node configurations still use control-1
+(`10.1.1.237`) until switched. `masterAddress` remains control-1 because the
+NixOS Kubernetes module uses it for etcd endpoints. The NixOS definitions bind
+each control-plane API server to its host address, and kubelet firewall rules
+are derived from all declared control-plane hosts. This is groundwork, not an
+HA deployment:
 `easyCerts` remains enabled, no redundant API VIP or DNS name is configured, and
 control-plane 2 and 3 are provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
-`hosts/k8s-control-3/`. Neither is registered in the active host list.
-The single HAProxy VM at `10.1.1.248` is running and has been tested against
-control-1; clients have not been switched to it and it is a failure point.
+`hosts/k8s-control-3/`. Neither is registered as an active Kubernetes
+control-plane host. The single HAProxy VM at `10.1.1.248` has one active
+backend, control-1. On 2026-12-16, a `kubectl` probe through the proxy
+validated TLS and returned API `/readyz` `ok`. The checked-in candidate
+targets the proxy, but deployed clients have not been switched to it. This
+verifies the current single-backend path, not failover, and the proxy remains
+a failure point.
 
-Before adding another control-plane host, obtain a stable private endpoint
-reachable on the current isolated network, choose and validate the replacement
-PKI to replace the cluster-wide `easyCerts` configuration, and document the
-supported etcd/control-plane join and recovery procedure. A staged etcd-only
-member target now exists for each planned control-plane, while the default
-targets continue to keep etcd and Kubernetes disabled. Control-1 has a
-restricted peer listener; do not activate a secondary target until its learner
-is present in etcd membership. The sequential membership and failure-recovery
-procedure has passed an isolated etcd 3.7.4 test, but is not yet completed on
-the live cluster. Then provision three control-plane nodes total and test
-loss/recovery of one member. Two control-plane nodes alone do not provide a
-safe etcd quorum.
+The staged etcd-only targets are active on control-2 and control-3, and the
+live cluster now has three etcd voters. Control-1 has a restricted peer
+listener. The sequential learner and promotion sequence passed both the
+isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
+restarts on control-2 and control-3 both rejoined successfully. A controlled
+control-2 outage also left the leader and API healthy; control-2 restarted and
+caught up. Unplanned host-loss behavior remains untested. Before enabling
+Kubernetes control-plane services on control-2 or control-3, obtain a stable
+private API endpoint, choose and validate a replacement for the cluster-wide
+`easyCerts` configuration, and document the supported control-plane join and
+recovery procedure. Then validate an API endpoint cutover; HAProxy remains a
+single point of failure until redundancy is addressed.
 
 **Benefit:** reduces downtime from node failures.
 **Tradeoff:** requires more CloudStack resources and careful sequencing;
@@ -107,10 +134,11 @@ The unused alternative private-CA configuration was removed. Its public
 certificates and encrypted issuer-key backup are retained.
 
 Control-1 uses a stable service-account signing key. Control-2 and control-3
-run PKI-only configurations with pinned trust in the active CA and were able
-to obtain kubelet client certificates from the live issuer. Their CFSSL token
-and signing key were copied securely; Kubernetes and etcd remain disabled.
-Live certificate renewal has not yet been observed.
+run the staged etcd-only configurations with pinned trust in the active CA and
+were able to obtain kubelet client certificates from the live issuer. Their
+CFSSL token and signing key were copied securely. Etcd is active on both
+secondaries; Kubernetes control-plane services remain disabled. Live
+certificate renewal has not yet been observed.
 
 For a future production or HA deployment, design a supported PKI, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
@@ -279,5 +307,7 @@ permissions and ingress/authentication must be designed before exposing it.
 4. Inventory application/storage and network dependencies.
 5. Add monitoring and external alerting.
 6. Apply network and firewall restrictions incrementally.
-7. Design PKI and control-plane HA, then schedule the required migration.
+7. Test unplanned etcd member/host failure recovery, then design PKI and
+   validate the API endpoint cutover before enabling additional Kubernetes
+   control-plane services.
 8. Re-run dual-stack, restore, and failure-mode tests before production use.

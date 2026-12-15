@@ -89,6 +89,27 @@
             in
             pkgs.runCommand "load-balancer-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
               "haproxy -c -f ${cfg.system.build.toplevel}/etc/haproxy.cfg && touch $out";
+          api-endpoint =
+            let
+              lib = nixpkgs.lib;
+              expected = "https://${vars.apiLoadBalancer.ip4}:${toString vars.apiEndpoint.port}";
+              controlPlane = self.nixosConfigurations.k8s-control-1.config.services.kubernetes;
+              activeHosts = builtins.attrNames vars.hosts;
+              workerHosts = builtins.attrNames
+                (lib.filterAttrs (_: host: host.role == "worker") vars.hosts);
+              clientConfigs = map
+                (name: self.nixosConfigurations.${name}.config.services.kubernetes)
+                activeHosts;
+              workerConfigs = map
+                (name: self.nixosConfigurations.${name}.config.services.kubernetes)
+                workerHosts;
+            in
+            assert controlPlane.masterAddress == vars.apiEndpoint.host;
+            assert controlPlane.apiserverAddress == expected;
+            assert lib.elem vars.apiLoadBalancer.ip4 controlPlane.apiserver.extraSANs;
+            assert lib.all (kube: kube.apiserverAddress == expected) clientConfigs;
+            assert lib.all (kube: kube.kubelet.kubeconfig.server == expected) workerConfigs;
+            nixpkgs.legacyPackages.${system}.runCommand "api-endpoint" { } "touch $out";
           etcd-peer-preparation =
             let
                lib = nixpkgs.lib;
