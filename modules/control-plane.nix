@@ -1,6 +1,7 @@
 { config, lib, pkgs, vars, host, name, ... }:
 let
   api = vars.apiEndpoint;
+  iface = host.iface or vars.iface;
   controlPlaneHosts = builtins.attrValues
     (lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts);
   svc = "${vars.svc4},${vars.svc6}";
@@ -46,6 +47,14 @@ in
   };
 
   services.cfssl.address = lib.mkForce host.ip4;
+
+  systemd.network.networks."10-${iface}".linkConfig.RequiredFamilyForOnline = "ipv4";
+  systemd.services.cfssl = {
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    serviceConfig.RestartSec = 10;
+    unitConfig.StartLimitIntervalSec = 0;
+  };
 
   assertions = [
     {

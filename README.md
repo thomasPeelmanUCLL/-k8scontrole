@@ -24,10 +24,10 @@ This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
 either worker reduces workload capacity and may make workloads unavailable.
 
-The repository targets NixOS 26.11 and Kubernetes 1.37.2; the running nodes
-were last confirmed on NixOS 26.05 and Kubernetes 1.36.3. The upgrade has not
-been deployed. Cilium 1.20 does not list Kubernetes 1.37 among its tested
-versions, so validate compatibility before rollout. The target also upgrades
+The repository targets NixOS 26.11 and Kubernetes 1.37.2. The control plane
+has been upgraded; both workers remain on NixOS 26.05 and Kubernetes 1.36.3.
+The rollout is not yet complete. Cilium 1.20 does not list Kubernetes 1.37
+among its tested versions, so validate compatibility before rollout. The target also upgrades
 etcd to 3.7.4: verify the current version is at least 3.6.11 and prepare a
 tested etcd snapshot and recovery procedure first. Rolling back a NixOS
 generation alone may not roll back etcd data. Keep `system.stateVersion` at
@@ -73,6 +73,10 @@ The cluster still needs CloudStack routing, firewall, and MTU validation.
 CloudStack CCM and CSI are not configured. Kubernetes and the CNI do not need
 CloudStack API credentials; a provider integration would need separate setup
 if workloads later require provider-managed load balancers or volumes.
+
+The prepared configuration makes CFSSL wait for IPv4 network readiness and
+retry if its configured bind address is not yet available. Check
+`systemctl status cfssl` if certificate management fails after startup.
 
 Ingress NGINX is configured as a dual-stack `NodePort` service. The configured
 ports are `31644` (HTTP) and `31079` (HTTPS); a load balancer or other network
