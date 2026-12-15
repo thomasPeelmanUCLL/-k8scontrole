@@ -110,8 +110,9 @@ used as an internal backend.
   staged control-plane target; `nix flake check` evaluates all of these builds.
 - Control-plane 2 and 3 can be evaluated individually with
   `nix build .#nixosConfigurations.k8s-control-2.config.system.build.toplevel`
-  and the corresponding `k8s-control-3` attribute. Buildable does not mean safe
-  to activate: keep them staged until the HA prerequisites above are complete.
+  and the corresponding `k8s-control-3` attribute. Both run the PKI-only
+  configuration; do not enable Kubernetes or etcd on them until the HA
+  prerequisites above are complete.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
@@ -140,15 +141,13 @@ control-plane hosts only. Health checks test TCP connectivity, not API
 readiness. No IPv6 API listener is enabled. The current API endpoint remains
 on control-1; adding the load balancer does not join the staged control planes.
 
-After provisioning the VM, generate its hardware configuration and add it as
-`hosts/k8s-lb-1/hardware-configuration.nix` (track it in Git). Only then does
-`nixosConfigurations.k8s-lb-1` appear. Verify the generated filesystem,
-bootloader device and interface before activation: the shared defaults assume
-BIOS GRUB on `/dev/sda`, interface `ens3`, and `system.stateVersion = "26.05"`.
-Preserve the VM's actual initial state version if it differs. The VM must receive
-the reserved IPv4 address by DHCP. Review and apply the control-plane firewall and API
-certificate changes before testing HAProxy; the certificate SAN addition may
-restart the API. Do not change clients to the load-balancer address until its
+The provisioned VM's generated hardware configuration is in
+[`hosts/k8s-lb-1/hardware-configuration.nix`](./hosts/k8s-lb-1/hardware-configuration.nix).
+Its reported root filesystem, BIOS boot, `/dev/sda`, `ens3`, state version
+`26.05`, and DHCP address match the target configuration. Verify these again
+before activation if the VM is rebuilt. The configuration is not yet deployed.
+Review the control-plane firewall and verify the live API certificate before
+testing HAProxy. Do not change clients to the load-balancer address until its
 certificate and connectivity have been verified.
 
 ## Production-readiness notes
@@ -174,7 +173,7 @@ addressed for the intended availability and threat model:
   is the public certificate of the active CA, verified against control-1's
   CFSSL and Kubernetes CA fingerprints. It is not the earlier
   [`pki/root-ca.pem`](./pki/root-ca.pem). The `kubernetes-ca-fingerprint`
-  flake check verifies its SHA-256 fingerprint. The staged control-1
+  flake check verifies its SHA-256 fingerprint. The active control-1
   configuration stops certmgr from replacing the existing service-account
   signing key and uses it to sign and verify tokens. This requires the existing
   key and restarts the API server when applied. Signing-key rotation must be a
@@ -187,9 +186,10 @@ addressed for the intended availability and threat model:
   Copy the secrets only after control-1's stable-key change is applied and
   verified. A token holder can request privileged certificates. Renewal
   depends on control-1 and stops while its issuer is unavailable, though
-  already-issued certificates remain valid until expiry. The PKI-only mode
-  and live renewal path still need runtime validation; do not activate the
-  new configurations yet.
+  already-issued certificates remain valid until expiry. Both planned nodes
+  have issued kubelet client certificates verified against the pinned CA,
+  while Kubernetes and etcd remain disabled. Live renewal has not yet been
+  observed; do not join the new nodes until the HA design is validated.
 
   To provision the secrets, after verifying the SSH host key for control-1,
   run this once on **each** new control-plane node. It requires SSH access to
@@ -229,7 +229,10 @@ addressed for the intended availability and threat model:
 
   Bootstrap checks the token and signing key before starting certmgr. Do not
   copy the CA private key. A failed transfer can leave an incomplete file; the
-  command refuses to overwrite it on retry.
+  command refuses to overwrite it on retry. Control-2 and control-3 were
+  provisioned using SFTP via a trusted computer instead. Any temporary
+  plaintext copies on the issuer, destination, and computer must be removed
+  after transfer.
 - **Network access:** the host firewall source-restricts Kubernetes API
   (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
   traffic to the current node addresses. Control-1 also allows the two

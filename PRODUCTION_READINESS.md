@@ -87,7 +87,7 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 
 **Status:** the NixOS Kubernetes `easyCerts` option is still used. The
 `sops-nix` module and per-host age key paths are configured, but no certificate
-secrets or replacement PKI are deployed.
+secrets are deployed through SOPS and no replacement PKI is deployed.
 
 The lab will retain `easyCerts`. A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
@@ -98,11 +98,11 @@ interval before assuming the repeated restarts are fixed.
 The unused alternative private-CA configuration was removed. Its public
 certificates and encrypted issuer-key backup are retained.
 
-The repository now stages pinned trust in the active CA, a stable shared
-service-account signing key, and automatic certificate renewal for the two
-planned control planes. Their CFSSL token and signing key require a one-time
-SSH copy; Kubernetes and etcd services remain disabled in those configurations.
-This preparation has not been deployed or validated against the live issuer.
+Control-1 uses a stable service-account signing key. Control-2 and control-3
+run PKI-only configurations with pinned trust in the active CA and were able
+to obtain kubelet client certificates from the live issuer. Their CFSSL token
+and signing key were copied securely; Kubernetes and etcd remain disabled.
+Live certificate renewal has not yet been observed.
 
 For a future production or HA deployment, design a supported PKI, trust
 distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
