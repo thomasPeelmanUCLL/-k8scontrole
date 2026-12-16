@@ -128,6 +128,31 @@
             assert lib.all (kube: kube.apiserverAddress == expected) clientConfigs;
             assert lib.all (kube: kube.kubelet.kubeconfig.server == expected) workerConfigs;
             nixpkgs.legacyPackages.${system}.runCommand "api-endpoint" { } "touch $out";
+          planned-control-plane-network =
+            let
+              lib = nixpkgs.lib;
+              validNode = name:
+                let
+                  host = flakeHosts.${name};
+                  cfg = self.nixosConfigurations.${name}.config;
+                  iface = host.iface or vars.iface;
+                  hasRule = rule: lib.hasInfix rule cfg.networking.firewall.extraCommands;
+                  validPeer = peer:
+                    lib.all hasRule [
+                      "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 10250 -j nixos-fw-accept"
+                      "ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p tcp --dport 10250 -j nixos-fw-accept"
+                      "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p udp --dport 8473 -j nixos-fw-accept"
+                      "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 4240 -j nixos-fw-accept"
+                      "ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p udp --dport 8473 -j nixos-fw-accept"
+                      "ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p tcp --dport 4240 -j nixos-fw-accept"
+                    ]
+                    && (host.role != "control-plane" || hasRule
+                      "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 6443 -j nixos-fw-accept");
+                in
+                lib.all validPeer (builtins.attrValues vars.plannedControlPlanes);
+            in
+            assert lib.all validNode (builtins.attrNames flakeHosts);
+            nixpkgs.legacyPackages.${system}.runCommand "planned-control-plane-network" { } "touch $out";
           etcd-peer-preparation =
             let
                lib = nixpkgs.lib;

@@ -51,10 +51,12 @@ now configures a staged shared-CA PKI using the existing CA and control-1
 CFSSL issuer, with explicit certmgr specs and the stable service-account key.
 It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
 This configuration has been built and deployed: control-1 runs the
-peer-preparation target, and control-2 and control-3 run the API-stage
+peer-preparation target, and control-2 and control-3 run the controller-stage
 targets. Their API servers are directly reachable for testing but are not
-published to HAProxy or the Kubernetes Service. API endpoint redundancy and
-multi-control-plane operation remain unvalidated.
+published to HAProxy or the Kubernetes Service. Their controller managers and
+schedulers participate in leader election. In controlled tests, control-2
+acquired and renewed each lease after the corresponding control-1 service was
+stopped. Control-3 takeover and API failover remain untested.
 Three etcd voters are now live across control-1, control-2, and control-3; two
 voters alone would not provide quorum. Control-plane 2 and 3 have buildable
 Flake configurations, but remain outside the active Kubernetes control-plane
@@ -129,8 +131,8 @@ used as an internal backend.
   and the corresponding `k8s-control-3` attribute. Both run the PKI-only
   configuration. Do not apply those defaults to the live secondaries: they
   would disable their etcd and API services.
-- `api-stage-k8s-control-2` and `api-stage-k8s-control-3` are active for
-  testing additional API servers against their existing local etcd. They
+- `api-stage-k8s-control-2` and `api-stage-k8s-control-3` were used to test
+  additional API servers against their existing local etcd. They
   leave controllers, scheduler, kubelet, proxy, and the local
   issuer disabled. The staged API server uses
   `--endpoint-reconciler-type=none` so it does not publish itself through the
@@ -138,9 +140,10 @@ used as an internal backend.
   shared cluster and can write cluster state.
 - `controller-stage-k8s-control-2` and `controller-stage-k8s-control-3`
   additionally enable leader-elected controller managers and schedulers,
-  connecting to their local API servers. These targets are not yet built or
-  deployed. They leave kubelet, proxy, and the local issuer disabled and do
-  not add either API server to HAProxy or the Kubernetes Service.
+  connecting to their local API servers. These targets are active. They leave
+  kubelet, proxy, and the local issuer disabled and do not add either API
+  server to HAProxy or the Kubernetes Service. Applying an earlier API-only
+  target would stop the secondary controller and scheduler.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
@@ -223,9 +226,9 @@ addressed for the intended availability and threat model:
   and HAProxy, and their API-server client credentials reached local etcd.
   The checked API certificates expire on 2027-01-14.
   Their default configs keep Kubernetes and etcd systemd services disabled;
-  separate API-stage targets are active. Live renewal has not yet been
-  observed; do not enable their Kubernetes services until the PKI design is
-  validated.
+  separate controller-stage targets are active. Live renewal has not yet
+  been observed; validate it before integrating these nodes into normal API
+  traffic.
 
   For a future replacement node, after verifying the SSH host key for
   control-1, run this once on the new control-plane node. It requires SSH
@@ -273,6 +276,10 @@ addressed for the intended availability and threat model:
   (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
   traffic to the current node addresses. Control-1 also allows the two
   planned control-plane addresses to reach CFSSL for the PKI-only stage.
+  The repository now includes source-specific rules for the two planned
+  addresses on API, kubelet, and Cilium ports; these changes still require
+  builds, staged rollout, and live validation on every node. The deployed
+  rules must not be assumed to allow those paths yet.
   The control-plane API is not
   open to direct administrator access; MobaXterm SSH access remains available, and
   remote `kubectl` over VPN is a later task. New nodes must be added to
