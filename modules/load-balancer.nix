@@ -38,6 +38,7 @@ in
   systemd.services.haproxy = {
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
+    reloadTriggers = [ config.environment.etc."haproxy.cfg".source ];
     serviceConfig.RestartSec = 10;
     unitConfig.StartLimitIntervalSec = 0;
   };

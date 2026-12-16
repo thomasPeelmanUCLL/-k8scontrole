@@ -50,6 +50,8 @@ nixpkgs.lib.mapAttrs
     assert staged.services.frr.config == router.services.frr.config;
     assert staged.services.frr.bgpd.extraOptions == router.services.frr.bgpd.extraOptions;
     assert staged.networking.firewall.extraCommands == router.networking.firewall.extraCommands;
+    assert lib.elem staged.environment.etc."haproxy.cfg".source staged.systemd.services.haproxy.reloadTriggers;
+    assert staged.environment.etc."haproxy.cfg".source != router.environment.etc."haproxy.cfg".source;
     nixpkgs.legacyPackages.${system}.runCommand "api-ha-stage-config" {
       nativeBuildInputs = [ nixpkgs.legacyPackages.${system}.haproxy ];
     } "haproxy -c -f ${staged.system.build.toplevel}/etc/haproxy.cfg && touch $out";
