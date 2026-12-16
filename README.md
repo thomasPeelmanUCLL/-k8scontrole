@@ -25,9 +25,9 @@ The `lab` cluster currently has five registered Kubernetes nodes:
 | `k8s-worker-2` | Kubernetes worker | Schedulable |
 
 This is a small cluster, not a highly available production topology. Only
-control-1 is an HAProxy API backend. Control-2 and control-3 are registered
-and Ready. Both secondary API servers and controllers run,
-but neither API is an HAProxy backend. Loss of control-1 interrupts normal
+control-1, control-2 and control-3 are configured as HAProxy API backends.
+Control-2 and control-3 are registered and Ready. The Kubernetes API Service
+still has only control-1 as an endpoint, so loss of control-1 may interrupt
 cluster management; loss of either worker reduces workload capacity.
 
 The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
@@ -57,8 +57,8 @@ CFSSL issuer, with explicit certmgr specs and the stable service-account key.
 It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
 This configuration has been built and deployed: control-1 runs the
 peer-preparation target, and control-2 and control-3 run their node-stage
-targets. Their API servers are directly reachable for testing but are not
-published to HAProxy or the Kubernetes Service. Their controller managers and
+targets. Their API servers are configured in HAProxy but are not yet published
+to the Kubernetes Service. Their controller managers and
 schedulers participate in leader election. In controlled tests, control-2
 acquired and renewed each lease after the corresponding control-1 service was
 stopped. Control-3 takeover and API failover remain untested.

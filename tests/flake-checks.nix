@@ -359,6 +359,24 @@ nixpkgs.lib.mapAttrs
     in
     assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "control-plane-node-stages" { } "touch $out";
+  active-api-configurations =
+    let
+      lib = nixpkgs.lib;
+      validNode = name:
+        let
+          cfg = self.nixosConfigurations."api-active-${name}".config;
+          base = self.nixosConfigurations."node-stage-${name}".config;
+          enabled = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" "kube-proxy" ];
+        in
+        lib.all (service: cfg.systemd.services.${service}.enable) enabled
+        && cfg.services.kubernetes.apiserver.extraOpts == "--endpoint-reconciler-type=lease"
+        && cfg.services.kubernetes.apiserver.advertiseAddress == vars.plannedControlPlanes.${name}.ip4
+        && cfg.services.etcd.initialCluster == base.services.etcd.initialCluster
+        && cfg.services.etcd.listenPeerUrls == base.services.etcd.listenPeerUrls
+        && cfg.services.kubernetes.kubelet.kubeconfig == base.services.kubernetes.kubelet.kubeconfig;
+    in
+    assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+    nixpkgs.legacyPackages.${system}.runCommand "active-api-configurations" { } "touch $out";
   etcd-peer-preparation-runtime =
     let
        pkgs = nixpkgs.legacyPackages.${system};

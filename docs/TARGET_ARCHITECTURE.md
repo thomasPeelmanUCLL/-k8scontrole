@@ -29,7 +29,7 @@ CloudStack public entry point -> existing Nginx Proxy Manager
 
 Private test machine -> private Gateway service IP -> FRR VM -> Kubernetes nodes
 
-Kubernetes API clients -> HAProxy on the FRR VM -> control-1 API server
+Kubernetes API clients -> HAProxy on the FRR VM -> control-plane API servers
 ```
 
 These are intended paths, not verified routes. The public TCP and UDP paths

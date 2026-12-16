@@ -73,6 +73,17 @@
             ];
           }))
         vars.plannedControlPlanes;
+      activeApiTargets = nixpkgs.lib.mapAttrs'
+        (name: _: nixpkgs.lib.nameValuePair "api-active-${name}"
+          (nodeStageTargets."node-stage-${name}".extendModules {
+            modules = [
+              ({ lib, ... }: {
+                services.kubernetes.apiserver.extraOpts =
+                  lib.mkForce "--endpoint-reconciler-type=lease";
+              })
+            ];
+          }))
+        vars.plannedControlPlanes;
     in {
       # Planned control planes must not be activated prematurely.
       nixosConfigurations =
@@ -89,6 +100,7 @@
         // apiStageTargets
         // controllerStageTargets
         // nodeStageTargets
+        // activeApiTargets
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
           bgp-router-stage-k8s-lb-1 =

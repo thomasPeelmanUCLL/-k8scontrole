@@ -28,9 +28,10 @@ intended end product.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.
-- **API availability:** HAProxy successfully reached control-1, its only API
-  backend. Control-plane API failover is not verified, and the shared
-  FRR/HAProxy VM is a single point of failure.
+- **API availability:** HAProxy was reloaded with all three API backends;
+  repeated API requests through it passed before that reload. The Kubernetes
+  API Service still has only control-1 as an endpoint. End-to-end failover is
+  not verified, and the shared FRR/HAProxy VM is a single point of failure.
 
 ## Remaining work toward the target
 
@@ -164,8 +165,9 @@ operational ownership.
 
 ### 2. Availability and capacity
 
-**Status:** all three control planes are registered, with two workers. Only
-control-1 serves normal API traffic, so it remains a management single point of failure. API-server
+**Status:** all three control planes are registered, with two workers. HAProxy
+has all three API backends, but the in-cluster API Service still has only
+control-1 as an endpoint. API-server
 restarts remain unresolved. Etcd has three started voters. Controlled
 restarts and rejoin were verified on each secondary, and a controlled
 single-member outage/recovery test on control-2 passed. Unplanned host-loss
@@ -189,13 +191,11 @@ an HA deployment:
 no redundant API VIP or DNS name is configured, and control-plane 2 and 3 are
 provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
-`hosts/k8s-control-3/`. Both secondaries are registered. Neither
-secondary API is an HAProxy backend. The single HAProxy VM at `10.1.1.248` has one active
-backend, control-1. On 2026-12-16, a `kubectl` probe through the proxy
-validated TLS and returned API `/readyz` `ok`. After switching the node
-configurations and admin kubeconfigs, `/readyz` still returned `ok` and all
-three Kubernetes nodes were Ready. This validates the current single-backend
-path, not failover; the proxy remains a failure point.
+`hosts/k8s-control-3/`. Both secondaries are registered. On 2026-12-16, the
+single HAProxy VM at `10.1.1.248` was configured with all three API backends
+and reloaded successfully. Earlier probes through HAProxy returned `/readyz`
+`ok`; API failover after enabling the new backends has not been tested. The
+proxy VM remains a failure point.
 
 The node-stage targets are active on control-2 and control-3, and the
 live cluster now has three etcd voters. Control-1 has a restricted peer
@@ -203,10 +203,10 @@ listener. The sequential learner and promotion sequence passed both the
 isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
 restarts on control-2 and control-3 both rejoined successfully. A controlled
 control-2 outage also left the leader and API healthy; control-2 restarted and
-caught up. Unplanned host-loss behavior remains untested. Before integrating
-control-2 or control-3 into normal API traffic, validate certificate renewal,
-design API endpoint redundancy, and document the control-plane join and
-recovery procedure. The current HAProxy remains a single point of failure.
+caught up. Unplanned host-loss behavior remains untested. Validate certificate
+renewal and API failover, make the in-cluster API Service resilient, and
+document control-plane recovery. The current HAProxy remains a single point
+of failure.
 
 **Benefit:** reduces downtime from node failures.
 **Tradeoff:** requires more CloudStack resources and careful sequencing;
@@ -254,7 +254,7 @@ for all three API servers. Both secondary controller and scheduler identities
 could read their leases through their local API. Controlled stops of the
 control-1 controller manager and scheduler caused control-2 to acquire and
 renew the respective leases; the control-1 services were restarted. Control-3
-takeover remains untested. HAProxy still targets control-1 alone.
+takeover remains untested. HAProxy is now configured for all three APIs.
 Even without being advertised, a staged API server can modify shared state.
 
 After the earlier firewall rollout, both secondary APIs reached the then three registered
