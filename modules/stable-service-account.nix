@@ -11,6 +11,9 @@ let
       if !certificateOnly then cert.action
       else if certName == "etcd" && config.systemd.services.etcd.enable then cert.action
       else if builtins.elem certName apiCerts && config.systemd.services.kube-apiserver.enable then cert.action
+      else if builtins.elem certName [ "controllerManager" "controllerManagerClient" ]
+        && config.systemd.services.kube-controller-manager.enable then cert.action
+      else if certName == "schedulerClient" && config.systemd.services.kube-scheduler.enable then cert.action
       else "";
     authority = {
       inherit remote;

@@ -48,6 +48,16 @@
             modules = [ ./modules/etcd-member.nix ./modules/control-plane-api-stage.nix ];
           }))
         vars.plannedControlPlanes;
+      controllerStageTargets = nixpkgs.lib.mapAttrs'
+        (name: host: nixpkgs.lib.nameValuePair "controller-stage-${name}"
+          ((mkHost name (host // { role = "control-plane"; })).extendModules {
+            modules = [
+              ./modules/etcd-member.nix
+              ./modules/control-plane-api-stage.nix
+              ./modules/control-plane-controller-stage.nix
+            ];
+          }))
+        vars.plannedControlPlanes;
     in {
       # Planned control planes must not be activated prematurely.
       nixosConfigurations =
@@ -69,6 +79,7 @@
         }
         // etcdMemberTargets
         // apiStageTargets
+        // controllerStageTargets
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
         };
@@ -232,6 +243,55 @@
             in
             assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
             nixpkgs.legacyPackages.${system}.runCommand "api-stage-configurations" { } "touch $out";
+          controller-stage-configurations =
+            let
+              lib = nixpkgs.lib;
+              validNode = name:
+                let
+                  cfg = self.nixosConfigurations."controller-stage-${name}".config;
+                  base = self.nixosConfigurations."api-stage-${name}".config;
+                  primary = self.nixosConfigurations.k8s-control-1.config.services.kubernetes;
+                  kube = cfg.services.kubernetes;
+                  localApi = "https://${vars.plannedControlPlanes.${name}.ip4}:${toString vars.apiEndpoint.port}";
+                  enabled = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" ];
+                  disabled = [ "cfssl" "kube-addon-manager" "kubelet" "kube-proxy" ];
+                  apiCerts = [
+                    "apiServer" "apiserverProxyClient" "apiserverKubeletClient" "apiserverEtcdClient"
+                  ];
+                  controllerCerts = [ "controllerManager" "controllerManagerClient" ];
+                  certsWithActions = apiCerts ++ controllerCerts ++ [ "etcd" "schedulerClient" ];
+                in
+                lib.all (service: cfg.systemd.services.${service}.enable) enabled
+                && lib.all (service: !cfg.systemd.services.${service}.enable) disabled
+                && kube.apiserver.etcd.servers == base.services.kubernetes.apiserver.etcd.servers
+                && kube.apiserver.extraOpts == base.services.kubernetes.apiserver.extraOpts
+                && cfg.services.etcd.listenPeerUrls == base.services.etcd.listenPeerUrls
+                && cfg.services.etcd.initialCluster == base.services.etcd.initialCluster
+                && cfg.networking.firewall.extraCommands == base.networking.firewall.extraCommands
+                && kube.controllerManager.leaderElect
+                && kube.scheduler.leaderElect
+                && kube.controllerManager.kubeconfig.server == localApi
+                && kube.scheduler.kubeconfig.server == localApi
+                && kube.controllerManager.kubeconfig.certFile == kube.pki.certs.controllerManagerClient.cert
+                && kube.controllerManager.kubeconfig.keyFile == kube.pki.certs.controllerManagerClient.key
+                && kube.scheduler.kubeconfig.certFile == kube.pki.certs.schedulerClient.cert
+                && kube.scheduler.kubeconfig.keyFile == kube.pki.certs.schedulerClient.key
+                && kube.controllerManager.serviceAccountKeyFile == kube.pki.certs.serviceAccount.key
+                && kube.controllerManager.clusterCidr == primary.controllerManager.clusterCidr
+                && kube.controllerManager.extraOpts == primary.controllerManager.extraOpts
+                && lib.all (service:
+                  lib.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.${service}.requires
+                  && lib.elem "kube-apiserver.service" cfg.systemd.services.${service}.after)
+                  [ "kube-controller-manager" "kube-scheduler" ]
+                && cfg.services.certmgr.specs.etcd.action == "systemctl restart etcd.service"
+                && lib.all (cert: cfg.services.certmgr.specs.${cert}.action == "systemctl restart kube-apiserver.service") apiCerts
+                && lib.all (cert: cfg.services.certmgr.specs.${cert}.action == "systemctl restart kube-controller-manager.service") controllerCerts
+                && cfg.services.certmgr.specs.schedulerClient.action == "systemctl restart kube-scheduler.service"
+                && lib.all (spec: spec.action == "")
+                  (builtins.attrValues (builtins.removeAttrs cfg.services.certmgr.specs certsWithActions));
+            in
+            assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+            nixpkgs.legacyPackages.${system}.runCommand "controller-stage-configurations" { } "touch $out";
           etcd-peer-identity =
             let
               lib = nixpkgs.lib;

@@ -34,8 +34,7 @@ Control-2 restarted and caught up. It logged transient `too many requests`
 warnings during an earlier startup before becoming ready. Unplanned host-loss
 behavior remains untested. The API client endpoint was switched to HAProxy on
 the active nodes and admin kubeconfigs; API `/readyz` and all node statuses
-passed afterward. Kubernetes control-plane services remain disabled on
-control-2 and control-3. On 2026-12-16, control-1's peer listener was restored
+passed afterward. On 2026-12-16, control-1's peer listener was restored
 and persisted. Its controller manager lost leadership during the etcd restart
 when API lease renewal timed out, then recovered. API `/readyz` returned `ok`,
 all three Kubernetes nodes were Ready, and all three etcd voters were started.
@@ -110,7 +109,7 @@ configurations and admin kubeconfigs, `/readyz` still returned `ok` and all
 three Kubernetes nodes were Ready. This validates the current single-backend
 path, not failover; the proxy remains a failure point.
 
-The staged etcd-only targets are active on control-2 and control-3, and the
+The staged API-only targets are active on control-2 and control-3, and the
 live cluster now has three etcd voters. Control-1 has a restricted peer
 listener. The sequential learner and promotion sequence passed both the
 isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
@@ -134,38 +133,43 @@ CA and control-1 CFSSL issuer are reused; the root CA is not rotated. Each
 planned control plane requests node-specific API/etcd certificates, uses the
 same service-account signing key, and connects to its own local etcd client
 endpoint. Flake checks assert these properties while keeping the planned
-Kubernetes services disabled. The staged configurations have been built and
-deployed; they do not enable additional Kubernetes control planes.
+Kubernetes services disabled in the PKI-only targets. The API-only targets are
+deployed but do not yet provide additional complete control planes.
 
 A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
 certmgr's requested SANs while retaining those CNs as certificate identities.
 It remains applicable to the worker configurations, which still use
-`easyCerts`. Validate certificate issuance and renewal on the control plane
-before enabling control-2 or control-3.
+`easyCerts`. Validate live certificate renewal before integrating the staged
+control planes into normal traffic.
 
 The unused alternative private-CA configuration was removed. Its public
 certificates and encrypted issuer-key backup are retained.
 
 Control-1 uses a stable service-account signing key. Control-2 and control-3
-run staged certificate-only configurations with pinned trust in the active CA
-and have obtained kubelet client certificates from the live issuer. Their
+run staged API-only configurations with pinned trust in the active CA and
+have obtained kubelet client certificates from the live issuer. Their
 CFSSL token and signing key were copied securely. Etcd is active on both
-secondaries via separate staged configurations; their default configurations
-keep etcd and Kubernetes systemd services disabled. Live certificate renewal
-has not yet been observed. The deployed staged configurations suppress
-Kubernetes service restart actions during renewal while retaining the etcd
-restart action for its certificate. Both API serving certificates verified
+secondaries; their default configurations would disable etcd and Kubernetes
+systemd services. Live certificate renewal has not yet been observed. The
+deployed staged configurations allow renewal to restart etcd or the API
+server for their certificates but suppress restarts of inactive Kubernetes
+services. Both API serving certificates verified
 against the pinned CA for their node IPv4 addresses and HAProxy; both
 API-server etcd client certificates authenticated to local etcd as the
 `kubernetes` user. The checked API serving certificates expire on 2027-01-14.
 
-The repository includes API-only staged targets for control-2 and control-3.
-They keep etcd member settings, leave other Kubernetes services disabled,
-and disable API endpoint reconciliation to avoid publishing the candidate
-through the Kubernetes Service. HAProxy still targets control-1 alone. These
-new targets have not yet been built or activated. Even without being advertised,
-a staged API server can modify the shared cluster state.
+The API-only staged targets are active on control-2 and control-3. They keep
+etcd member settings, leave other Kubernetes services disabled, and disable
+API endpoint reconciliation to avoid publishing the candidates through the
+Kubernetes Service. Direct TLS-verified `/readyz` checks passed for all three
+API servers. HAProxy still targets control-1 alone. Even without being
+advertised, a staged API server can modify the shared cluster state.
+
+New controller-stage targets add leader-elected controller managers and
+schedulers using each node's local API server. They retain the API-only
+publication restrictions and keep kubelet, proxy, and the issuer disabled.
+These new targets have not yet been built or activated.
 
 Before activating either additional control plane, validate live certificate
 renewal and the remaining control-plane join and recovery procedures, then
