@@ -147,7 +147,10 @@ and have obtained kubelet client certificates from the live issuer. Their
 CFSSL token and signing key were copied securely. Etcd is active on both
 secondaries via separate staged configurations; their default configurations
 keep etcd and Kubernetes systemd services disabled. Live certificate renewal
-has not yet been observed.
+has not yet been observed. The repository now suppresses Kubernetes service
+restart actions during renewal on staged nodes, while retaining the etcd
+restart action for its certificate; this safety correction still requires
+build and rollout to the two secondaries.
 
 Before activating either additional control plane, build and test these
 configurations on control-1, verify API and etcd certificate SANs and renewal,

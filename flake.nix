@@ -164,6 +164,8 @@
                 && cfg.systemd.services.etcd.enable
                 && cfg.systemd.services.etcd.wantedBy == [ "multi-user.target" ]
                 && cfg.services.certmgr.specs.etcd.action == "systemctl restart etcd.service"
+                && lib.all (spec: spec.action == "")
+                  (builtins.attrValues (builtins.removeAttrs cfg.services.certmgr.specs [ "etcd" ]))
                 && lib.all (service: !cfg.systemd.services.${service}.enable) disabledKubernetes
                 && lib.all (peer: lib.hasInfix (peerRule peer) cfg.networking.firewall.extraCommands)
                   (builtins.filter (peer: peer != name)
