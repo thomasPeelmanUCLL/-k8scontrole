@@ -124,6 +124,9 @@
             in
             assert controlPlane.masterAddress == vars.apiEndpoint.host;
             assert controlPlane.apiserverAddress == expected;
+            assert self.nixosConfigurations.k8s-control-1.config.networking.hosts."127.0.0.2" == [ ];
+            assert lib.hasInfix "${vars.hosts.k8s-control-1.ip4} k8s-control-1"
+              self.nixosConfigurations.k8s-control-1.config.networking.extraHosts;
             assert lib.elem vars.apiLoadBalancer.ip4 controlPlane.apiserver.extraSANs;
             assert lib.all (kube: kube.apiserverAddress == expected) clientConfigs;
             assert lib.all (kube: kube.kubelet.kubeconfig.server == expected) workerConfigs;

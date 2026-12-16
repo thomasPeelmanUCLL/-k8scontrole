@@ -11,6 +11,8 @@ in
 
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
 
+  networking.hosts."127.0.0.2" = lib.mkIf (name == api.host) (lib.mkForce [ ]);
+
   services.kubernetes = {
     package = pkgs.kubernetes;
     roles = [ "master" ];

@@ -276,10 +276,10 @@ addressed for the intended availability and threat model:
   (`6443`), CFSSL (`8888`), kubelet (`10250`), and CNI tunnel and health
   traffic to the current node addresses. Control-1 also allows the two
   planned control-plane addresses to reach CFSSL for the PKI-only stage.
-  The repository now includes source-specific rules for the two planned
-  addresses on API, kubelet, and Cilium ports; these changes still require
-  builds, staged rollout, and live validation on every node. The deployed
-  rules must not be assumed to allow those paths yet.
+  Source-specific rules for the two planned addresses on API, kubelet, and
+  Cilium ports were rolled out and checked on all five nodes. Both staged
+  APIs reached each registered kubelet; Cilium connectivity from the planned
+  control planes remains untested.
   The control-plane API is not
   open to direct administrator access; MobaXterm SSH access remains available, and
   remote `kubectl` over VPN is a later task. New nodes must be added to

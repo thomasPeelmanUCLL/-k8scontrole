@@ -168,6 +168,17 @@ renew the respective leases; the control-1 services were restarted. Control-3
 takeover remains untested. HAProxy still targets control-1 alone.
 Even without being advertised, a staged API server can modify shared state.
 
+After the firewall rollout, both secondary APIs reached all three registered
+kubelets through the node proxy. The primary API reached both workers, but its
+own node-proxy request returned `address not allowed`: its hostname resolves
+to a loopback address, and the API server defaults to hostname-first selection.
+All three registered kubelet serving certificates failed IP-address
+verification, so switching to InternalIP first would break TLS verification.
+Hostname verification succeeded for control-1's kubelet. The repository
+removes the control-1 hostname's automatic loopback mapping while retaining
+its configured node-IP mapping; this system-wide resolver change has not yet
+been built, rolled out, or verified live.
+
 Before activating either additional control plane, validate live certificate
 renewal and the remaining control-plane join and recovery procedures, then
 roll out one node at a time with an etcd recovery plan. The current issuer
@@ -200,10 +211,12 @@ configured. Metrics
 Server traffic is not included in the kubelet allowlist; add its verified
 source path on TCP `10250` when deploying it.
 
-The repository now includes source-specific allow rules for the planned
-control-plane addresses on API, kubelet, and Cilium ports. These rules have
-not yet been built, rolled out, or validated live. Apply the currently active
-staged target for each control plane rather than its PKI-only default.
+Source-specific allow rules for the planned control-plane addresses on API,
+kubelet, and Cilium ports were built, rolled out, and checked on all five
+nodes. Both secondary APIs reached each registered kubelet via its node proxy.
+Cilium connectivity from the planned control planes remains untested. Apply
+the currently active staged target for each control plane rather than its
+PKI-only default.
 
 Reverse-path filtering is configured in loose mode to accommodate asymmetric
 Cilium overlay routes. This retains source reachability validation but is less
