@@ -20,6 +20,11 @@ The shared VM and the single API backend remain failure points. The assignment's
 node-failure experiment concerns application traffic; it does not by itself
 prove that the API or router is highly available.
 
+The repository includes a planned `node-stage-k8s-control-2` target to enable
+the control-2 kubelet and kube-proxy while retaining its current staged
+control-plane services. It has not yet been built or deployed. Registration
+alone does not add its API to HAProxy or the Kubernetes Service.
+
 ## Configuration
 
 - [Host inventory](../../../cluster-vars.nix)

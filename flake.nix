@@ -73,6 +73,21 @@
         // etcdMemberTargets
         // apiStageTargets
         // controllerStageTargets
+        // {
+          node-stage-k8s-control-2 =
+            controllerStageTargets."controller-stage-k8s-control-2".extendModules {
+              modules = [
+                ({ lib, ... }: {
+                  systemd.services = lib.genAttrs [ "kubelet" "kube-proxy" ] (_: {
+                    enable = lib.mkOverride 40 true;
+                    requires = [ "kube-certmgr-bootstrap.service" ];
+                    wants = [ "certmgr.service" ];
+                    after = [ "kube-certmgr-bootstrap.service" "certmgr.service" ];
+                  });
+                })
+              ];
+            };
+        }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
           bgp-router-stage-k8s-lb-1 =

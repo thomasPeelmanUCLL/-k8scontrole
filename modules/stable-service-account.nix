@@ -14,6 +14,9 @@ let
       else if builtins.elem certName [ "controllerManager" "controllerManagerClient" ]
         && config.systemd.services.kube-controller-manager.enable then cert.action
       else if certName == "schedulerClient" && config.systemd.services.kube-scheduler.enable then cert.action
+      else if builtins.elem certName [ "kubelet" "kubeletClient" ]
+        && config.systemd.services.kubelet.enable then cert.action
+      else if certName == "kubeProxyClient" && config.systemd.services.kube-proxy.enable then cert.action
       else "";
     authority = {
       inherit remote;
