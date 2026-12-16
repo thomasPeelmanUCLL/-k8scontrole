@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (control-2 node registration and services).
+Last live validation: 2026-12-16 (secondary node registration and services).
 The other observations below are from earlier checks and have not all been
 rechecked since then. This document does not itself verify the live cluster.
 See the [platform layer guides](docs/layers/README.md) for how the parts fit
@@ -12,9 +12,9 @@ intended end product.
 
 ## Where we are now
 
-- **Cluster:** control-1, control-2 and two workers are registered and were
-  Ready at the latest check. Control-2's kubelet, kube-proxy and Cilium agent
-  are running; control-3 is not registered. Three etcd voters are running; a
+- **Cluster:** all three control planes and two workers are registered and were
+  Ready at the latest check. Both secondary kubelets, kube-proxies and Cilium
+  agents are running. Three etcd voters are running; a
   controlled loss and recovery of the control-2 etcd service was tested.
   Control-1's kubelet proxy health check for control-2 passed after deploying
   the hostname mapping on control-1.
@@ -164,7 +164,7 @@ operational ownership.
 
 ### 2. Availability and capacity
 
-**Status:** control-1 and control-2 are registered, with two workers. Only
+**Status:** all three control planes are registered, with two workers. Only
 control-1 serves normal API traffic, so it remains a management single point of failure. API-server
 restarts remain unresolved. Etcd has three started voters. Controlled
 restarts and rejoin were verified on each secondary, and a controlled
@@ -189,7 +189,7 @@ an HA deployment:
 no redundant API VIP or DNS name is configured, and control-plane 2 and 3 are
 provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
-`hosts/k8s-control-3/`. Control-2 is registered; control-3 is not. Neither
+`hosts/k8s-control-3/`. Both secondaries are registered. Neither
 secondary API is an HAProxy backend. The single HAProxy VM at `10.1.1.248` has one active
 backend, control-1. On 2026-12-16, a `kubectl` probe through the proxy
 validated TLS and returned API `/readyz` `ok`. After switching the node
@@ -197,8 +197,7 @@ configurations and admin kubeconfigs, `/readyz` still returned `ok` and all
 three Kubernetes nodes were Ready. This validates the current single-backend
 path, not failover; the proxy remains a failure point.
 
-The node-stage target is active on control-2 and the controller-stage target
-is active on control-3, and the
+The node-stage targets are active on control-2 and control-3, and the
 live cluster now has three etcd voters. Control-1 has a restricted peer
 listener. The sequential learner and promotion sequence passed both the
 isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
@@ -248,10 +247,9 @@ against the pinned CA for their node IPv4 addresses and HAProxy; both
 API-server etcd client certificates authenticated to local etcd as the
 `kubernetes` user. The checked API serving certificates expire on 2027-01-14.
 
-The node-stage target is active on control-2 and the controller-stage target
-is active on control-3. Both retain etcd member settings, disable API endpoint
-reconciliation and leave the issuer disabled. Control-2 also runs its kubelet
-and proxy; those remain disabled on control-3. Direct TLS-verified `/readyz` checks passed
+The node-stage targets are active on control-2 and control-3. Both retain etcd
+member settings, disable API endpoint reconciliation and leave the issuer
+disabled. Both run their kubelet and proxy. Direct TLS-verified `/readyz` checks passed
 for all three API servers. Both secondary controller and scheduler identities
 could read their leases through their local API. Controlled stops of the
 control-1 controller manager and scheduler caused control-2 to acquire and

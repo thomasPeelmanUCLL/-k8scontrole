@@ -1,4 +1,4 @@
-{ config, lib, pkgs, vars, host, name, ... }:
+{ config, lib, pkgs, vars, host, ... }:
 let
   api = vars.apiEndpoint;
   iface = host.iface or vars.iface;

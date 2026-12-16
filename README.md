@@ -3,7 +3,7 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: Cilium runs on all four registered nodes. Basic dual-stack pod connectivity and IPv4
+- CNI: Cilium runs on all five registered nodes. Basic dual-stack pod connectivity and IPv4
   API access passed after the migration; further validation remains.
   The cluster still has outstanding production-hardening work; see
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
@@ -14,23 +14,24 @@ NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 ## Current cluster
 
-The `lab` cluster currently has four registered Kubernetes nodes:
+The `lab` cluster currently has five registered Kubernetes nodes:
 
 | Node | Role | Scheduling |
 | --- | --- | --- |
 | `k8s-control-1` | Kubernetes control plane | Marked unschedulable |
 | `k8s-control-2` | Control plane; node recently joined | Target configures NoSchedule taints |
+| `k8s-control-3` | Control plane; node recently joined | Target configures NoSchedule taints |
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
 | `k8s-worker-2` | Kubernetes worker | Schedulable |
 
 This is a small cluster, not a highly available production topology. Only
-control-1 is an HAProxy API backend. Control-2 is registered and Ready;
-control-3 is not registered. Both secondary API servers and controllers run,
+control-1 is an HAProxy API backend. Control-2 and control-3 are registered
+and Ready. Both secondary API servers and controllers run,
 but neither API is an HAProxy backend. Loss of control-1 interrupts normal
 cluster management; loss of either worker reduces workload capacity.
 
 The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
-`kubectl get nodes` reported Kubernetes 1.37.2 and NixOS 26.11 for all four
+`kubectl get nodes` reported Kubernetes 1.37.2 and NixOS 26.11 for all five
 registered nodes. Cilium 1.20
 does not list Kubernetes 1.37 among its tested versions, so compatibility
 still requires validation. The live etcd cluster runs 3.7.4; a tested etcd
@@ -55,8 +56,8 @@ now configures a staged shared-CA PKI using the existing CA and control-1
 CFSSL issuer, with explicit certmgr specs and the stable service-account key.
 It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
 This configuration has been built and deployed: control-1 runs the
-peer-preparation target, control-2 runs the node-stage target, and control-3
-runs its controller-stage target. Their API servers are directly reachable for testing but are not
+peer-preparation target, and control-2 and control-3 run their node-stage
+targets. Their API servers are directly reachable for testing but are not
 published to HAProxy or the Kubernetes Service. Their controller managers and
 schedulers participate in leader election. In controlled tests, control-2
 acquired and renewed each lease after the corresponding control-1 service was

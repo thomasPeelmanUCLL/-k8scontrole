@@ -95,6 +95,13 @@
             (mkLoadBalancer (hw lb.name)).extendModules {
               modules = [ ./modules/bgp-router-stage.nix ];
             };
+          api-ha-stage-k8s-lb-1 =
+            (mkLoadBalancer (hw lb.name)).extendModules {
+              modules = [
+                ./modules/bgp-router-stage.nix
+                { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+              ];
+            };
         };
       checks.${system} = import ./tests/flake-checks.nix {
         inherit self nixpkgs system vars flakeHosts lb mkLoadBalancer;

@@ -23,6 +23,36 @@ nixpkgs.lib.mapAttrs
     in
     pkgs.runCommand "load-balancer-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
       "haproxy -c -f ${cfg.system.build.toplevel}/etc/haproxy.cfg && touch $out";
+  api-ha-stage-config =
+    let
+      lib = nixpkgs.lib;
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../modules/bgp-router-stage.nix
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+        ];
+      }).config;
+      router = ((mkLoadBalancer hardware).extendModules {
+        modules = [ ../modules/bgp-router-stage.nix ];
+      }).config;
+      serverLine = name: host:
+        "server ${name} ${host.ip4}:${toString vars.apiEndpoint.port} check";
+      expected = lib.filterAttrs (_: host: host.role == "control-plane") vars.hosts
+        // vars.plannedControlPlanes;
+    in
+    assert lib.all (name: lib.hasInfix (serverLine name expected.${name}) staged.services.haproxy.config)
+      (builtins.attrNames expected);
+    assert lib.all (name: !(lib.hasInfix (serverLine name vars.plannedControlPlanes.${name})
+      router.services.haproxy.config)) (builtins.attrNames vars.plannedControlPlanes);
+    assert staged.services.frr.config == router.services.frr.config;
+    assert staged.services.frr.bgpd.extraOptions == router.services.frr.bgpd.extraOptions;
+    assert staged.networking.firewall.extraCommands == router.networking.firewall.extraCommands;
+    nixpkgs.legacyPackages.${system}.runCommand "api-ha-stage-config" {
+      nativeBuildInputs = [ nixpkgs.legacyPackages.${system}.haproxy ];
+    } "haproxy -c -f ${staged.system.build.toplevel}/etc/haproxy.cfg && touch $out";
   bgp-router-stage-config =
     let
       lib = nixpkgs.lib;

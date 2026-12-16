@@ -9,8 +9,8 @@ that routes, applications or failover work.
 ## Current setup
 
 FRR and HAProxy were verified active after the router stage was switched. The
-API was ready through HAProxy. Four nodes, including the newly registered
-control-2, were Ready at the latest node check.
+API was ready through HAProxy. All five nodes, including the newly registered
+control-2 and control-3, were Ready at the latest node check.
 There are no established BGP sessions yet. Prometheus and Grafana are not
 deployed; certificate renewal, restore and broader failure behavior remain
 unverified.

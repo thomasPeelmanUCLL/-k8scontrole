@@ -1,9 +1,18 @@
 { config, lib, vars, host, ... }:
 let
   iface = host.iface or vars.iface;
-  controlPlanes = lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts;
+  controlPlanes = lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts
+    // lib.genAttrs config.k8scontrole.apiExtraControlPlanes
+      (name: vars.plannedControlPlanes.${name});
 in
 {
+  options.k8scontrole.apiExtraControlPlanes = lib.mkOption {
+    type = lib.types.listOf (lib.types.enum (builtins.attrNames vars.plannedControlPlanes));
+    default = [ ];
+    description = "Additional control-plane API backends enabled on this load balancer.";
+  };
+
+  config = {
   services.haproxy = {
     enable = true;
     config = ''
@@ -47,4 +56,5 @@ in
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -i ${iface} -s ${vars.apiLoadBalancer.allowedIPv4} -d ${host.ip4} -p tcp --dport ${toString vars.apiEndpoint.port} -j nixos-fw-accept
   '';
+  };
 }
