@@ -24,7 +24,8 @@ intended end product.
   compatibility and broader connectivity require validation.
 - **Router:** FRR is active on the HAProxy VM, but its six configured peers
   were in `Connect`, not established. The staged policy denies all BGP routes
-  and bgpd cannot install BGP routes into the kernel.
+  and bgpd cannot install BGP routes into the kernel. The repository adds
+  staged IPv4 and IPv6 peers for control-2 and control-3, pending deployment.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.

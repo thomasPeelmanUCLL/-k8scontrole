@@ -76,7 +76,7 @@ nixpkgs.lib.mapAttrs
     assert staged.services.frr.bgpd.enable;
     assert lib.elem "-n" staged.services.frr.bgpd.extraOptions;
     assert lib.hasInfix "route-map STAGE-DENY deny 10" staged.services.frr.config;
-    assert lib.all validPeer (builtins.attrValues vars.hosts);
+    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
     assert staged.services.haproxy.config == base.services.haproxy.config;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
   bgp-router-stage-runtime =
@@ -103,7 +103,7 @@ nixpkgs.lib.mapAttrs
         running = router.succeed("vtysh -c 'show running-config'")
         assert "router bgp ${toString vars.bgp.routerAsn}" in running
         assert "route-map STAGE-DENY deny 10" in running
-        for peer in ${builtins.toJSON (builtins.attrValues vars.hosts)}:
+        for peer in ${builtins.toJSON (builtins.attrValues (vars.hosts // vars.plannedControlPlanes))}:
             for address in (peer["ip4"], peer["ip6"]):
                 assert f"neighbor {address} remote-as ${toString vars.bgp.nodeAsn}" in running
                 for direction in ("in", "out"):

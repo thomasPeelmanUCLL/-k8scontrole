@@ -47,7 +47,7 @@ in {
     nodeAsn = 64513;
   };
   cfsslIssuerHost = "k8s-control-1";
-  # Buildable Flake targets, but not active Kubernetes cluster members.
+  # Additional active control planes; kept separate for their shared-CA configuration.
   plannedControlPlanes = {
     k8s-control-2 = {
       ip4 = "10.1.1.178";

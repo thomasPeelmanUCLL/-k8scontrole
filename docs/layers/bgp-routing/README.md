@@ -13,8 +13,9 @@ BGP messages themselves are not the application traffic.
 FRR runs outside Kubernetes on `k8s-lb-1`, with router ASN `64512` and
 configured node ASN `64513`. It listens on TCP `179`, with host firewall
 rules for the three nodes registered when the FRR stage was deployed.
-Control-2 and control-3 have since joined and are not included in that peer list. No BGP
-sessions were established at the last check; Cilium BGP is not configured.
+Control-2 and control-3 have since joined. The repository now includes their
+IPv4 and IPv6 peer and firewall entries, but this change has not been deployed.
+No BGP sessions were established at the last check; Cilium BGP is not configured.
 
 The staged configuration denies route imports and exports and starts bgpd
 with `-n`, preventing it from installing BGP routes into the kernel. TCP
