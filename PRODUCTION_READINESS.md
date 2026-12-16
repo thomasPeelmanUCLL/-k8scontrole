@@ -220,16 +220,15 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 existing active CA and control-1 CFSSL issuer are reused; the root CA is not
 rotated. Each planned control plane requests node-specific API/etcd
 certificates, uses the same service-account signing key, and connects to its
-own local etcd client endpoint. Flake checks assert these properties while
-keeping the planned Kubernetes services disabled in the PKI-only targets.
-The api-active targets are deployed but do not yet provide tested API failover.
+own local etcd client endpoint. Flake checks assert these properties. The
+deployed api-active configurations do not yet provide tested API failover;
+their normal-name replacements still need Linux build validation.
 
 A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
 certmgr's requested SANs while retaining those CNs as certificate identities.
 It remains applicable to the worker configurations, which still use
-`easyCerts`. Validate live certificate renewal before integrating the staged
-control planes into normal traffic.
+`easyCerts`. Live certificate renewal still needs validation.
 
 The unused alternative private-CA configuration was removed. Its public
 certificates and encrypted issuer-key backup are retained.
@@ -308,8 +307,9 @@ Source-specific allow rules for the planned control-plane addresses on API,
 kubelet, and Cilium ports were built, rolled out, and checked on all five
 nodes. Both secondary APIs reached each registered kubelet via its node proxy.
 Cilium agents run on both newly registered control planes, but comprehensive
-cross-node connectivity remains untested. Apply the currently active target
-for each control plane rather than its PKI-only default.
+cross-node connectivity remains untested. The repository now uses the normal
+host names for the active configurations; their Linux builds remain to be
+validated.
 
 The FRR stage was tested and switched on the API load-balancer VM on
 2026-12-16. FRR and HAProxy remained active, the API was ready through

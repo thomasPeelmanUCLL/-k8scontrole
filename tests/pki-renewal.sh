@@ -18,7 +18,7 @@ jq -n --arg token "$testdir/token" \
 jq --arg remote "https://127.0.0.1:$port" --arg ca "$testdir/ca.pem" \
   --arg token "$testdir/token" --arg cert "$testdir/client.pem" \
   --arg key "$testdir/client-key.pem" --arg owner "$(id -un)" --arg group "$(id -gn)" \
-  '.authority.remote=$remote | .authority.root_ca=$ca | .authority.auth_key_file=$token | .certificate.path=$cert | .private_key.path=$key | .private_key.owner=$owner | .private_key.group=$group' \
+  '.action="" | .authority.remote=$remote | .authority.root_ca=$ca | .authority.auth_key_file=$token | .certificate.path=$cert | .private_key.path=$key | .private_key.owner=$owner | .private_key.group=$group' \
   "$spec" > specs/kubeletClient.json
 jq -n --arg dir "$testdir/specs" \
   '{dir:$dir,default_remote:"127.0.0.1:8888",svcmgr:"command",before:"72h",interval:"1s",metricsAddress:"127.0.0.1",metricsPort:0}' > certmgr.json
