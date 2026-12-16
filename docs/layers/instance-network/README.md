@@ -17,12 +17,19 @@ pod and Service addressing.
   observed at `10.1.1.1`; its IPv6 default route uses a link-local gateway.
 - Host firewall rules restrict Kubernetes, Cilium and BGP ports to the
   configured sources. CloudStack firewall and forwarding rules are separate.
+- On 2026-12-16, the operator reported that CloudStack shows an isolated
+  dual-stack network with IPv6 routing marked `Static`. Its details list the
+  guest IPv6 `/64` as an upstream route via
+  `2001:6a8:2880:1480:1c01:64ff:fe00:a3`. This is a reported CloudStack
+  configuration, not a verified route for Kubernetes Service addresses.
 
 ## Still to verify
 
 A Kubernetes service IP is not automatically a VM IP. CloudStack must permit
 the chosen service-address ranges and deliver their traffic to FRR; IPv6
-routing, anti-spoofing and return paths still need verification.
+routing, anti-spoofing and return paths still need verification. The reported
+guest `/64` being routed to the CloudStack network does not establish that
+individual Service addresses can be forwarded through the FRR VM.
 
 See [host networking](../../../modules/base.nix),
 [host firewall](../../../modules/firewall.nix) and

@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (secondary node registration and services).
+Last live validation: 2026-12-16 (FRR peers, HAProxy API and node health).
 The other observations below are from earlier checks and have not all been
 rechecked since then. This document does not itself verify the live cluster.
 See the [platform layer guides](docs/layers/README.md) for how the parts fit
@@ -22,10 +22,11 @@ intended end product.
   connectivity and IPv4 API access passed. Cilium's configured
   `kubeProxyReplacement` is still `false`; Kubernetes/Cilium version
   compatibility and broader connectivity require validation.
-- **Router:** FRR is active on the HAProxy VM, but its six configured peers
-  were in `Connect`, not established. The staged policy denies all BGP routes
-  and bgpd cannot install BGP routes into the kernel. The repository adds
-  staged IPv4 and IPv6 peers for control-2 and control-3, pending deployment.
+- **Router:** FRR is active on the HAProxy VM. Its ten configured IPv4 and
+  IPv6 peers for the five nodes were `Idle` or `Connect`, not established.
+  The staged policy denies all BGP routes and bgpd cannot install BGP routes
+  into the kernel. Cilium BGP is enabled in Git but not yet deployed or
+  verified; no Cilium peer or advertisement resources are configured.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.
@@ -46,13 +47,17 @@ change.
    CloudStack routing, anti-spoofing, forwarding, firewall rules and return
    paths between clients, FRR and the nodes. A Kubernetes LoadBalancer service
    address is separate from a VM address; allocating it does not make it
-   reachable.
+   reachable. The operator reports an isolated dual-stack CloudStack network
+   with static IPv6 routing; the listed guest `/64` route does not establish
+   that Service addresses can be routed through FRR.
 2. **Prepare Cilium and BGP.** Validate the Kubernetes/Cilium version
    combination and plan a safe kube-proxy replacement with a tested recovery
    path. Inspect the live migration labels, `CiliumNodeConfig` and Flux
    Kustomizations before deciding whether any migration resources can be
-   removed. Configure Cilium BGP peering with FRR for every registered node
-   and verify sessions. Only after the service ranges and traffic path are
+   removed. Apply the Cilium BGP setting, restart agents in a controlled
+   rollout, and verify their health and BGP API resources. Configure Cilium
+   BGP peering with FRR without advertisements for every registered node and
+   verify sessions. Only after the service ranges and traffic path are
    approved, allow the intended routes and kernel installation; verify route
    filtering, ECMP and service reachability from outside Kubernetes.
 3. **Build the shared edge.** Select and deploy a Gateway implementation that
@@ -312,10 +317,11 @@ cross-node connectivity remains untested. The normal host targets built to
 the same system paths as the deployed configurations on 2026-12-16.
 
 The FRR stage was tested and switched on the API load-balancer VM on
-2026-12-16. FRR and HAProxy remained active, the API was ready through
-HAProxy, all registered nodes were Ready, and TCP 179 was reachable from
-control-1 over both IP families. All six configured peers remained in
-`Connect`, with no established sessions. The stage denies all BGP routes and
+2026-12-16. It was later updated with peers for all five nodes. FRR and
+HAProxy remained active, the API was ready through HAProxy, and all registered
+nodes were Ready. TCP 179 was previously reachable from control-1 over both
+IP families. All ten configured peers were `Idle` or `Connect`, with no
+established sessions. The stage denies all BGP routes and
 prevents bgpd from installing kernel routes; no BGP kernel routes were shown.
 Cilium peering, filtering with actual peers, approved VIP ranges, CloudStack
 forwarding, ECMP, and external connectivity remain untested; co-locating FRR

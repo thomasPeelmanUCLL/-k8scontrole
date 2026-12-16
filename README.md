@@ -118,15 +118,16 @@ and recovery are outside this repository.
 
 ### BGP router preparation
 
-The optional `bgp-router-stage-k8s-lb-1` target prepares FRR on the API
-load-balancer VM for the three registered nodes. It uses private ASNs 64512
+The deployed `api-ha-stage-k8s-lb-1` target prepares FRR on the API
+load-balancer VM for all five registered nodes. It uses private ASNs 64512
 for the router and 64513 for nodes, restricts TCP 179 to those nodes, denies
 all BGP route imports and exports, and disables kernel route installation by
 bgpd. It does not enable Cilium BGP, allocate VIPs, or provide service
-reachability. On 2026-12-16, this target was tested and switched on the
-load-balancer VM. FRR and HAProxy were active; the peers were not established.
+reachability. On 2026-12-16, the five-node peer configuration was tested and
+switched on the load-balancer VM. FRR and HAProxy were active; all ten IPv4
+and IPv6 peers were `Idle` or `Connect`, not established.
 TCP 179 was reachable from control-1 over IPv4 and IPv6, and the Kubernetes API
-remained ready through HAProxy with all three registered nodes Ready.
+remained ready through HAProxy with all five registered nodes Ready.
 
 The `bgp-router-stage-runtime` check starts FRR in a disposable VM without
 network interfaces and checks the staged configuration. It does not test
@@ -134,8 +135,8 @@ peering, route filtering with actual peers, or CloudStack connectivity.
 
 The staged router shares the API proxy's failure domain. Validate CloudStack
 forwarding and obtain approved VIP ranges before enabling route exchange.
-Once the stage is active, applying the ordinary `k8s-lb-1` target would remove
-FRR; choose the target deliberately.
+Applying the ordinary `k8s-lb-1` target would remove FRR and the secondary API
+backends; use the deployed `api-ha-stage-k8s-lb-1` target instead.
 
 The intended near-term direction is to keep NPM as the public edge and use a
 Kubernetes `LoadBalancer` Service for a shared Gateway. Cilium-managed service
