@@ -122,10 +122,9 @@ The deployed `api-ha-stage-k8s-lb-1` target prepares FRR on the API
 load-balancer VM for all five registered nodes. It uses private ASNs 64512
 for the router and 64513 for nodes, restricts TCP 179 to those nodes, denies
 all BGP route imports and exports, and disables kernel route installation by
-bgpd. It does not enable Cilium BGP, allocate VIPs, or provide service
-reachability. On 2026-12-16, the five-node peer configuration was tested and
-switched on the load-balancer VM. FRR and HAProxy were active; all ten IPv4
-and IPv6 peers were `Idle` or `Connect`, not established.
+bgpd. It does not allocate VIPs or provide service reachability. On
+2026-12-16, Flux configured Cilium BGP and FRR showed all ten IPv4 and IPv6
+sessions established, with zero accepted or sent prefixes and no BGP routes.
 TCP 179 was reachable from control-1 over IPv4 and IPv6, and the Kubernetes API
 remained ready through HAProxy with all five registered nodes Ready.
 

@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (FRR peers, HAProxy API and node health).
+Last live validation: 2026-12-16 (BGP sessions, Cilium and node health).
 The other observations below are from earlier checks and have not all been
 rechecked since then. This document does not itself verify the live cluster.
 See the [platform layer guides](docs/layers/README.md) for how the parts fit
@@ -22,14 +22,15 @@ intended end product.
   connectivity and IPv4 API access passed. Cilium's configured
   `kubeProxyReplacement` is still `false`; Kubernetes/Cilium version
   compatibility and broader connectivity require validation.
-- **Router:** FRR is active on the HAProxy VM. Its ten configured IPv4 and
-  IPv6 peers for the five nodes were `Idle` or `Connect`, not established.
-  The staged policy denies all BGP routes and bgpd cannot install BGP routes
-  into the kernel. Flux applied the Cilium BGP setting and the operator
-  registered its BGP CRDs after a restart. Worker-2's restarted Cilium agent
+- **Router:** FRR is active on the HAProxy VM. All ten IPv4 and IPv6 sessions
+  for the five nodes are established; FRR showed zero accepted and sent
+  prefixes and no BGP kernel routes. The staged policy denies all BGP routes
+  and bgpd cannot install BGP routes into the kernel. Flux applied the Cilium
+  BGP setting and the operator registered its BGP CRDs after a restart.
+  Worker-2's restarted Cilium agent
   initially waited for those CRDs, then recovered. All five agents report
-  healthy with BGP controllers started. Peering is prepared but not yet
-  deployed or verified; no Cilium advertisements are configured.
+  healthy with BGP controllers started. No Cilium advertisements are
+  configured.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.
@@ -57,10 +58,9 @@ change.
    combination and plan a safe kube-proxy replacement with a tested recovery
    path. Inspect the live migration labels, `CiliumNodeConfig` and Flux
    Kustomizations before deciding whether any migration resources can be
-   removed. Verify pod connectivity after the Cilium agent rollout. Apply the
-   prepared BGP peering with FRR without advertisements for every registered
-   node and verify sessions. Only after the service ranges and traffic path are
-   approved, allow the intended routes and kernel installation; verify route
+   removed. Verify pod connectivity after the Cilium agent rollout. Only after
+   the service ranges and traffic path are approved, allow the intended routes
+   and kernel installation; verify route
    filtering, ECMP and service reachability from outside Kubernetes.
 3. **Build the shared edge.** Select and deploy a Gateway implementation that
    meets the HTTP, TCP and UDP requirements. Configure explicitly allowed
@@ -322,10 +322,11 @@ The FRR stage was tested and switched on the API load-balancer VM on
 2026-12-16. It was later updated with peers for all five nodes. FRR and
 HAProxy remained active, the API was ready through HAProxy, and all registered
 nodes were Ready. TCP 179 was previously reachable from control-1 over both
-IP families. All ten configured peers were `Idle` or `Connect`, with no
-established sessions. The stage denies all BGP routes and
-prevents bgpd from installing kernel routes; no BGP kernel routes were shown.
-Cilium peering, filtering with actual peers, approved VIP ranges, CloudStack
+IP families. After enabling Cilium BGP and applying the peer configuration,
+all ten sessions were established with zero accepted or sent prefixes. The
+stage denies all BGP routes and prevents bgpd from installing kernel routes;
+the BGP tables and kernel BGP routes were empty. Filtering with actual route
+advertisements, approved VIP ranges, CloudStack
 forwarding, ECMP, and external connectivity remain untested; co-locating FRR
 with HAProxy also shares their failure domain.
 

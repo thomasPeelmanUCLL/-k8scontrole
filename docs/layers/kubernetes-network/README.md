@@ -16,8 +16,8 @@ internal ClusterIP is different from a node's CloudStack address.
 - Flux applied the Cilium BGP setting. The operator was restarted and BGP
   CRDs appeared; worker-2's agent was restarted and recovered after initially
   waiting for those CRDs. All five agents now report healthy with their BGP
-  controllers started. Peering is prepared but not yet deployed; no BGP
-  advertisements are configured.
+  controllers started. IPv4 and IPv6 BGP sessions are established with FRR;
+  no BGP advertisements are configured.
 - CoreDNS is managed by Flux. Ingress NGINX currently exposes HTTP and HTTPS
   using NodePorts, not a Cilium-advertised LoadBalancer address.
 
