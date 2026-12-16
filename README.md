@@ -59,7 +59,7 @@ This configuration has been built and deployed: control-1 used the
 peer-preparation target, and control-2 and control-3 used their api-active
 targets. The repository now uses the normal `k8s-control-1`,
 `k8s-control-2`, and `k8s-control-3` target names for these configurations;
-those renamed targets still need validation on a Linux host. Their API servers
+on 2026-12-16 their Linux builds matched the deployed system paths. Their API servers
 are configured in HAProxy and published to the
 Kubernetes Service. Their controller managers and
 schedulers participate in leader election. In controlled tests, control-2
@@ -159,9 +159,9 @@ current GitLab-primary workflow and GitHub mirror satisfy that requirement.
   and runs the checks defined in [`tests/flake-checks.nix`](./tests/flake-checks.nix).
 - The normal `k8s-control-1`, `k8s-control-2` and `k8s-control-3` targets now
   contain the active configurations. The earlier incremental and `api-active`
-  target names were removed. Build and compare these targets with the deployed
-  generations before switching; the new names have not yet been validated on
-  Linux. HAProxy uses `api-ha-stage-k8s-lb-1`, which retains the FRR stage.
+  target names were removed. Their Linux builds matched the deployed system
+  paths on 2026-12-16. HAProxy uses `api-ha-stage-k8s-lb-1`, which retains the
+  FRR stage.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
@@ -246,8 +246,8 @@ addressed for the intended availability and threat model:
   and HAProxy, and their API-server client credentials reached local etcd.
   The checked API certificates expire on 2027-01-14.
   Their previously deployed `api-active` targets have been replaced in the
-  repository by the normal host names, pending build validation. Live renewal
-  has not yet been observed and still needs validation.
+  repository by the normal host names, with matching Linux builds. Live
+  renewal has not yet been observed and still needs validation.
 
   For a future replacement node, after verifying the SSH host key for
   control-1, run this once on the new control-plane node. It requires SSH

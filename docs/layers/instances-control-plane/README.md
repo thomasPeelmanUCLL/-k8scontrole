@@ -23,7 +23,7 @@ prove that the API or router is highly available.
 The previously deployed `api-active-k8s-control-2` and
 `api-active-k8s-control-3` configurations retain their control-plane services.
 The repository now exposes those configurations under the normal host names;
-the renamed targets have not yet been validated on Linux.
+their Linux builds matched the deployed system paths on 2026-12-16.
 On 2026-12-16, their kubelets and kube-proxies were active and their kubelet
 proxy health checks from control-1 passed. Registration alone does not add an API to HAProxy or the Kubernetes Service.
 

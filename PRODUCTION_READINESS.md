@@ -222,7 +222,7 @@ rotated. Each planned control plane requests node-specific API/etcd
 certificates, uses the same service-account signing key, and connects to its
 own local etcd client endpoint. Flake checks assert these properties. The
 deployed api-active configurations do not yet provide tested API failover;
-their normal-name replacements still need Linux build validation.
+their normal-name replacements built to the same system paths on Linux.
 
 A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
@@ -307,9 +307,8 @@ Source-specific allow rules for the planned control-plane addresses on API,
 kubelet, and Cilium ports were built, rolled out, and checked on all five
 nodes. Both secondary APIs reached each registered kubelet via its node proxy.
 Cilium agents run on both newly registered control planes, but comprehensive
-cross-node connectivity remains untested. The repository now uses the normal
-host names for the active configurations; their Linux builds remain to be
-validated.
+cross-node connectivity remains untested. The normal host targets built to
+the same system paths as the deployed configurations on 2026-12-16.
 
 The FRR stage was tested and switched on the API load-balancer VM on
 2026-12-16. FRR and HAProxy remained active, the API was ready through
