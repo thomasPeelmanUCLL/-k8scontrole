@@ -16,8 +16,8 @@ intended end product.
   Ready at the latest check. Control-2's kubelet, kube-proxy and Cilium agent
   are running; control-3 is not registered. Three etcd voters are running; a
   controlled loss and recovery of the control-2 etcd service was tested.
-  Control-1 could not resolve control-2's hostname for kubelet proxy access;
-  the repository hostname fix still needs deployment and verification.
+  Control-1's kubelet proxy health check for control-2 passed after deploying
+  the hostname mapping on control-1.
 - **Networking:** Cilium replaced Calico. Basic cross-node IPv4 and IPv6 pod
   connectivity and IPv4 API access passed. Cilium's configured
   `kubeProxyReplacement` is still `false`; Kubernetes/Cilium version
@@ -271,9 +271,9 @@ its configured node-IP mapping. This system-wide resolver change was built,
 tested, and switched on control-1; `etcd.local` still resolved to loopback,
 all five services remained active, and the primary API reached all three
 kubelets. After control-2 joined, control-1's proxy request for its kubelet
-failed because the hostname did not resolve. The repository now includes
-host mappings for the secondary nodes, but they have not been deployed or
-tested yet.
+failed because the hostname did not resolve. The host mappings were deployed
+on control-1 and its control-2 kubelet proxy health check then passed; the
+mappings have not yet been verified on the other hosts.
 
 Before adding either secondary API to normal traffic, validate live certificate
 renewal and the remaining control-plane recovery procedures. The current issuer

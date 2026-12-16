@@ -297,31 +297,36 @@ nixpkgs.lib.mapAttrs
     in
     assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "controller-stage-configurations" { } "touch $out";
-  control-2-node-stage =
+  control-plane-node-stages =
     let
       lib = nixpkgs.lib;
-      cfg = self.nixosConfigurations.node-stage-k8s-control-2.config;
-      base = self.nixosConfigurations.controller-stage-k8s-control-2.config;
-      kube = cfg.services.kubernetes;
       enabled = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" "kube-proxy" ];
+      validNode = name:
+        let
+          cfg = self.nixosConfigurations."node-stage-${name}".config;
+          base = self.nixosConfigurations."controller-stage-${name}".config;
+          kube = cfg.services.kubernetes;
+          host = vars.plannedControlPlanes.${name};
+        in
+        lib.all (service: cfg.systemd.services.${service}.enable) enabled
+        && !cfg.systemd.services.cfssl.enable
+        && !cfg.systemd.services.kube-addon-manager.enable
+        && cfg.services.etcd.initialCluster == base.services.etcd.initialCluster
+        && cfg.services.etcd.listenPeerUrls == base.services.etcd.listenPeerUrls
+        && kube.apiserver.extraOpts == base.services.kubernetes.apiserver.extraOpts
+        && kube.kubelet.unschedulable
+        && kube.kubelet.nodeIp == "${host.ip4},${host.ip6}"
+        && kube.kubelet.kubeconfig.certFile == kube.pki.certs.kubeletClient.cert
+        && kube.proxy.kubeconfig.certFile == kube.pki.certs.kubeProxyClient.cert
+        && cfg.services.certmgr.specs.kubelet.action == "systemctl restart kubelet.service"
+        && cfg.services.certmgr.specs.kubeletClient.action == "systemctl restart kubelet.service"
+        && cfg.services.certmgr.specs.kubeProxyClient.action == "systemctl restart kube-proxy.service"
+        && lib.all (service:
+          lib.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.${service}.requires)
+          [ "kubelet" "kube-proxy" ];
     in
-    assert lib.all (service: cfg.systemd.services.${service}.enable) enabled;
-    assert !cfg.systemd.services.cfssl.enable;
-    assert !cfg.systemd.services.kube-addon-manager.enable;
-    assert cfg.services.etcd.initialCluster == base.services.etcd.initialCluster;
-    assert cfg.services.etcd.listenPeerUrls == base.services.etcd.listenPeerUrls;
-    assert kube.apiserver.extraOpts == base.services.kubernetes.apiserver.extraOpts;
-    assert kube.kubelet.unschedulable;
-    assert kube.kubelet.nodeIp == "${vars.plannedControlPlanes.k8s-control-2.ip4},${vars.plannedControlPlanes.k8s-control-2.ip6}";
-    assert kube.kubelet.kubeconfig.certFile == kube.pki.certs.kubeletClient.cert;
-    assert kube.proxy.kubeconfig.certFile == kube.pki.certs.kubeProxyClient.cert;
-    assert cfg.services.certmgr.specs.kubelet.action == "systemctl restart kubelet.service";
-    assert cfg.services.certmgr.specs.kubeletClient.action == "systemctl restart kubelet.service";
-    assert cfg.services.certmgr.specs.kubeProxyClient.action == "systemctl restart kube-proxy.service";
-    assert lib.all (service:
-      lib.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.${service}.requires)
-      [ "kubelet" "kube-proxy" ];
-    nixpkgs.legacyPackages.${system}.runCommand "control-2-node-stage" { } "touch $out";
+    assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+    nixpkgs.legacyPackages.${system}.runCommand "control-plane-node-stages" { } "touch $out";
   etcd-peer-preparation-runtime =
     let
        pkgs = nixpkgs.legacyPackages.${system};

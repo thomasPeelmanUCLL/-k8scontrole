@@ -40,8 +40,8 @@ its existing value; it is not the NixOS release selector.
 `flake.lock` pins the stable branch revision; review Kubernetes compatibility
 and update `k8sVersion` when a lock update changes its package version.
 
-Control-2's node joined, but its kubelet hostname did not resolve from control-1;
-the repository contains a hostname mapping change that still needs deployment.
+Control-2's node joined, and its kubelet proxy health check passed from
+control-1 after the hostname mapping was deployed.
 Certificate renewal, API failover, and control-plane recovery remain unverified.
 
 The cluster still has a single control-plane failure point. The shared

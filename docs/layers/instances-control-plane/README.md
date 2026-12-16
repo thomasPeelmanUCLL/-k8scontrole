@@ -22,11 +22,10 @@ node-failure experiment concerns application traffic; it does not by itself
 prove that the API or router is highly available.
 
 The `node-stage-k8s-control-2` target is deployed and retains its staged
-control-plane services. On 2026-12-16, its kubelet and kube-proxy were active,
-but control-1 could not resolve its hostname for kubelet proxy access. A
-repository change adds the missing hostname mappings; it still needs deployment
-and verification. Registration alone does not add the API to HAProxy or the
-Kubernetes Service.
+control-plane services. On 2026-12-16, its kubelet and kube-proxy were active.
+After deploying the hostname mapping on control-1, a kubelet proxy health check
+passed. The equivalent control-3 node target is prepared but not yet deployed.
+Registration alone does not add an API to HAProxy or the Kubernetes Service.
 
 ## Configuration
 
