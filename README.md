@@ -24,11 +24,11 @@ The `lab` cluster currently has five registered Kubernetes nodes:
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
 | `k8s-worker-2` | Kubernetes worker | Schedulable |
 
-This is a small cluster, not a highly available production topology. Only
-control-1, control-2 and control-3 are configured as HAProxy API backends.
-Control-2 and control-3 are registered and Ready. The Kubernetes API Service
-still has only control-1 as an endpoint, so loss of control-1 may interrupt
-cluster management; loss of either worker reduces workload capacity.
+This is a small cluster, not a verified highly available production topology.
+All three control planes are configured as HAProxy API backends and published
+as Kubernetes API Service endpoints. Control-2 and control-3 are registered
+and Ready. API failover remains untested; loss of either worker reduces
+workload capacity.
 
 The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
 `kubectl get nodes` reported Kubernetes 1.37.2 and NixOS 26.11 for all five
@@ -45,7 +45,7 @@ Control-2's node joined, and its kubelet proxy health check passed from
 control-1 after the hostname mapping was deployed.
 Certificate renewal, API failover, and control-plane recovery remain unverified.
 
-The cluster still has a single control-plane failure point. The shared
+The API load-balancer VM remains a single failure point. The shared
 `apiserverAddress` in `cluster-vars.nix` targets the HAProxy VM at
 `10.1.1.248`, and the active node configurations now use it. `masterAddress`
 remains control-1 for etcd endpoints. No redundant private VIP or DNS name is
@@ -56,16 +56,15 @@ now configures a staged shared-CA PKI using the existing CA and control-1
 CFSSL issuer, with explicit certmgr specs and the stable service-account key.
 It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
 This configuration has been built and deployed: control-1 runs the
-peer-preparation target, and control-2 and control-3 run their node-stage
-targets. Their API servers are configured in HAProxy but are not yet published
-to the Kubernetes Service. Their controller managers and
+peer-preparation target, and control-2 and control-3 run their api-active
+targets. Their API servers are configured in HAProxy and published to the
+Kubernetes Service. Their controller managers and
 schedulers participate in leader election. In controlled tests, control-2
 acquired and renewed each lease after the corresponding control-1 service was
 stopped. Control-3 takeover and API failover remain untested.
 Three etcd voters are now live across control-1, control-2, and control-3; two
 voters alone would not provide quorum. Control-plane 2 and 3 have buildable
-Flake configurations, but remain outside the normal API backend inventory.
-Their default configurations stage certificate issuance only:
+Flake configurations. Their default configurations stage certificate issuance only:
 etcd and Kubernetes services are disabled.
 Dedicated `etcd-member-k8s-control-2` and `etcd-member-k8s-control-3` targets
 enable only etcd and must be applied only after the matching learner is added
@@ -173,10 +172,14 @@ current GitLab-primary workflow and GitHub mirror satisfy that requirement.
   shared cluster and can write cluster state.
 - `controller-stage-k8s-control-2` and `controller-stage-k8s-control-3`
   additionally enable leader-elected controller managers and schedulers,
-  connecting to their local API servers. These targets are active. They leave
+  connecting to their local API servers. These earlier targets leave
   kubelet, proxy, and the local issuer disabled and do not add either API
   server to HAProxy or the Kubernetes Service. Applying an earlier API-only
   target would stop the secondary controller and scheduler.
+- `api-active-k8s-control-2` and `api-active-k8s-control-3` are active. They
+  run kubelet and kube-proxy and publish each API through the Kubernetes
+  Service using lease-based endpoint reconciliation. HAProxy uses
+  `api-ha-stage-k8s-lb-1`, which retains the FRR stage.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
@@ -261,9 +264,8 @@ addressed for the intended availability and threat model:
   and HAProxy, and their API-server client credentials reached local etcd.
   The checked API certificates expire on 2027-01-14.
   Their default configs keep Kubernetes and etcd systemd services disabled;
-  separate controller-stage targets are active. Live renewal has not yet
-  been observed; validate it before integrating these nodes into normal API
-  traffic.
+  the `api-active` targets are deployed instead. Live renewal has not yet
+  been observed and still needs validation.
 
   For a future replacement node, after verifying the SSH host key for
   control-1, run this once on the new control-plane node. It requires SSH

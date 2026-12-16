@@ -28,10 +28,11 @@ intended end product.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.
-- **API availability:** HAProxy was reloaded with all three API backends;
-  repeated API requests through it passed before that reload. The Kubernetes
-  API Service still has only control-1 as an endpoint. End-to-end failover is
-  not verified, and the shared FRR/HAProxy VM is a single point of failure.
+- **API availability:** HAProxy was reloaded with all three API backends.
+  The Kubernetes API Service now lists all three endpoints, a probe pod
+  reached each API directly, and six `/readyz` requests through HAProxy passed
+  after reload. End-to-end failover is not verified, and the
+  shared FRR/HAProxy VM is a single point of failure.
 
 ## Remaining work toward the target
 
@@ -166,8 +167,8 @@ operational ownership.
 ### 2. Availability and capacity
 
 **Status:** all three control planes are registered, with two workers. HAProxy
-has all three API backends, but the in-cluster API Service still has only
-control-1 as an endpoint. API-server
+has all three API backends and the in-cluster API Service lists all three.
+API-server
 restarts remain unresolved. Etcd has three started voters. Controlled
 restarts and rejoin were verified on each secondary, and a controlled
 single-member outage/recovery test on control-2 passed. Unplanned host-loss
@@ -197,14 +198,14 @@ and reloaded successfully. Earlier probes through HAProxy returned `/readyz`
 `ok`; API failover after enabling the new backends has not been tested. The
 proxy VM remains a failure point.
 
-The node-stage targets are active on control-2 and control-3, and the
+The api-active targets are active on control-2 and control-3, and the
 live cluster now has three etcd voters. Control-1 has a restricted peer
 listener. The sequential learner and promotion sequence passed both the
 isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
 restarts on control-2 and control-3 both rejoined successfully. A controlled
 control-2 outage also left the leader and API healthy; control-2 restarted and
 caught up. Unplanned host-loss behavior remains untested. Validate certificate
-renewal and API failover, make the in-cluster API Service resilient, and
+renewal and API failover, including in-cluster access, and
 document control-plane recovery. The current HAProxy remains a single point
 of failure.
 
@@ -221,8 +222,7 @@ rotated. Each planned control plane requests node-specific API/etcd
 certificates, uses the same service-account signing key, and connects to its
 own local etcd client endpoint. Flake checks assert these properties while
 keeping the planned Kubernetes services disabled in the PKI-only targets.
-The controller-stage targets are deployed but do not yet provide tested API
-failover.
+The api-active targets are deployed but do not yet provide tested API failover.
 
 A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
@@ -247,15 +247,14 @@ against the pinned CA for their node IPv4 addresses and HAProxy; both
 API-server etcd client certificates authenticated to local etcd as the
 `kubernetes` user. The checked API serving certificates expire on 2027-01-14.
 
-The node-stage targets are active on control-2 and control-3. Both retain etcd
-member settings, disable API endpoint reconciliation and leave the issuer
+The api-active targets are active on control-2 and control-3. Both retain etcd
+member settings, use lease-based API endpoint reconciliation and leave the issuer
 disabled. Both run their kubelet and proxy. Direct TLS-verified `/readyz` checks passed
 for all three API servers. Both secondary controller and scheduler identities
 could read their leases through their local API. Controlled stops of the
 control-1 controller manager and scheduler caused control-2 to acquire and
 renew the respective leases; the control-1 services were restarted. Control-3
 takeover remains untested. HAProxy is now configured for all three APIs.
-Even without being advertised, a staged API server can modify shared state.
 
 After the earlier firewall rollout, both secondary APIs reached the then three registered
 kubelets through the node proxy. The primary API reached both workers, but its
@@ -271,7 +270,8 @@ all five services remained active, and the primary API reached all three
 kubelets. After control-2 joined, control-1's proxy request for its kubelet
 failed because the hostname did not resolve. The host mappings were deployed
 on control-1 and its control-2 kubelet proxy health check then passed; the
-mappings have not yet been verified on the other hosts.
+mappings were then deployed on both secondaries. Direct checks through each
+API server successfully reached all three control-plane kubelets.
 
 Before adding either secondary API to normal traffic, validate live certificate
 renewal and the remaining control-plane recovery procedures. The current issuer
@@ -307,9 +307,9 @@ source path on TCP `10250` when deploying it.
 Source-specific allow rules for the planned control-plane addresses on API,
 kubelet, and Cilium ports were built, rolled out, and checked on all five
 nodes. Both secondary APIs reached each registered kubelet via its node proxy.
-Cilium connectivity from the planned control planes remains untested. Apply
-the currently active staged target for each control plane rather than its
-PKI-only default.
+Cilium agents run on both newly registered control planes, but comprehensive
+cross-node connectivity remains untested. Apply the currently active target
+for each control plane rather than its PKI-only default.
 
 The FRR stage was tested and switched on the API load-balancer VM on
 2026-12-16. FRR and HAProxy remained active, the API was ready through
