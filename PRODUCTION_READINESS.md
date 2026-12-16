@@ -25,8 +25,11 @@ intended end product.
 - **Router:** FRR is active on the HAProxy VM. Its ten configured IPv4 and
   IPv6 peers for the five nodes were `Idle` or `Connect`, not established.
   The staged policy denies all BGP routes and bgpd cannot install BGP routes
-  into the kernel. Cilium BGP is enabled in Git but not yet deployed or
-  verified; no Cilium peer or advertisement resources are configured.
+  into the kernel. Flux applied the Cilium BGP setting and the operator
+  registered its BGP CRDs after a restart. Worker-2's restarted Cilium agent
+  initially waited for those CRDs, then recovered. All five agents report
+  healthy with BGP controllers started. Peering is prepared but not yet
+  deployed or verified; no Cilium advertisements are configured.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.
@@ -54,10 +57,9 @@ change.
    combination and plan a safe kube-proxy replacement with a tested recovery
    path. Inspect the live migration labels, `CiliumNodeConfig` and Flux
    Kustomizations before deciding whether any migration resources can be
-   removed. Apply the Cilium BGP setting, restart agents in a controlled
-   rollout, and verify their health and BGP API resources. Configure Cilium
-   BGP peering with FRR without advertisements for every registered node and
-   verify sessions. Only after the service ranges and traffic path are
+   removed. Verify pod connectivity after the Cilium agent rollout. Apply the
+   prepared BGP peering with FRR without advertisements for every registered
+   node and verify sessions. Only after the service ranges and traffic path are
    approved, allow the intended routes and kernel installation; verify route
    filtering, ECMP and service reachability from outside Kubernetes.
 3. **Build the shared edge.** Select and deploy a Gateway implementation that

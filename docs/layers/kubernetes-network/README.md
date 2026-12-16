@@ -13,8 +13,11 @@ internal ClusterIP is different from a node's CloudStack address.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
 - kube-proxy remains in use: Cilium's `kubeProxyReplacement` is `false`.
-- Cilium BGP is enabled in the Git configuration but has not yet been
-  deployed or verified; enabling it does not itself configure advertisements.
+- Flux applied the Cilium BGP setting. The operator was restarted and BGP
+  CRDs appeared; worker-2's agent was restarted and recovered after initially
+  waiting for those CRDs. All five agents now report healthy with their BGP
+  controllers started. Peering is prepared but not yet deployed; no BGP
+  advertisements are configured.
 - CoreDNS is managed by Flux. Ingress NGINX currently exposes HTTP and HTTPS
   using NodePorts, not a Cilium-advertised LoadBalancer address.
 

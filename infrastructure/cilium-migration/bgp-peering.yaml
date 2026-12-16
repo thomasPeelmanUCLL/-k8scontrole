@@ -1,0 +1,47 @@
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: frr-ipv4
+spec:
+  families:
+    - afi: ipv4
+      safi: unicast
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: frr-ipv6
+spec:
+  families:
+    - afi: ipv6
+      safi: unicast
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: frr-peering
+spec:
+  nodeSelector:
+    matchExpressions:
+      - key: kubernetes.io/hostname
+        operator: In
+        values:
+          - k8s-control-1
+          - k8s-control-2
+          - k8s-control-3
+          - k8s-worker-1
+          - k8s-worker-2
+  bgpInstances:
+    - name: node-asn-64513
+      localASN: 64513
+      peers:
+        - name: frr-ipv4
+          peerASN: 64512
+          peerAddress: 10.1.1.248
+          peerConfigRef:
+            name: frr-ipv4
+        - name: frr-ipv6
+          peerASN: 64512
+          peerAddress: "2001:6a8:2880:1483:1:ff:fed6:2c"
+          peerConfigRef:
+            name: frr-ipv6
