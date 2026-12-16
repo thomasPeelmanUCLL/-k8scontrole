@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (etcd outage/recovery and API readiness).
+Last live validation: 2026-12-16 (etcd outage/recovery and API endpoint cutover).
 Historical baseline below was verified on 2026-12-11.
 
 The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
@@ -31,8 +31,10 @@ while control-1 and control-3 remained up. The leader committed a proposal,
 the controller manager stayed active, and API `/readyz` returned `ok`.
 Control-2 restarted and caught up. It logged transient `too many requests`
 warnings during an earlier startup before becoming ready. Unplanned host-loss
-behavior and API endpoint cutover have not been validated. Kubernetes
-control-plane services remain disabled on control-2 and control-3.
+behavior remains untested. The API client endpoint was switched to HAProxy on
+the active nodes and admin kubeconfigs; API `/readyz` and all node statuses
+passed afterward. Kubernetes control-plane services remain disabled on
+control-2 and control-3.
 
 ## Verified baseline
 
@@ -83,23 +85,24 @@ restarts and rejoin were verified on each secondary, and a controlled
 single-member outage/recovery test on control-2 passed. Unplanned host-loss
 behavior remains untested.
 
-The checked-in `apiserverAddress` candidate in `cluster-vars.nix` now points to
-HAProxy at `10.1.1.248`; deployed node configurations still use control-1
-(`10.1.1.237`) until switched. `masterAddress` remains control-1 because the
-NixOS Kubernetes module uses it for etcd endpoints. The NixOS definitions bind
-each control-plane API server to its host address, and kubelet firewall rules
-are derived from all declared control-plane hosts. This is groundwork, not an
-HA deployment:
-`easyCerts` remains enabled, no redundant API VIP or DNS name is configured, and
-control-plane 2 and 3 are provisioned, with address metadata staged in
+The active `apiserverAddress` in `cluster-vars.nix` points to HAProxy at
+`10.1.1.248`. All active node configurations and both admin kubeconfigs now
+use that endpoint. `masterAddress` remains control-1 because the NixOS
+Kubernetes module uses it for etcd endpoints. The NixOS definitions bind each
+control-plane API server to its host address, and kubelet firewall rules are
+derived from all declared control-plane hosts. The repository now opts out of
+`easyCerts` and configures a staged shared-CA PKI, but it has not yet been
+built or activated on the live control plane. This is not an HA deployment:
+no redundant API VIP or DNS name is configured, and control-plane 2 and 3 are
+provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
 `hosts/k8s-control-3/`. Neither is registered as an active Kubernetes
 control-plane host. The single HAProxy VM at `10.1.1.248` has one active
 backend, control-1. On 2026-12-16, a `kubectl` probe through the proxy
-validated TLS and returned API `/readyz` `ok`. The checked-in candidate
-targets the proxy, but deployed clients have not been switched to it. This
-verifies the current single-backend path, not failover, and the proxy remains
-a failure point.
+validated TLS and returned API `/readyz` `ok`. After switching the node
+configurations and admin kubeconfigs, `/readyz` still returned `ok` and all
+three Kubernetes nodes were Ready. This validates the current single-backend
+path, not failover; the proxy remains a failure point.
 
 The staged etcd-only targets are active on control-2 and control-3, and the
 live cluster now has three etcd voters. Control-1 has a restricted peer
@@ -108,11 +111,10 @@ isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
 restarts on control-2 and control-3 both rejoined successfully. A controlled
 control-2 outage also left the leader and API healthy; control-2 restarted and
 caught up. Unplanned host-loss behavior remains untested. Before enabling
-Kubernetes control-plane services on control-2 or control-3, obtain a stable
-private API endpoint, choose and validate a replacement for the cluster-wide
-`easyCerts` configuration, and document the supported control-plane join and
-recovery procedure. Then validate an API endpoint cutover; HAProxy remains a
-single point of failure until redundancy is addressed.
+Kubernetes control-plane services on control-2 or control-3, validate the
+shared-CA PKI on the live node, design API endpoint redundancy, and document
+the supported control-plane join and recovery procedure. The current HAProxy
+cutover is validated but remains a single point of failure.
 
 **Benefit:** reduces downtime from node failures.
 **Tradeoff:** requires more CloudStack resources and careful sequencing;
@@ -120,35 +122,46 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 
 ### 3. PKI and certificate lifecycle
 
-**Status:** the NixOS Kubernetes `easyCerts` option is still used. The
-`sops-nix` module and per-host age key paths are configured, but no certificate
-secrets are deployed through SOPS and no replacement PKI is deployed.
+**Status:** the repository opts out of NixOS Kubernetes `easyCerts` and now
+configures explicit certmgr specs for a shared-CA design. The existing active
+CA and control-1 CFSSL issuer are reused; the root CA is not rotated. Each
+planned control plane requests node-specific API/etcd certificates, uses the
+same service-account signing key, and connects to its own local etcd client
+endpoint. Flake checks assert these properties while keeping the planned
+Kubernetes services disabled. This configuration has not yet been built or
+activated on the live control plane.
 
-The lab will retain `easyCerts`. A targeted change in
+A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
 certmgr's requested SANs while retaining those CNs as certificate identities.
-Validate it on each node and monitor for at least one full certmgr refresh
-interval before assuming the repeated restarts are fixed.
+It remains applicable to the worker configurations, which still use
+`easyCerts`. Validate certificate issuance and renewal on the control plane
+before enabling control-2 or control-3.
 
 The unused alternative private-CA configuration was removed. Its public
 certificates and encrypted issuer-key backup are retained.
 
 Control-1 uses a stable service-account signing key. Control-2 and control-3
-run the staged etcd-only configurations with pinned trust in the active CA and
-were able to obtain kubelet client certificates from the live issuer. Their
+run staged certificate-only configurations with pinned trust in the active CA
+and have obtained kubelet client certificates from the live issuer. Their
 CFSSL token and signing key were copied securely. Etcd is active on both
-secondaries; Kubernetes control-plane services remain disabled. Live
-certificate renewal has not yet been observed.
+secondaries via separate staged configurations; their default configurations
+keep etcd and Kubernetes systemd services disabled. Live certificate renewal
+has not yet been observed.
 
-For a future production or HA deployment, design a supported PKI, trust
-distribution, API certificate SANs, renewal, expiry monitoring, and recovery.
+Before activating either additional control plane, build and test these
+configurations on control-1, verify API and etcd certificate SANs and renewal,
+and roll out one node at a time with an etcd recovery plan. The current issuer
+remains control-1, so new issuance and renewal depend on that node being
+available. Design certificate-expiry monitoring and issuer recovery before
+production use.
 `sops-nix` is configured for host secrets, with age identities and private
 keys kept outside Git. `.sops.yaml` currently trusts the
 new per-host identities, with encrypted backups in the operator's password
 manager. The worker's pre-existing identity has unknown provenance and is
-preserved but not trusted or used. Keep the root signing key offline. The HA
-control-plane design must use a supported PKI approach rather than extending
-`easyCerts`.
+preserved but not trusted or used. Keep the root signing key offline. This shared-CA design is a staged lab solution, not a production PKI
+certification; define expiry monitoring, issuer recovery, and a tested
+rotation process before production use.
 
 **Benefit:** explicit trust boundaries and controllable renewal.
 **Tradeoff:** certificate mistakes can interrupt API access; test issuance and
@@ -307,7 +320,7 @@ permissions and ingress/authentication must be designed before exposing it.
 4. Inventory application/storage and network dependencies.
 5. Add monitoring and external alerting.
 6. Apply network and firewall restrictions incrementally.
-7. Test unplanned etcd member/host failure recovery, then design PKI and
-   validate the API endpoint cutover before enabling additional Kubernetes
-   control-plane services.
+7. Test unplanned etcd member/host failure recovery, validate the staged PKI
+   on the live control plane, and design API endpoint redundancy before
+   enabling additional Kubernetes control-plane services.
 8. Re-run dual-stack, restore, and failure-mode tests before production use.

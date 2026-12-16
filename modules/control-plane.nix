@@ -2,8 +2,6 @@
 let
   api = vars.apiEndpoint;
   iface = host.iface or vars.iface;
-  controlPlaneHosts = builtins.attrValues
-    (lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts);
   svc = "${vars.svc4},${vars.svc6}";
 in
 {
@@ -18,8 +16,9 @@ in
     roles = [ "master" ];
     masterAddress = api.host;
     apiserverAddress = "https://${api.address}:${toString api.port}";
-    # Lab convenience only; replace with proper PKI before production.
-    easyCerts = true;
+    easyCerts = false;
+    caFile = "${config.services.kubernetes.secretsPath}/ca.pem";
+    pki.enable = true;
     clusterCidr = "${vars.pods4},${vars.pods6}";
 
     apiserver = {
@@ -60,10 +59,8 @@ in
 
   assertions = [
     {
-      assertion =
-        builtins.length controlPlaneHosts == 1
-        || !config.services.kubernetes.easyCerts;
-      message = "Multiple control-plane hosts require replacing easyCerts with a validated HA PKI first.";
+      assertion = !config.services.kubernetes.easyCerts && config.services.kubernetes.pki.enable;
+      message = "Control-plane nodes must use the shared-CA PKI configuration, not easyCerts.";
     }
     {
       assertion = config.services.kubernetes.package.version == vars.k8sVersion;

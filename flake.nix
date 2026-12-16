@@ -283,10 +283,21 @@
                 in
                 lib.all (service: !cfg.systemd.services.${service}.enable) disabled
                 && !cfg.services.cfssl.enable
+                && !kube.easyCerts
+                && kube.pki.enable
                 && !kube.pki.pkiTrustOnBootstrap
                 && lib.all validSpec (builtins.attrValues specs)
                 && specs.kubeletClient.request.CN == "system:node:${name}"
                 && lib.elem vars.plannedControlPlanes.${name}.ip4 specs.apiServer.request.hosts
+                && lib.elem vars.plannedControlPlanes.${name}.ip6 specs.apiServer.request.hosts
+                && lib.elem vars.apiEndpoint.host specs.apiServer.request.hosts
+                && lib.elem vars.apiLoadBalancer.ip4 specs.apiServer.request.hosts
+                && lib.elem vars.plannedControlPlanes.${name}.ip4 specs.etcd.request.hosts
+                && kube.apiserver.etcd.servers == [ "https://etcd.local:2379" ]
+                && cfg.services.etcd.listenClientUrls == [ "https://127.0.0.1:2379" ]
+                && !(builtins.hasAttr "serviceAccount" specs)
+                && kube.apiserver.serviceAccountKeyFile == kube.pki.certs.serviceAccount.key
+                && kube.apiserver.serviceAccountSigningKeyFile == kube.pki.certs.serviceAccount.key
                 && builtins.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.certmgr.requires
                 && cfg.systemd.services.kube-certmgr-bootstrap.serviceConfig.Type == "oneshot"
                 && cfg.systemd.services.kube-certmgr-bootstrap.serviceConfig.RemainAfterExit

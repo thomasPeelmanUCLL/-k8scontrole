@@ -26,7 +26,7 @@ let
   };
 in
 {
-  config = lib.mkIf kube.easyCerts {
+  config = lib.mkIf kube.pki.enable {
     services.certmgr.specs = lib.mkForce (lib.mapAttrs mkSpec managedCerts);
     services.kubernetes.apiserver.serviceAccountKeyFile =
       lib.mkForce kube.pki.certs.serviceAccount.key;

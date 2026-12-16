@@ -35,23 +35,24 @@ its existing value; it is not the NixOS release selector.
 `flake.lock` pins the stable branch revision; review Kubernetes compatibility
 and update `k8sVersion` when a lock update changes its package version.
 
-The intended capacity progression is:
-
-1. Keep the one-control-plane, two-worker cluster while choosing and validating
-   a private API endpoint and HA-capable PKI.
-2. Grow to three control-plane nodes and two workers after the endpoint,
-   certificate, and etcd procedures are ready.
+The intended capacity progression is to retain the current one-control-plane,
+two-worker cluster until the shared-CA PKI, API endpoint, and etcd procedures
+have been built and validated on the live nodes. Only then should control-2
+and control-3 be enabled as Kubernetes control planes.
 
 The cluster still has a single control-plane failure point. The shared
-`apiserverAddress` in `cluster-vars.nix` now targets the HAProxy VM at
-`10.1.1.248`; live nodes still use control 1 (`10.1.1.237`) until the candidate
-configuration is deployed. No redundant private VIP or DNS name is configured.
+`apiserverAddress` in `cluster-vars.nix` targets the HAProxy VM at
+`10.1.1.248`, and the active node configurations now use it. `masterAddress`
+remains control-1 for etcd endpoints. No redundant private VIP or DNS name is
+configured.
 The control-plane definitions bind to each host's own addresses, and kubelet
-firewall rules derive from the declared control-plane hosts. This is groundwork
-only: the NixOS Kubernetes `easyCerts` setup does not support multi-master
-clusters. Before adding control-plane nodes, establish a stable, redundant
-private API endpoint and replace the cluster-wide `easyCerts` configuration
-with a supported PKI/control-plane design.
+firewall rules derive from the declared control-plane hosts. The repository
+now configures a staged shared-CA PKI using the existing CA and control-1
+CFSSL issuer, with explicit certmgr specs and the stable service-account key.
+It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
+This configuration has not yet been built or activated on the live control
+plane; control-2 and control-3 remain service-disabled. The API endpoint and
+HAProxy are still single points of failure.
 Three etcd voters are now live across control-1, control-2, and control-3; two
 voters alone would not provide quorum. Control-plane 2 and 3 have buildable
 Flake configurations, but remain outside the active Kubernetes control-plane
@@ -71,8 +72,9 @@ See the
 [NixOS Kubernetes documentation](https://wiki.nixos.org/wiki/Kubernetes).
 
 The selected direction is to keep the NixOS-native Kubernetes components and
-design custom HA rather than migrate to another Kubernetes distribution. That
-HA design has not yet been validated or implemented.
+use a custom shared-CA PKI rather than migrate to another Kubernetes
+distribution. The PKI wiring is implemented declaratively but remains
+unvalidated and undeployed; multi-control-plane operation is not yet enabled.
 
 The cluster uses IPv4 and IPv6 pod and service ranges defined in
 [`cluster-vars.nix`](./cluster-vars.nix). Node IPv4 addresses are obtained by
@@ -149,19 +151,19 @@ recovery procedure.
 `2001:6a8:2880:1483:1:ff:fed6:2c`. Its HAProxy configuration accepts API
 connections from `10.1.1.0/24` on IPv4 port 6443 and forwards TCP to active
 control-plane hosts only. Health checks test TCP connectivity, not API
-readiness. No IPv6 API listener is enabled. The current API endpoint remains
-on control-1 until the candidate configuration is deployed; adding the load
-balancer does not join the staged control planes.
+readiness. No IPv6 API listener is enabled. Kubernetes API clients now reach
+the control-1 API server through HAProxy; adding the load balancer does not
+join the staged control planes.
 
 The provisioned VM's generated hardware configuration is in
 [`hosts/k8s-lb-1/hardware-configuration.nix`](./hosts/k8s-lb-1/hardware-configuration.nix).
 Its reported root filesystem, BIOS boot, `/dev/sda`, `ens3`, state version
 `26.05`, and DHCP address match the target configuration. Verify these again
-before activation if the VM is rebuilt. On 2026-12-16, a TLS-verified
-`kubectl` probe through HAProxy from control-1 returned API `/readyz` `ok`.
-The candidate client endpoint now targets HAProxy, but deployed clients still
-use control-1 directly until their NixOS configurations are switched. The
-single load balancer and its single backend are not highly available.
+before activation if the VM is rebuilt. On 2026-12-16, the NixOS configurations
+and admin kubeconfigs were switched to HAProxy. A TLS-verified `kubectl` probe
+through the proxy returned API `/readyz` `ok`, and all three Kubernetes nodes
+were Ready using the updated kubeconfig. The single load balancer and its
+single backend are not highly available.
 
 ## Production-readiness notes
 
@@ -172,13 +174,13 @@ addressed for the intended availability and threat model:
   The API server has experienced recurring restarts at roughly 31-minute intervals.
   Additional nodes alone do not provide HA; control-plane quorum, placement,
   failure domains, and ingress availability must be designed together.
-- **Certificates:** the control-plane uses the NixOS Kubernetes module's
-  `easyCerts` option, explicitly marked as a lab convenience in
-  [`modules/control-plane.nix`](./modules/control-plane.nix). Replace this with
-  an intentionally managed certificate authority and rotation process before
-  production use. The current lab will keep `easyCerts` and use a targeted
-  certmgr SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix);
-  this must be validated on the running nodes over a full refresh interval.
+- **Certificates:** the control-plane configuration now opts out of NixOS
+  `easyCerts` and uses explicit certmgr specs with the existing shared CA and
+  control-1 CFSSL issuer. This staged configuration is not yet validated on
+  the live control plane. Workers still use `easyCerts`; the targeted certmgr
+  SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix)
+  remains applicable to them. Validate issuance and renewal before enabling
+  the additional control planes or using this design in production.
   The unused private-CA configuration was removed; its public certificates and
   encrypted issuer backup remain in the repository.
   Kubernetes certificates are separate from website TLS at NPM.
@@ -192,21 +194,24 @@ addressed for the intended availability and threat model:
   key and restarts the API server when applied. Signing-key rotation must be a
   separate, coordinated operation; the key is not renewed automatically.
   Planned control planes use the pinned CA and control-1 CFSSL for automatic
-  certificate issuance and renewal, with no local CA. Each new node needs a
-  one-time secure copy of the CFSSL token and shared signing key; these secrets
-  must not be committed. The signing key must match
+  certificate issuance and renewal, with no local CA. Each node needs the
+  CFSSL token and shared signing key provisioned securely; these secrets must
+  not be committed. The signing key must match
   [`pki/service-account-public.pem`](./pki/service-account-public.pem).
-  Copy the secrets only after control-1's stable-key change is applied and
-  verified. A token holder can request privileged certificates. Renewal
+  The secrets on control-2 and control-3 were copied after control-1's
+  stable-key change was applied and verified. A token holder can request
+  privileged certificates. Renewal
   depends on control-1 and stops while its issuer is unavailable, though
   already-issued certificates remain valid until expiry. Both planned nodes
-  have issued kubelet client certificates verified against the pinned CA,
-  while Kubernetes and etcd remain disabled. Live renewal has not yet been
-  observed; do not join the new nodes until the HA design is validated.
+  have issued kubelet client certificates verified against the pinned CA.
+  Their default configs keep Kubernetes and etcd systemd services disabled;
+  separate etcd-member targets are active. Live renewal has not yet been
+  observed; do not enable their Kubernetes services until the PKI design is
+  validated.
 
-  To provision the secrets, after verifying the SSH host key for control-1,
-  run this once on **each** new control-plane node. It requires SSH access to
-  control-1 as `tom` and passwordless sudo on both hosts.
+  For a future replacement node, after verifying the SSH host key for
+  control-1, run this once on the new control-plane node. It requires SSH
+  access to control-1 as `tom` and passwordless sudo on both hosts.
 
   ```bash
   (
