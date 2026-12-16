@@ -9,6 +9,8 @@ NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
 - GitOps: Flux, one path per cluster under `clusters/`.
 - Updates: Renovate (runs on the primary only).
+- Intended end product: [`docs/TARGET_ARCHITECTURE.md`](./docs/TARGET_ARCHITECTURE.md).
+- Layer-by-layer explanations: [`docs/layers/`](./docs/layers/README.md).
 
 ## Current cluster
 
@@ -20,9 +22,11 @@ The `lab` cluster currently has three active NixOS machines:
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
 | `k8s-worker-2` | Kubernetes worker | Schedulable |
 
-This is a small, single-control-plane cluster, not a highly available production
-topology. Loss of the control-plane node interrupts cluster management; loss of
-either worker reduces workload capacity and may make workloads unavailable.
+This is a small cluster, not a highly available production topology. Only
+control-1 is a registered control-plane node and the HAProxy API backend.
+Control-2 and control-3 run staged API servers and controllers but are not
+registered nodes or HAProxy backends. Loss of control-1 interrupts normal
+cluster management; loss of either worker reduces workload capacity.
 
 The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
 `kubectl get nodes` reported Kubernetes 1.37.2 for all three active nodes;
@@ -35,10 +39,9 @@ its existing value; it is not the NixOS release selector.
 `flake.lock` pins the stable branch revision; review Kubernetes compatibility
 and update `k8sVersion` when a lock update changes its package version.
 
-The intended capacity progression is to retain the current one-control-plane,
-two-worker cluster until the shared-CA PKI, API endpoint, and etcd procedures
-have been built and validated on the live nodes. Only then should control-2
-and control-3 be enabled as Kubernetes control planes.
+Before joining control-2 and control-3 as Kubernetes nodes or adding their APIs
+to normal traffic, validate live certificate renewal, API failover, and
+control-plane recovery procedures.
 
 The cluster still has a single control-plane failure point. The shared
 `apiserverAddress` in `cluster-vars.nix` targets the HAProxy VM at
@@ -84,7 +87,7 @@ The cluster uses IPv4 and IPv6 pod and service ranges defined in
 DHCP; node IPv6 addresses are configured statically. All three hosts have
 Cilium CNI configuration. Cross-node IPv4 and IPv6 pod ping and IPv4 API
 access passed; the Calico release and CNI files were removed. See
-[`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) for the risks and current status.
+[`CILIUM_MIGRATION.md`](./docs/history/CILIUM_MIGRATION.md) for the risks and current status.
 The cluster still needs CloudStack routing, firewall, and MTU validation.
 CloudStack CCM and CSI are not configured. Kubernetes and the CNI do not need
 CloudStack API credentials; a provider integration would need separate setup
@@ -134,12 +137,20 @@ forwarding and obtain approved VIP ranges before enabling route exchange.
 Once the stage is active, applying the ordinary `k8s-lb-1` target would remove
 FRR; choose the target deliberately.
 
-The intended near-term direction is to keep NPM as the public edge. A
-Kubernetes `LoadBalancer` Service behind NPM is a possible later improvement,
-but is not yet selected or configured. First verify whether the CloudStack
-provider can supply a private/reachable backend VIP for NPM and what it supports
-for dual-stack traffic. Do not assume that a provider-created public IP can be
-used as an internal backend.
+The intended near-term direction is to keep NPM as the public edge and use a
+Kubernetes `LoadBalancer` Service for a shared Gateway. Cilium-managed service
+addresses and BGP advertisements are not configured yet. Choose approved,
+non-overlapping service address ranges and verify that NPM and other intended
+clients can route to them through FRR. Do not assume CloudStack routes a
+service address merely because Cilium allocates it.
+
+### Course baseline
+
+Flux is used instead of Argo CD with the lecturer's approval. The required
+one-command rebuild from Git has not yet been documented or verified; host
+provisioning and the Flux source credential still require separate steps.
+The assignment also requires the classroom GitHub repository: confirm that the
+current GitLab-primary workflow and GitHub mirror satisfy that requirement.
 
 ## Configuration and reconciliation
 
@@ -219,8 +230,8 @@ addressed for the intended availability and threat model:
   control-1 CFSSL issuer. The staged configurations are deployed, but live
   renewal remains unverified. Workers still use `easyCerts`; the targeted certmgr
   SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix)
-  remains applicable to them. Validate issuance and renewal before enabling
-  the additional control planes or using this design in production.
+  remains applicable to them. Validate issuance and renewal before adding the
+  staged control planes to normal API traffic or using this design in production.
   The unused private-CA configuration was removed; its public certificates and
   encrypted issuer backup remain in the repository.
   Kubernetes certificates are separate from website TLS at NPM.
@@ -365,7 +376,7 @@ addressed for the intended availability and threat model:
 ## CNI bootstrap
 
 The Cilium configuration has not been validated as a clean-rebuild bootstrap.
-See [`CILIUM_MIGRATION.md`](./CILIUM_MIGRATION.md) before changing the live cluster.
+See [`CILIUM_MIGRATION.md`](./docs/history/CILIUM_MIGRATION.md) before changing the live cluster.
 
 The kubelet uses the `kube-dns` Service IP, and CoreDNS is managed by Flux
 under `infrastructure`. Bootstrap CoreDNS before Flux so the source controller

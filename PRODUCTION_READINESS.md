@@ -3,8 +3,84 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (staged PKI rollout and cluster health).
-Historical baseline below was verified on 2026-12-11.
+Last live validation: 2026-12-16 (FRR stage, HAProxy API path and node health).
+The other observations below are from earlier checks and have not all been
+rechecked since then. This document does not itself verify the live cluster.
+See the [platform layer guides](docs/layers/README.md) for how the parts fit
+together and the [target architecture](docs/TARGET_ARCHITECTURE.md) for the
+intended end product.
+
+## Where we are now
+
+- **Cluster:** control-1 and two workers are registered; all three were Ready
+  at the latest check. Control-2 and control-3 are staged, not registered
+  Kubernetes nodes. Three etcd voters are running; a controlled loss and
+  recovery of the control-2 etcd service was tested.
+- **Networking:** Cilium replaced Calico. Basic cross-node IPv4 and IPv6 pod
+  connectivity and IPv4 API access passed. Cilium's configured
+  `kubeProxyReplacement` is still `false`; Kubernetes/Cilium version
+  compatibility and broader connectivity require validation.
+- **Router:** FRR is active on the HAProxy VM, but its six configured peers
+  were in `Connect`, not established. The staged policy denies all BGP routes
+  and bgpd cannot install BGP routes into the kernel.
+- **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
+  Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
+  address pools and BGP advertisements have not yet been configured.
+- **API availability:** HAProxy successfully reached control-1, its only API
+  backend. Control-plane API failover is not verified, and the shared
+  FRR/HAProxy VM is a single point of failure.
+
+## Remaining work toward the target
+
+These are planned steps, not completed tests. Sequence changes carefully,
+preserve the existing application path, and verify live state before each
+change.
+
+1. **Resolve network prerequisites.** Agree on non-overlapping IPv4 service
+   addresses and, if available, an approved routed IPv6 range. Check
+   CloudStack routing, anti-spoofing, forwarding, firewall rules and return
+   paths between clients, FRR and the nodes. A Kubernetes LoadBalancer service
+   address is separate from a VM address; allocating it does not make it
+   reachable.
+2. **Prepare Cilium and BGP.** Validate the Kubernetes/Cilium version
+   combination and plan a safe kube-proxy replacement with a tested recovery
+   path. Inspect the live migration labels, `CiliumNodeConfig` and Flux
+   Kustomizations before deciding whether any migration resources can be
+   removed. Configure Cilium BGP peering with FRR for every registered node
+   and verify sessions. Only after the service ranges and traffic path are
+   approved, allow the intended routes and kernel installation; verify route
+   filtering, ECMP and service reachability from outside Kubernetes.
+3. **Build the shared edge.** Select and deploy a Gateway implementation that
+   meets the HTTP, TCP and UDP requirements. Configure explicitly allowed
+   namespaces and at least one cross-namespace `ReferenceGrant` in the
+   referenced resource's namespace; test that unauthorized attachments are
+   rejected. Choose the cert-manager issuer, DNS ownership and challenge
+   method, then test issuance and renewal. Design the public TCP/UDP paths
+   separately; do not assume Nginx Proxy Manager handles UDP.
+4. **Prove the migration and failure behavior.** Migrate an existing Ingress
+   application while a continuous load test measures downtime. Power off a
+   traffic-serving node, measure route withdrawal and failed requests, tune
+   the configuration and repeat. Keep reproducible scripts and record results,
+   decisions, alternatives, issues and AI use. Explain the choices of Cilium
+   BGP versus MetalLB, BGP versus Layer 2, and the Gateway implementation.
+5. **Make the result reproducible.** Document and demonstrate a clean rebuild
+   from Git, including credential bootstrap, and confirm the GitHub classroom
+   repository requirement. After the Nix check refactor, run
+   `nix flake check --no-build` on a suitable Linux host; a successful result
+   has not yet been recorded.
+6. **Automate NixOS updates.** Design a central builder that automatically
+   pulls the approved Git revision, builds each VM's correct NixOS target and
+   transfers the results for switching on the VMs. Decide how changes are
+   approved, rolled out one host at a time, checked for health and rolled back
+   on failure. Plan secure deployment credentials and builder recovery.
+   Preserve the active staged targets, especially on control-2, control-3 and
+   the FRR/HAProxy VM. This automation is not configured in the repository;
+   any manual VM-side setup has not been checked.
+
+Production hardening remains separate from proving the assignment: backups and
+restore, certificate renewal and recovery, API stability, monitoring, access
+controls and broader failure testing are detailed in
+[Remaining work](#remaining-work) below.
 
 The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
 basic cross-node dual-stack pod connectivity and IPv4 API access passed after
@@ -44,7 +120,7 @@ all three Kubernetes nodes were Ready, and all three etcd voters were started.
 The staged certmgr-action correction was tested and switched on control-2 and
 control-3, each with a successful local etcd health check.
 
-## Verified baseline
+## Historical baseline: 2026-12-11
 
 - Three NixOS 26.05 nodes run Kubernetes 1.36.3: one control-plane and two
   schedulable workers. All three were `Ready` on 2026-12-11.
@@ -93,6 +169,11 @@ restarts and rejoin were verified on each secondary, and a controlled
 single-member outage/recovery test on control-2 passed. Unplanned host-loss
 behavior remains untested.
 
+Investigate the recurring API-server restarts and earlier API Service
+connection refusals before relying on the cluster for failure experiments.
+Check workload placement, requests, disruption budgets and remaining worker
+capacity so that applications can actually recover after a worker loss.
+
 The active `apiserverAddress` in `cluster-vars.nix` points to HAProxy at
 `10.1.1.248`. All active node configurations use that endpoint. The default
 `sudo kubectl` context on control-1 was observed pointing directly to
@@ -131,14 +212,15 @@ control-plane HA also requires a PKI and API-endpoint redesign.
 
 ### 3. PKI and certificate lifecycle
 
-**Status:** the repository opts out of NixOS Kubernetes `easyCerts` and now
-configures explicit certmgr specs for a shared-CA design. The existing active
-CA and control-1 CFSSL issuer are reused; the root CA is not rotated. Each
-planned control plane requests node-specific API/etcd certificates, uses the
-same service-account signing key, and connects to its own local etcd client
-endpoint. Flake checks assert these properties while keeping the planned
-Kubernetes services disabled in the PKI-only targets. The controller-stage
-targets are deployed but do not yet provide tested API failover.
+**Status:** the control-plane configuration opts out of NixOS Kubernetes
+`easyCerts` and uses explicit certmgr specs for a shared-CA design. The
+existing active CA and control-1 CFSSL issuer are reused; the root CA is not
+rotated. Each planned control plane requests node-specific API/etcd
+certificates, uses the same service-account signing key, and connects to its
+own local etcd client endpoint. Flake checks assert these properties while
+keeping the planned Kubernetes services disabled in the PKI-only targets.
+The controller-stage targets are deployed but do not yet provide tested API
+failover.
 
 A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
@@ -364,7 +446,7 @@ pruning removes the Ingress.
 **Tradeoff:** a reachable dashboard expands the attack surface; service-account
 permissions and ingress/authentication must be designed before exposing it.
 
-## Suggested order
+## Suggested order for production hardening
 
 1. Replace the temporary Headlamp service-account login with per-user identity
    before expanding access to other users or granting write privileges.

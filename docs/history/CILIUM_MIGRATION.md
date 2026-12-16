@@ -1,4 +1,4 @@
-# Cilium migration
+# Cilium migration history
 
 ## Status
 
@@ -7,6 +7,11 @@ the Calico Helm release was uninstalled. Its CRDs were deleted, with IP pools
 and tiers initially blocked by finalizers that were subsequently removed.
 The Calico CNI binaries, configuration backups, and kubeconfigs were removed
 from the three nodes after rebooting them.
+
+On 2026-12-16, the registered nodes reported Kubernetes 1.37.2 and Cilium
+agents reported 1.20.5 and `OK`. Kube-proxy replacement remains disabled.
+The separate FRR stage is running on the API load-balancer VM, but Cilium BGP
+peering and service-IP advertisement are not configured.
 
 The NixOS firewall's reverse-path filter was switched from strict to loose on
 all nodes. Afterward, probes on both workers reached the Kubernetes IPv4 API
@@ -17,12 +22,15 @@ validation. The Kubernetes API Service is IPv4-only.
 
 Flux reconciliation resumed on `feat/cilium-migration`; its controllers and
 Kustomizations reported Ready. Worker 2 was uncordoned and all three nodes
-reported Ready. The API server continues to restart periodically; its cause
-remains unconfirmed.
+reported Ready. The API server had periodic restarts during the migration;
+whether the issue is fully resolved remains unverified.
 
-The remainder of this document is historical. The Calico manifests and staged
-host profiles it references are no longer retained in this branch; its
-commands are not an executable recovery or cutover procedure.
+## Historical migration record
+
+Everything below records the state and decisions during the 2026-12-14
+migration, not the current cluster. The Calico manifests and staged host
+profiles it references are no longer retained in this branch. Do not run its
+commands as a current recovery or cutover procedure.
 
 This is a migration on `feat/cilium-migration`. On 2026-12-14 the
 operator manually applied the secondary-mode Cilium HelmRepository,
@@ -109,7 +117,7 @@ CoreDNS restarts before all nodes are ready. Once the source is switched, Flux
 can reconcile and prune resources automatically; publishing the branch alone
 does not switch the live source.
 
-## Current network
+## Historical network snapshot
 
 - Kubernetes: 1.36.3.
 - Calico: 3.33.1, dual-stack, VXLAN on UDP 4789.

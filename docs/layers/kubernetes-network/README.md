@@ -1,0 +1,30 @@
+# Kubernetes networking
+
+## What this layer does
+
+Cilium connects pods across nodes. Kubernetes Services provide stable virtual
+addresses for groups of pods, and CoreDNS resolves service names. A Service's
+internal ClusterIP is different from a node's CloudStack address.
+
+## Current setup
+
+- Cilium uses a VXLAN overlay on UDP `8473` and allocates pod addresses from
+  `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
+- The configured Service ranges are `10.96.0.0/16` and
+  `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
+- kube-proxy remains in use: Cilium's `kubeProxyReplacement` is `false`.
+- CoreDNS is managed by Flux. Ingress NGINX currently exposes HTTP and HTTPS
+  using NodePorts, not a Cilium-advertised LoadBalancer address.
+
+Basic dual-stack pod connectivity was tested; full policy, MTU and application
+connectivity are not yet proven.
+
+## Intended change
+
+Validate version compatibility and replace kube-proxy safely. Cilium will
+later allocate LoadBalancer service IPs from separately approved pools; those
+IPs are not the same as the pod pools or CloudStack VM addresses.
+
+See [Cilium values](../../../infrastructure/cilium-migration/values.yaml),
+[cluster addresses](../../../cluster-vars.nix) and
+[CoreDNS](../../../infrastructure/coredns.yaml).
