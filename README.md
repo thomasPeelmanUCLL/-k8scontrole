@@ -3,7 +3,7 @@
 NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 - Primary remote: GitLab (`git.iswleuven.be`). This GitHub repo is a standby mirror.
-- CNI: all three hosts use Cilium. Basic dual-stack pod connectivity and IPv4
+- CNI: Cilium runs on all four registered nodes. Basic dual-stack pod connectivity and IPv4
   API access passed after the migration; further validation remains.
   The cluster still has outstanding production-hardening work; see
   [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).
@@ -14,23 +14,24 @@ NixOS + Kubernetes fleet on Apache CloudStack (ISW Cloud).
 
 ## Current cluster
 
-The `lab` cluster currently has three active NixOS machines:
+The `lab` cluster currently has four registered Kubernetes nodes:
 
 | Node | Role | Scheduling |
 | --- | --- | --- |
 | `k8s-control-1` | Kubernetes control plane | Marked unschedulable |
+| `k8s-control-2` | Control plane; node recently joined | Target configures NoSchedule taints |
 | `k8s-worker-1` | Kubernetes worker | Runs application workloads |
 | `k8s-worker-2` | Kubernetes worker | Schedulable |
 
 This is a small cluster, not a highly available production topology. Only
-control-1 is a registered control-plane node and the HAProxy API backend.
-Control-2 and control-3 run staged API servers and controllers but are not
-registered nodes or HAProxy backends. Loss of control-1 interrupts normal
+control-1 is an HAProxy API backend. Control-2 is registered and Ready;
+control-3 is not registered. Both secondary API servers and controllers run,
+but neither API is an HAProxy backend. Loss of control-1 interrupts normal
 cluster management; loss of either worker reduces workload capacity.
 
 The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
-`kubectl get nodes` reported Kubernetes 1.37.2 for all three active nodes;
-the workers' NixOS versions were not checked in that validation. Cilium 1.20
+`kubectl get nodes` reported Kubernetes 1.37.2 and NixOS 26.11 for all four
+registered nodes. Cilium 1.20
 does not list Kubernetes 1.37 among its tested versions, so compatibility
 still requires validation. The live etcd cluster runs 3.7.4; a tested etcd
 snapshot and recovery procedure are still needed. Rolling back a NixOS
@@ -39,9 +40,9 @@ its existing value; it is not the NixOS release selector.
 `flake.lock` pins the stable branch revision; review Kubernetes compatibility
 and update `k8sVersion` when a lock update changes its package version.
 
-Before joining control-2 and control-3 as Kubernetes nodes or adding their APIs
-to normal traffic, validate live certificate renewal, API failover, and
-control-plane recovery procedures.
+Control-2's node joined, but its kubelet hostname did not resolve from control-1;
+the repository contains a hostname mapping change that still needs deployment.
+Certificate renewal, API failover, and control-plane recovery remain unverified.
 
 The cluster still has a single control-plane failure point. The shared
 `apiserverAddress` in `cluster-vars.nix` targets the HAProxy VM at
@@ -54,16 +55,16 @@ now configures a staged shared-CA PKI using the existing CA and control-1
 CFSSL issuer, with explicit certmgr specs and the stable service-account key.
 It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
 This configuration has been built and deployed: control-1 runs the
-peer-preparation target, and control-2 and control-3 run the controller-stage
-targets. Their API servers are directly reachable for testing but are not
+peer-preparation target, control-2 runs the node-stage target, and control-3
+runs its controller-stage target. Their API servers are directly reachable for testing but are not
 published to HAProxy or the Kubernetes Service. Their controller managers and
 schedulers participate in leader election. In controlled tests, control-2
 acquired and renewed each lease after the corresponding control-1 service was
 stopped. Control-3 takeover and API failover remain untested.
 Three etcd voters are now live across control-1, control-2, and control-3; two
 voters alone would not provide quorum. Control-plane 2 and 3 have buildable
-Flake configurations, but remain outside the active Kubernetes control-plane
-inventory. Their default configurations stage certificate issuance only:
+Flake configurations, but remain outside the normal API backend inventory.
+Their default configurations stage certificate issuance only:
 etcd and Kubernetes services are disabled.
 Dedicated `etcd-member-k8s-control-2` and `etcd-member-k8s-control-3` targets
 enable only etcd and must be applied only after the matching learner is added

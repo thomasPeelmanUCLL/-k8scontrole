@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (FRR stage, HAProxy API path and node health).
+Last live validation: 2026-12-16 (control-2 node registration and services).
 The other observations below are from earlier checks and have not all been
 rechecked since then. This document does not itself verify the live cluster.
 See the [platform layer guides](docs/layers/README.md) for how the parts fit
@@ -12,10 +12,12 @@ intended end product.
 
 ## Where we are now
 
-- **Cluster:** control-1 and two workers are registered; all three were Ready
-  at the latest check. Control-2 and control-3 are staged, not registered
-  Kubernetes nodes. Three etcd voters are running; a controlled loss and
-  recovery of the control-2 etcd service was tested.
+- **Cluster:** control-1, control-2 and two workers are registered and were
+  Ready at the latest check. Control-2's kubelet, kube-proxy and Cilium agent
+  are running; control-3 is not registered. Three etcd voters are running; a
+  controlled loss and recovery of the control-2 etcd service was tested.
+  Control-1 could not resolve control-2's hostname for kubelet proxy access;
+  the repository hostname fix still needs deployment and verification.
 - **Networking:** Cilium replaced Calico. Basic cross-node IPv4 and IPv6 pod
   connectivity and IPv4 API access passed. Cilium's configured
   `kubeProxyReplacement` is still `false`; Kubernetes/Cilium version
@@ -162,8 +164,8 @@ operational ownership.
 
 ### 2. Availability and capacity
 
-**Status:** Kubernetes still has one active control-plane and two schedulable
-workers, so the API remains a management single point of failure. API-server
+**Status:** control-1 and control-2 are registered, with two workers. Only
+control-1 serves normal API traffic, so it remains a management single point of failure. API-server
 restarts remain unresolved. Etcd has three started voters. Controlled
 restarts and rejoin were verified on each secondary, and a controlled
 single-member outage/recovery test on control-2 passed. Unplanned host-loss
@@ -187,15 +189,16 @@ an HA deployment:
 no redundant API VIP or DNS name is configured, and control-plane 2 and 3 are
 provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
-`hosts/k8s-control-3/`. Neither is registered as an active Kubernetes
-control-plane host. The single HAProxy VM at `10.1.1.248` has one active
+`hosts/k8s-control-3/`. Control-2 is registered; control-3 is not. Neither
+secondary API is an HAProxy backend. The single HAProxy VM at `10.1.1.248` has one active
 backend, control-1. On 2026-12-16, a `kubectl` probe through the proxy
 validated TLS and returned API `/readyz` `ok`. After switching the node
 configurations and admin kubeconfigs, `/readyz` still returned `ok` and all
 three Kubernetes nodes were Ready. This validates the current single-backend
 path, not failover; the proxy remains a failure point.
 
-The staged controller targets are active on control-2 and control-3, and the
+The node-stage target is active on control-2 and the controller-stage target
+is active on control-3, and the
 live cluster now has three etcd voters. Control-1 has a restricted peer
 listener. The sequential learner and promotion sequence passed both the
 isolated etcd 3.7.4 test and the live membership migration. Controlled etcd
@@ -245,9 +248,10 @@ against the pinned CA for their node IPv4 addresses and HAProxy; both
 API-server etcd client certificates authenticated to local etcd as the
 `kubernetes` user. The checked API serving certificates expire on 2027-01-14.
 
-The controller-stage targets are active on control-2 and control-3. They keep
-etcd member settings, disable API endpoint reconciliation, and leave kubelet,
-proxy, and the issuer disabled. Direct TLS-verified `/readyz` checks passed
+The node-stage target is active on control-2 and the controller-stage target
+is active on control-3. Both retain etcd member settings, disable API endpoint
+reconciliation and leave the issuer disabled. Control-2 also runs its kubelet
+and proxy; those remain disabled on control-3. Direct TLS-verified `/readyz` checks passed
 for all three API servers. Both secondary controller and scheduler identities
 could read their leases through their local API. Controlled stops of the
 control-1 controller manager and scheduler caused control-2 to acquire and
@@ -255,7 +259,7 @@ renew the respective leases; the control-1 services were restarted. Control-3
 takeover remains untested. HAProxy still targets control-1 alone.
 Even without being advertised, a staged API server can modify shared state.
 
-After the firewall rollout, both secondary APIs reached all three registered
+After the earlier firewall rollout, both secondary APIs reached the then three registered
 kubelets through the node proxy. The primary API reached both workers, but its
 own node-proxy request returned `address not allowed`: its hostname resolves
 to a loopback address, and the API server defaults to hostname-first selection.
@@ -266,12 +270,13 @@ removes the control-1 hostname's automatic loopback mapping while retaining
 its configured node-IP mapping. This system-wide resolver change was built,
 tested, and switched on control-1; `etcd.local` still resolved to loopback,
 all five services remained active, and the primary API reached all three
-kubelets. Secondary node hostname resolution must be checked before joining
-those hosts as Kubernetes nodes.
+kubelets. After control-2 joined, control-1's proxy request for its kubelet
+failed because the hostname did not resolve. The repository now includes
+host mappings for the secondary nodes, but they have not been deployed or
+tested yet.
 
-Before activating either additional control plane, validate live certificate
-renewal and the remaining control-plane join and recovery procedures, then
-roll out one node at a time with an etcd recovery plan. The current issuer
+Before adding either secondary API to normal traffic, validate live certificate
+renewal and the remaining control-plane recovery procedures. The current issuer
 remains control-1, so new issuance and renewal depend on that node being
 available. Design certificate-expiry monitoring and issuer recovery before
 production use.

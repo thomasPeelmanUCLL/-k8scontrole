@@ -5,7 +5,8 @@ in
 {
   networking.hostName = name;
   networking.extraHosts = lib.concatStringsSep "\n"
-    (lib.mapAttrsToList (n: h: "${h.ip4} ${n}") vars.hosts);
+    (lib.mapAttrsToList (n: h: "${h.ip4} ${n}")
+      (vars.hosts // vars.plannedControlPlanes));
 
   # Servers should not rotate source addresses (kubelet nodeIp).
   networking.tempAddresses = "disabled";

@@ -125,7 +125,11 @@ nixpkgs.lib.mapAttrs
             && (host.role != "control-plane" || hasRule
               "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 6443 -j nixos-fw-accept");
         in
-        lib.all validPeer (builtins.attrValues vars.plannedControlPlanes);
+        lib.all validPeer (builtins.attrValues vars.plannedControlPlanes)
+        && lib.all (peerName:
+          lib.hasInfix "${vars.plannedControlPlanes.${peerName}.ip4} ${peerName}"
+            cfg.networking.extraHosts) (builtins.attrNames vars.plannedControlPlanes)
+        && (host.role != "control-plane" || cfg.networking.hosts."127.0.0.2" == [ ]);
     in
     assert lib.all validNode (builtins.attrNames flakeHosts);
     nixpkgs.legacyPackages.${system}.runCommand "planned-control-plane-network" { } "touch $out";
