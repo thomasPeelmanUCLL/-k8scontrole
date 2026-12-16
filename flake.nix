@@ -135,6 +135,39 @@
             assert lib.all validPeer (builtins.attrValues vars.hosts);
             assert staged.services.haproxy.config == base.services.haproxy.config;
             nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
+          bgp-router-stage-runtime =
+            nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
+              name = "bgp-router-stage-runtime";
+              nodes.router = { lib, ... }: {
+                imports = [
+                  ({ config, lib, ... }: import ./modules/bgp-router-stage.nix {
+                    inherit config lib vars;
+                    host = lb;
+                    name = lb.name;
+                  })
+                ];
+                networking.firewall.backend = "iptables";
+                virtualisation.memorySize = 768;
+                virtualisation.vlans = lib.mkForce [ ];
+                virtualisation.qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+              };
+              testScript = ''
+                start_all()
+                router.wait_for_unit("frr.service")
+                router.wait_until_succeeds("vtysh -c 'show bgp summary'")
+                assert router.succeed("ls /sys/class/net").split() == ["lo"]
+                running = router.succeed("vtysh -c 'show running-config'")
+                assert "router bgp ${toString vars.bgp.routerAsn}" in running
+                assert "route-map STAGE-DENY deny 10" in running
+                for peer in ${builtins.toJSON (builtins.attrValues vars.hosts)}:
+                    for address in (peer["ip4"], peer["ip6"]):
+                        assert f"neighbor {address} remote-as ${toString vars.bgp.nodeAsn}" in running
+                        for direction in ("in", "out"):
+                            assert f"neighbor {address} route-map STAGE-DENY {direction}" in running
+                router.succeed("ps -C bgpd -o args= | grep -E -- '(^| )-n( |$)'")
+                assert not router.succeed("ip -4 route show proto bgp; ip -6 route show proto bgp").strip()
+              '';
+            };
           api-endpoint =
             let
               lib = nixpkgs.lib;

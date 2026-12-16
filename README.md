@@ -122,7 +122,11 @@ load-balancer VM for the three registered nodes. It uses private ASNs 64512
 for the router and 64513 for nodes, restricts TCP 179 to those nodes, denies
 all BGP route imports and exports, and disables kernel route installation by
 bgpd. It does not enable Cilium BGP, allocate VIPs, or provide service
-reachability. This target has not been built or deployed.
+reachability. This target has been built but not deployed.
+
+The `bgp-router-stage-runtime` check starts FRR in a disposable VM without
+network interfaces and checks the staged configuration. It does not test
+peering, route filtering with actual peers, or CloudStack connectivity.
 
 The staged router shares the API proxy's failure domain. Validate CloudStack
 forwarding and obtain approved VIP ranges before enabling route exchange.
