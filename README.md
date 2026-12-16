@@ -115,6 +115,20 @@ CloudStack/network firewalls allow only the intended traffic. NPM is currently
 an external dependency and a potential single point of failure; its redundancy
 and recovery are outside this repository.
 
+### BGP router preparation
+
+The optional `bgp-router-stage-k8s-lb-1` target prepares FRR on the API
+load-balancer VM for the three registered nodes. It uses private ASNs 64512
+for the router and 64513 for nodes, restricts TCP 179 to those nodes, denies
+all BGP route imports and exports, and disables kernel route installation by
+bgpd. It does not enable Cilium BGP, allocate VIPs, or provide service
+reachability. This target has not been built or deployed.
+
+The staged router shares the API proxy's failure domain. Validate CloudStack
+forwarding and obtain approved VIP ranges before enabling route exchange.
+Once the stage is active, applying the ordinary `k8s-lb-1` target would remove
+FRR; choose the target deliberately.
+
 The intended near-term direction is to keep NPM as the public edge. A
 Kubernetes `LoadBalancer` Service behind NPM is a possible later improvement,
 but is not yet selected or configured. First verify whether the CloudStack

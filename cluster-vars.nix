@@ -42,6 +42,10 @@ in {
 
   inherit hosts;
   inherit apiLoadBalancer;
+  bgp = {
+    routerAsn = 64512;
+    nodeAsn = 64513;
+  };
   cfsslIssuerHost = "k8s-control-1";
   # Buildable Flake targets, but not active Kubernetes cluster members.
   plannedControlPlanes = {

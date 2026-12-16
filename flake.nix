@@ -82,6 +82,10 @@
         // controllerStageTargets
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
+          bgp-router-stage-k8s-lb-1 =
+            (mkLoadBalancer (hw lb.name)).extendModules {
+              modules = [ ./modules/bgp-router-stage.nix ];
+            };
         };
       checks.${system} =
         nixpkgs.lib.mapAttrs
@@ -107,6 +111,30 @@
             in
             pkgs.runCommand "load-balancer-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
               "haproxy -c -f ${cfg.system.build.toplevel}/etc/haproxy.cfg && touch $out";
+          bgp-router-stage-config =
+            let
+              lib = nixpkgs.lib;
+              hardware = {
+                fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+              };
+              base = (mkLoadBalancer hardware).config;
+              staged = ((mkLoadBalancer hardware).extendModules {
+                modules = [ ./modules/bgp-router-stage.nix ];
+              }).config;
+              validPeer = peer:
+                lib.all (ip: lib.all (direction:
+                  lib.hasInfix "neighbor ${ip} route-map STAGE-DENY ${direction}" staged.services.frr.config
+                ) [ "in" "out" ]) [ peer.ip4 peer.ip6 ]
+                && lib.hasInfix "iptables -A nixos-fw -i ${vars.iface} -s ${peer.ip4} -d ${lb.ip4} -p tcp --dport 179 -j nixos-fw-accept" staged.networking.firewall.extraCommands
+                && lib.hasInfix "ip6tables -A nixos-fw -i ${vars.iface} -s ${peer.ip6} -d ${lb.ip6} -p tcp --dport 179 -j nixos-fw-accept" staged.networking.firewall.extraCommands;
+            in
+            assert !base.services.frr.bgpd.enable;
+            assert staged.services.frr.bgpd.enable;
+            assert lib.elem "-n" staged.services.frr.bgpd.extraOptions;
+            assert lib.hasInfix "route-map STAGE-DENY deny 10" staged.services.frr.config;
+            assert lib.all validPeer (builtins.attrValues vars.hosts);
+            assert staged.services.haproxy.config == base.services.haproxy.config;
+            nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
           api-endpoint =
             let
               lib = nixpkgs.lib;

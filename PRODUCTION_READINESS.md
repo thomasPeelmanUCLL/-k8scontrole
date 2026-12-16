@@ -176,8 +176,11 @@ All three registered kubelet serving certificates failed IP-address
 verification, so switching to InternalIP first would break TLS verification.
 Hostname verification succeeded for control-1's kubelet. The repository
 removes the control-1 hostname's automatic loopback mapping while retaining
-its configured node-IP mapping; this system-wide resolver change has not yet
-been built, rolled out, or verified live.
+its configured node-IP mapping. This system-wide resolver change was built,
+tested, and switched on control-1; `etcd.local` still resolved to loopback,
+all five services remained active, and the primary API reached all three
+kubelets. Secondary node hostname resolution must be checked before joining
+those hosts as Kubernetes nodes.
 
 Before activating either additional control plane, validate live certificate
 renewal and the remaining control-plane join and recovery procedures, then
@@ -217,6 +220,12 @@ nodes. Both secondary APIs reached each registered kubelet via its node proxy.
 Cilium connectivity from the planned control planes remains untested. Apply
 the currently active staged target for each control plane rather than its
 PKI-only default.
+
+An optional FRR stage for the existing API load-balancer VM is defined but
+not yet built or deployed. It denies all BGP routes and prevents bgpd from
+installing kernel routes. Cilium peering, approved VIP ranges, CloudStack
+forwarding, ECMP, and external connectivity remain untested; co-locating FRR
+with HAProxy also shares their failure domain.
 
 Reverse-path filtering is configured in loose mode to accommodate asymmetric
 Cilium overlay routes. This retains source reachability validation but is less
