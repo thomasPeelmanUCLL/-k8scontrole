@@ -42,6 +42,12 @@
             modules = [ ./modules/etcd-member.nix ];
           }))
         vars.plannedControlPlanes;
+      apiStageTargets = nixpkgs.lib.mapAttrs'
+        (name: host: nixpkgs.lib.nameValuePair "api-stage-${name}"
+          ((mkHost name (host // { role = "control-plane"; })).extendModules {
+            modules = [ ./modules/etcd-member.nix ./modules/control-plane-api-stage.nix ];
+          }))
+        vars.plannedControlPlanes;
     in {
       # Planned control planes must not be activated prematurely.
       nixosConfigurations =
@@ -62,6 +68,7 @@
             };
         }
         // etcdMemberTargets
+        // apiStageTargets
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
         };
@@ -173,6 +180,58 @@
             in
             assert lib.all validMember (builtins.attrNames vars.plannedControlPlanes);
             nixpkgs.legacyPackages.${system}.runCommand "etcd-member-configurations" { } "touch $out";
+          api-stage-configurations =
+            let
+              lib = nixpkgs.lib;
+              validNode = name:
+                let
+                  cfg = self.nixosConfigurations."api-stage-${name}".config;
+                  base = self.nixosConfigurations."etcd-member-${name}".config;
+                  kube = cfg.services.kubernetes;
+                  host = vars.plannedControlPlanes.${name};
+                  apiCerts = [
+                    "apiServer" "apiserverProxyClient" "apiserverKubeletClient" "apiserverEtcdClient"
+                  ];
+                  disabled = [ "cfssl" "kube-controller-manager" "kube-scheduler" "kube-addon-manager" "kubelet" "kube-proxy" ];
+                  etcdFields = [
+                    "name" "initialCluster" "initialClusterState" "initialAdvertisePeerUrls"
+                    "listenPeerUrls" "listenClientUrls" "advertiseClientUrls" "certFile"
+                    "keyFile" "trustedCaFile" "peerCertFile" "peerKeyFile" "peerTrustedCaFile"
+                    "clientCertAuth" "peerClientCertAuth"
+                  ];
+                in
+                !(builtins.hasAttr name vars.hosts)
+                && cfg.systemd.services.kube-apiserver.enable
+                && cfg.systemd.services.etcd.enable
+                && lib.all (service: !cfg.systemd.services.${service}.enable) disabled
+                && !cfg.services.cfssl.enable
+                && !kube.easyCerts
+                && !kube.pki.pkiTrustOnBootstrap
+                && lib.all (field: cfg.services.etcd.${field} == base.services.etcd.${field}) etcdFields
+                && kube.apiserver.bindAddress == host.ip4
+                && kube.apiserver.advertiseAddress == host.ip4
+                && kube.apiserver.etcd.servers == [ "https://etcd.local:2379" ]
+                && kube.apiserver.etcd.certFile == kube.pki.certs.apiserverEtcdClient.cert
+                && kube.apiserver.etcd.keyFile == kube.pki.certs.apiserverEtcdClient.key
+                && kube.apiserver.etcd.caFile == kube.caFile
+                && lib.hasInfix "--endpoint-reconciler-type=none" kube.apiserver.extraOpts
+                && lib.elem host.ip4 cfg.services.certmgr.specs.apiServer.request.hosts
+                && lib.elem vars.apiLoadBalancer.ip4 cfg.services.certmgr.specs.apiServer.request.hosts
+                && cfg.services.certmgr.specs.apiServer.authority.remote
+                  == "https://${vars.cfsslIssuerHost}:${toString cfg.services.cfssl.port}"
+                && kube.apiserver.serviceAccountKeyFile == kube.pki.certs.serviceAccount.key
+                && kube.apiserver.serviceAccountSigningKeyFile == kube.pki.certs.serviceAccount.key
+                && lib.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.kube-apiserver.requires
+                && lib.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.kube-apiserver.after
+                && lib.elem "etcd.service" cfg.systemd.services.kube-apiserver.after
+                && cfg.services.certmgr.specs.etcd.action == "systemctl restart etcd.service"
+                && lib.all (cert: cfg.services.certmgr.specs.${cert}.action == "systemctl restart kube-apiserver.service") apiCerts
+                && lib.all (spec: spec.action == "")
+                  (builtins.attrValues (builtins.removeAttrs cfg.services.certmgr.specs (apiCerts ++ [ "etcd" ])))
+                && cfg.networking.firewall.extraCommands == base.networking.firewall.extraCommands;
+            in
+            assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+            nixpkgs.legacyPackages.${system}.runCommand "api-stage-configurations" { } "touch $out";
           etcd-peer-identity =
             let
               lib = nixpkgs.lib;

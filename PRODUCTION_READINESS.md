@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (etcd outage/recovery and API endpoint cutover).
+Last live validation: 2026-12-16 (staged PKI rollout and cluster health).
 Historical baseline below was verified on 2026-12-11.
 
 The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
@@ -12,9 +12,10 @@ changing reverse-path filtering to loose mode. Flux resumed and all nodes were
 Ready, but periodic API-server restarts remain unresolved. Do not treat the
 historical network or Flux observations below as the current state.
 
-The repository targets NixOS 26.11 and Kubernetes 1.37.2, but the live
-upgrade remains unverified. Cilium 1.20 lists Kubernetes 1.33 through 1.36
-as tested, not 1.37; validate compatibility before rollout. The live etcd
+The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
+`kubectl get nodes` reported Kubernetes 1.37.2 for all active nodes; this did
+not verify their NixOS versions. Cilium 1.20 lists Kubernetes 1.33 through 1.36
+as tested, not 1.37; validate compatibility. The live etcd
 cluster now runs 3.7.4. A NixOS generation rollback alone may not restore
 etcd data; backup and restore validation remain outstanding.
 
@@ -34,7 +35,12 @@ warnings during an earlier startup before becoming ready. Unplanned host-loss
 behavior remains untested. The API client endpoint was switched to HAProxy on
 the active nodes and admin kubeconfigs; API `/readyz` and all node statuses
 passed afterward. Kubernetes control-plane services remain disabled on
-control-2 and control-3.
+control-2 and control-3. On 2026-12-16, control-1's peer listener was restored
+and persisted. Its controller manager lost leadership during the etcd restart
+when API lease renewal timed out, then recovered. API `/readyz` returned `ok`,
+all three Kubernetes nodes were Ready, and all three etcd voters were started.
+The staged certmgr-action correction was tested and switched on control-2 and
+control-3, each with a successful local etcd health check.
 
 ## Verified baseline
 
@@ -90,9 +96,9 @@ The active `apiserverAddress` in `cluster-vars.nix` points to HAProxy at
 use that endpoint. `masterAddress` remains control-1 because the NixOS
 Kubernetes module uses it for etcd endpoints. The NixOS definitions bind each
 control-plane API server to its host address, and kubelet firewall rules are
-derived from all declared control-plane hosts. The repository now opts out of
-`easyCerts` and configures a staged shared-CA PKI, but it has not yet been
-built or activated on the live control plane. This is not an HA deployment:
+derived from all declared control-plane hosts. The control-plane configuration
+opts out of `easyCerts` and the staged shared-CA PKI is deployed. This is not
+an HA deployment:
 no redundant API VIP or DNS name is configured, and control-plane 2 and 3 are
 provisioned, with address metadata staged in
 `plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
@@ -128,8 +134,8 @@ CA and control-1 CFSSL issuer are reused; the root CA is not rotated. Each
 planned control plane requests node-specific API/etcd certificates, uses the
 same service-account signing key, and connects to its own local etcd client
 endpoint. Flake checks assert these properties while keeping the planned
-Kubernetes services disabled. This configuration has not yet been built or
-activated on the live control plane.
+Kubernetes services disabled. The staged configurations have been built and
+deployed; they do not enable additional Kubernetes control planes.
 
 A targeted change in
 `modules/easy-certs-fix.nix` removes Kubernetes `system:` identity CNs from
@@ -147,14 +153,23 @@ and have obtained kubelet client certificates from the live issuer. Their
 CFSSL token and signing key were copied securely. Etcd is active on both
 secondaries via separate staged configurations; their default configurations
 keep etcd and Kubernetes systemd services disabled. Live certificate renewal
-has not yet been observed. The repository now suppresses Kubernetes service
-restart actions during renewal on staged nodes, while retaining the etcd
-restart action for its certificate; this safety correction still requires
-build and rollout to the two secondaries.
+has not yet been observed. The deployed staged configurations suppress
+Kubernetes service restart actions during renewal while retaining the etcd
+restart action for its certificate. Both API serving certificates verified
+against the pinned CA for their node IPv4 addresses and HAProxy; both
+API-server etcd client certificates authenticated to local etcd as the
+`kubernetes` user. The checked API serving certificates expire on 2027-01-14.
 
-Before activating either additional control plane, build and test these
-configurations on control-1, verify API and etcd certificate SANs and renewal,
-and roll out one node at a time with an etcd recovery plan. The current issuer
+The repository includes API-only staged targets for control-2 and control-3.
+They keep etcd member settings, leave other Kubernetes services disabled,
+and disable API endpoint reconciliation to avoid publishing the candidate
+through the Kubernetes Service. HAProxy still targets control-1 alone. These
+new targets have not yet been built or activated. Even without being advertised,
+a staged API server can modify the shared cluster state.
+
+Before activating either additional control plane, validate live certificate
+renewal and the remaining control-plane join and recovery procedures, then
+roll out one node at a time with an etcd recovery plan. The current issuer
 remains control-1, so new issuance and renewal depend on that node being
 available. Design certificate-expiry monitoring and issuer recovery before
 production use.

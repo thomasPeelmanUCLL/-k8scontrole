@@ -24,12 +24,12 @@ This is a small, single-control-plane cluster, not a highly available production
 topology. Loss of the control-plane node interrupts cluster management; loss of
 either worker reduces workload capacity and may make workloads unavailable.
 
-The repository targets NixOS 26.11 and Kubernetes 1.37.2. The control plane
-has been upgraded; both workers remain on NixOS 26.05 and Kubernetes 1.36.3.
-The rollout is not yet complete. Cilium 1.20 does not list Kubernetes 1.37
-among its tested versions, so validate compatibility before rollout. The target also upgrades
-etcd to 3.7.4: verify the current version is at least 3.6.11 and prepare a
-tested etcd snapshot and recovery procedure first. Rolling back a NixOS
+The repository targets NixOS 26.11 and Kubernetes 1.37.2. On 2026-12-16,
+`kubectl get nodes` reported Kubernetes 1.37.2 for all three active nodes;
+the workers' NixOS versions were not checked in that validation. Cilium 1.20
+does not list Kubernetes 1.37 among its tested versions, so compatibility
+still requires validation. The live etcd cluster runs 3.7.4; a tested etcd
+snapshot and recovery procedure are still needed. Rolling back a NixOS
 generation alone may not roll back etcd data. Keep `system.stateVersion` at
 its existing value; it is not the NixOS release selector.
 `flake.lock` pins the stable branch revision; review Kubernetes compatibility
@@ -50,9 +50,10 @@ firewall rules derive from the declared control-plane hosts. The repository
 now configures a staged shared-CA PKI using the existing CA and control-1
 CFSSL issuer, with explicit certmgr specs and the stable service-account key.
 It opts out of NixOS `easyCerts`, which does not support multi-master clusters.
-This configuration has not yet been built or activated on the live control
-plane; control-2 and control-3 remain service-disabled. The API endpoint and
-HAProxy are still single points of failure.
+This configuration has been built and deployed: control-1 runs the
+peer-preparation target, and control-2 and control-3 run the etcd-member
+targets with Kubernetes services disabled. API endpoint redundancy and
+multi-control-plane operation remain unvalidated.
 Three etcd voters are now live across control-1, control-2, and control-3; two
 voters alone would not provide quorum. Control-plane 2 and 3 have buildable
 Flake configurations, but remain outside the active Kubernetes control-plane
@@ -73,8 +74,9 @@ See the
 
 The selected direction is to keep the NixOS-native Kubernetes components and
 use a custom shared-CA PKI rather than migrate to another Kubernetes
-distribution. The PKI wiring is implemented declaratively but remains
-unvalidated and undeployed; multi-control-plane operation is not yet enabled.
+distribution. Issued API certificates and local etcd access were checked on
+the secondary nodes, but live renewal and multi-control-plane operation have
+not yet been validated.
 
 The cluster uses IPv4 and IPv6 pod and service ranges defined in
 [`cluster-vars.nix`](./cluster-vars.nix). Node IPv4 addresses are obtained by
@@ -124,8 +126,16 @@ used as an internal backend.
 - Control-plane 2 and 3 can be evaluated individually with
   `nix build .#nixosConfigurations.k8s-control-2.config.system.build.toplevel`
   and the corresponding `k8s-control-3` attribute. Both run the PKI-only
-  configuration; do not enable Kubernetes or etcd on them until the HA
-  prerequisites above are complete.
+  configuration. Do not apply those defaults to the live secondaries: their
+  separate etcd-member targets are currently active.
+- `api-stage-k8s-control-2` and `api-stage-k8s-control-3` are build-only
+  candidates for testing an additional API server against its existing local
+  etcd. They leave controllers, scheduler, kubelet, proxy, and the local
+  issuer disabled. The staged API server uses
+  `--endpoint-reconciler-type=none` so it does not publish itself through the
+  Kubernetes Service; HAProxy is unchanged. Nevertheless, it accesses the live
+  shared cluster and can write cluster state. Do not activate either target
+  until builds, backups, networking, and the staged rollout are reviewed.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
@@ -176,8 +186,8 @@ addressed for the intended availability and threat model:
   failure domains, and ingress availability must be designed together.
 - **Certificates:** the control-plane configuration now opts out of NixOS
   `easyCerts` and uses explicit certmgr specs with the existing shared CA and
-  control-1 CFSSL issuer. This staged configuration is not yet validated on
-  the live control plane. Workers still use `easyCerts`; the targeted certmgr
+  control-1 CFSSL issuer. The staged configurations are deployed, but live
+  renewal remains unverified. Workers still use `easyCerts`; the targeted certmgr
   SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix)
   remains applicable to them. Validate issuance and renewal before enabling
   the additional control planes or using this design in production.
@@ -204,6 +214,9 @@ addressed for the intended availability and threat model:
   depends on control-1 and stops while its issuer is unavailable, though
   already-issued certificates remain valid until expiry. Both planned nodes
   have issued kubelet client certificates verified against the pinned CA.
+  On 2026-12-16 their API certificates verified for their own IPv4 addresses
+  and HAProxy, and their API-server client credentials reached local etcd.
+  The checked API certificates expire on 2027-01-14.
   Their default configs keep Kubernetes and etcd systemd services disabled;
   separate etcd-member targets are active. Live renewal has not yet been
   observed; do not enable their Kubernetes services until the PKI design is

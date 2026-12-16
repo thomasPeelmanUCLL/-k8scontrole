@@ -5,10 +5,12 @@ let
   token = "${kube.secretsPath}/apitoken.secret";
   remote = "https://${vars.cfsslIssuerHost}:${toString config.services.cfssl.port}";
   managedCerts = builtins.removeAttrs kube.pki.certs [ "serviceAccount" ];
+  apiCerts = [ "apiServer" "apiserverProxyClient" "apiserverKubeletClient" "apiserverEtcdClient" ];
   mkSpec = certName: cert: {
     action =
       if !certificateOnly then cert.action
       else if certName == "etcd" && config.systemd.services.etcd.enable then cert.action
+      else if builtins.elem certName apiCerts && config.systemd.services.kube-apiserver.enable then cert.action
       else "";
     authority = {
       inherit remote;
