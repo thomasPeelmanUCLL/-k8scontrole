@@ -33,8 +33,11 @@ the controller manager stayed active, and API `/readyz` returned `ok`.
 Control-2 restarted and caught up. It logged transient `too many requests`
 warnings during an earlier startup before becoming ready. Unplanned host-loss
 behavior remains untested. The API client endpoint was switched to HAProxy on
-the active nodes and admin kubeconfigs; API `/readyz` and all node statuses
-passed afterward. On 2026-12-16, control-1's peer listener was restored
+the active nodes and was previously checked with admin kubeconfigs; API
+`/readyz` and all node statuses passed afterward. On 2026-12-16, the default
+`sudo kubectl` context on control-1 was observed pointing directly to
+control-1; the HAProxy endpoint was verified using an explicit override.
+Control-1's peer listener was restored
 and persisted. Its controller manager lost leadership during the etcd restart
 when API lease renewal timed out, then recovered. API `/readyz` returned `ok`,
 all three Kubernetes nodes were Ready, and all three etcd voters were started.
@@ -91,8 +94,10 @@ single-member outage/recovery test on control-2 passed. Unplanned host-loss
 behavior remains untested.
 
 The active `apiserverAddress` in `cluster-vars.nix` points to HAProxy at
-`10.1.1.248`. All active node configurations and both admin kubeconfigs now
-use that endpoint. `masterAddress` remains control-1 because the NixOS
+`10.1.1.248`. All active node configurations use that endpoint. The default
+`sudo kubectl` context on control-1 was observed pointing directly to
+control-1 on 2026-12-16; other admin contexts were not checked at that time.
+`masterAddress` remains control-1 because the NixOS
 Kubernetes module uses it for etcd endpoints. The NixOS definitions bind each
 control-plane API server to its host address, and kubelet firewall rules are
 derived from all declared control-plane hosts. The control-plane configuration
@@ -221,9 +226,13 @@ Cilium connectivity from the planned control planes remains untested. Apply
 the currently active staged target for each control plane rather than its
 PKI-only default.
 
-An optional FRR stage for the existing API load-balancer VM is defined but
-not yet built or deployed. It denies all BGP routes and prevents bgpd from
-installing kernel routes. Cilium peering, approved VIP ranges, CloudStack
+The FRR stage was tested and switched on the API load-balancer VM on
+2026-12-16. FRR and HAProxy remained active, the API was ready through
+HAProxy, all registered nodes were Ready, and TCP 179 was reachable from
+control-1 over both IP families. All six configured peers remained in
+`Connect`, with no established sessions. The stage denies all BGP routes and
+prevents bgpd from installing kernel routes; no BGP kernel routes were shown.
+Cilium peering, filtering with actual peers, approved VIP ranges, CloudStack
 forwarding, ECMP, and external connectivity remain untested; co-locating FRR
 with HAProxy also shares their failure domain.
 

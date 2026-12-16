@@ -65,9 +65,7 @@ etcd and Kubernetes services are disabled.
 Dedicated `etcd-member-k8s-control-2` and `etcd-member-k8s-control-3` targets
 enable only etcd and must be applied only after the matching learner is added
 to the live cluster. Control-1's `etcd-peer-prep-k8s-control-1` target opens a
-restricted peer listener; it is active now. The
-`etcd-peer-ip-k8s-control-1` target changes its advertised peer address and
-must only be activated immediately after updating that member's live peer URL.
+restricted peer listener; it is active now.
 These staged targets do not join members or enable their Kubernetes services.
 The three-voter etcd membership and controlled single-member outage/recovery
 test have completed on the live cluster; unplanned host-loss behavior remains
@@ -122,7 +120,10 @@ load-balancer VM for the three registered nodes. It uses private ASNs 64512
 for the router and 64513 for nodes, restricts TCP 179 to those nodes, denies
 all BGP route imports and exports, and disables kernel route installation by
 bgpd. It does not enable Cilium BGP, allocate VIPs, or provide service
-reachability. This target has been built but not deployed.
+reachability. On 2026-12-16, this target was tested and switched on the
+load-balancer VM. FRR and HAProxy were active; the peers were not established.
+TCP 179 was reachable from control-1 over IPv4 and IPv6, and the Kubernetes API
+remained ready through HAProxy with all three registered nodes Ready.
 
 The `bgp-router-stage-runtime` check starts FRR in a disposable VM without
 network interfaces and checks the staged configuration. It does not test
@@ -143,7 +144,8 @@ used as an internal backend.
 ## Configuration and reconciliation
 
 - [`flake.nix`](./flake.nix) builds a NixOS configuration per active host and
-  staged control-plane target; `nix flake check` evaluates all of these builds.
+  staged control-plane target; `nix flake check` evaluates all of these builds
+  and runs the checks defined in [`tests/flake-checks.nix`](./tests/flake-checks.nix).
 - Control-plane 2 and 3 can be evaluated individually with
   `nix build .#nixosConfigurations.k8s-control-2.config.system.build.toplevel`
   and the corresponding `k8s-control-3` attribute. Both run the PKI-only
@@ -187,9 +189,9 @@ recovery procedure.
 `2001:6a8:2880:1483:1:ff:fed6:2c`. Its HAProxy configuration accepts API
 connections from `10.1.1.0/24` on IPv4 port 6443 and forwards TCP to active
 control-plane hosts only. Health checks test TCP connectivity, not API
-readiness. No IPv6 API listener is enabled. Kubernetes API clients now reach
-the control-1 API server through HAProxy; adding the load balancer does not
-join the staged control planes.
+readiness. No IPv6 API listener is enabled. The node configurations direct
+API clients through HAProxy; adding the load balancer does not join the
+staged control planes.
 
 The provisioned VM's generated hardware configuration is in
 [`hosts/k8s-lb-1/hardware-configuration.nix`](./hosts/k8s-lb-1/hardware-configuration.nix).
@@ -198,8 +200,10 @@ Its reported root filesystem, BIOS boot, `/dev/sda`, `ens3`, state version
 before activation if the VM is rebuilt. On 2026-12-16, the NixOS configurations
 and admin kubeconfigs were switched to HAProxy. A TLS-verified `kubectl` probe
 through the proxy returned API `/readyz` `ok`, and all three Kubernetes nodes
-were Ready using the updated kubeconfig. The single load balancer and its
-single backend are not highly available.
+were Ready using the updated kubeconfig. A later check showed control-1's
+default `sudo kubectl` context pointing directly to control-1, while an explicit
+HAProxy override still passed. The single load balancer and its single backend
+are not highly available.
 
 ## Production-readiness notes
 
