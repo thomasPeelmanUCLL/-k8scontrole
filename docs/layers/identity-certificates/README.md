@@ -18,12 +18,16 @@ they authenticate application hostnames to clients.
 
 The NixOS certificate manager and the Kubernetes `cert-manager` project are
 different components. Do not put private keys or plaintext credentials in Git.
+The repository configures Kubernetes cert-manager `v1.21.3` with Gateway API
+support, but installation has not been verified. Its published supported and
+tested Kubernetes versions end at 1.36, while this cluster runs 1.37.2; the
+operator accepted this compatibility risk.
 
 ## Intended change
 
-Deploy Kubernetes cert-manager for Gateway HTTPS certificates and verify
-automatic issuance and renewal. The issuer, DNS ownership and challenge
-method are not selected yet.
+Verify the cert-manager deployment, then configure an issuer and Gateway HTTPS
+certificates and verify automatic issuance and renewal. The issuer, DNS
+ownership and challenge method are not selected yet.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public

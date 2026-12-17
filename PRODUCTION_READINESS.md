@@ -36,8 +36,11 @@ intended end product.
   healthy with BGP controllers started. No Cilium advertisements are
   configured.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
-  Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
-  address pools and BGP advertisements have not yet been configured.
+  Manager and ingress-nginx NodePorts. The repository configures a Cilium
+  shared Gateway and cert-manager, but their deployment is unverified.
+  Cilium LoadBalancer address pools and BGP advertisements are not configured.
+  cert-manager 1.21's published supported Kubernetes range ends at 1.36; this
+  cluster runs 1.37.2 and the operator accepted the compatibility risk.
 - **Planned network:** the operator expects a separate L2 network with
   OPNsense and one public IPv4. Its addresses, upstream connection, IPv6
   allocation and VM attachment are not yet confirmed. It is not deployed or

@@ -19,12 +19,29 @@ Nginx Proxy Manager is outside this repository. Ingress NGINX uses NodePorts
 `31644` for HTTP and `31079` for HTTPS. The existing Headlamp Ingress and
 application configuration are managed through Flux.
 
+The repository configures Cilium's Gateway controller and a shared `shared`
+Gateway in `platform-gateway`. Its HTTP, TCP and UDP listeners allow routes
+only from namespaces labeled `platform.example.org/gateway-access=allowed`.
+Only platform administrators should be able to apply that label; namespace
+RBAC must enforce this. These changes have not been verified live. TCP and UDP
+ports `8080` and `5353` are initial test ports, not a final port allocation.
+The Gateway's LoadBalancer address will remain unavailable until an approved
+pool is configured. The existing ingress path is unchanged.
+
+The optional [Gateway demo](../../../tests/gateway-demo/) is not applied by
+Flux. It includes HTTP, TCP and UDP routes and a ReferenceGrant in the
+backend namespace. The grant permits only HTTPRoutes from `gateway-demo` to
+reference its `web` Service; a cross-namespace backend reference is otherwise
+not permitted. Route attachment to the Gateway is authorized separately by
+the Gateway's namespace selector. Apply the demo only for testing and remove
+it afterward; it exposes test endpoints if the Gateway later becomes reachable.
+
 ## Intended change
 
-Use a shared Gateway in a platform namespace with explicitly permitted
-application namespaces. Select an implementation that supports the required
-HTTP, TCP and UDP routes, HTTPS and cross-namespace references. A
-`ReferenceGrant` must authorize at least one cross-namespace reference.
+Verify Cilium's implementation with HTTP, TCP and UDP traffic, namespace
+restrictions, HTTPS and cross-namespace references. Cilium 1.20 documents
+support for these route types and ReferenceGrant; the running cluster must
+still demonstrate them.
 
 The Gateway's LoadBalancer IP and path through FRR are not configured. A
 planned OPNsense gateway could forward ports on the single public IPv4 to a

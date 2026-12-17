@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: gateway-demo-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginxinc/nginx-unprivileged:1.29.4-alpine
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: gateway-demo-backend
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dns
+  namespace: gateway-demo-backend
+data:
+  Corefile: |
+    .:1053 {
+        whoami
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dns
+  namespace: gateway-demo-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dns
+  template:
+    metadata:
+      labels:
+        app: dns
+    spec:
+      containers:
+        - name: dns
+          image: registry.k8s.io/coredns/coredns:v1.12.1
+          args:
+            - -conf
+            - /etc/coredns/Corefile
+          ports:
+            - containerPort: 1053
+              protocol: UDP
+          readinessProbe:
+            tcpSocket:
+              port: 1053
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/coredns
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: dns
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dns
+  namespace: gateway-demo-backend
+spec:
+  selector:
+    app: dns
+  ports:
+    - name: dns
+      port: 53
+      protocol: UDP
+      targetPort: 1053
