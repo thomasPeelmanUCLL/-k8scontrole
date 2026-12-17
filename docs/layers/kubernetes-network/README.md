@@ -15,9 +15,15 @@ internal ClusterIP is different from a node's CloudStack address.
   Cilium marked them for its transparent proxy. A temporary exception for
   the demo connection restored HTTP. The repository now configures IPv4 and
   IPv6 exceptions for marked transparent-socket traffic arriving on
-  `cilium_host` to the Cilium pod ranges. The exact IPv4 rule also restored
-  HTTP when applied temporarily on control-1; deployment and IPv6 behavior
-  remain unverified. Other traffic remains subject to reverse-path filtering.
+  `cilium_host` to the Cilium pod ranges. The IPv4 rule was deployed on
+  control-1 and a Gateway HTTP NodePort request returned 200. The operator
+  reported switching the other nodes; local Gateway HTTP requests returned
+  200 on all but worker-1, which returned 503 when the backend was on the
+  same node. A temporary exception for that local pod connection restored
+  HTTP. The repository also configures exceptions for marked transparent
+  proxy traffic from pod interfaces within the Cilium pod ranges; these
+  additions, the other nodes' live rules and IPv6 behavior remain unverified.
+  Other traffic remains subject to reverse-path filtering.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
 - On 2026-12-17, Flux reconciled global `kubeProxyReplacement: true` and

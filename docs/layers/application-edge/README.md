@@ -44,11 +44,13 @@ demo routes reported Accepted and ResolvedRefs. A TCP NodePort request from
 control-1 reached nginx, but HTTP NodePort requests from control-1 and a pod
 timed out. Hubble showed the HTTP proxy's SYN reaching nginx and nginx's
 SYN-ACK being forwarded back. A packet capture on control-1 showed repeated
-SYN-ACKs looping between `cilium_host` and `cilium_net`. The configured IPv4
-reverse-path-filter exception restored HTTP 200 when applied temporarily on
-control-1; persistent deployment has not yet been verified. A UDP NodePort
-DNS query from control-1 reached the demo CoreDNS backend and returned
-`NOERROR`. A route in an unlabeled temporary namespace was rejected with
+SYN-ACKs looping between `cilium_host` and `cilium_net`. After deploying the
+IPv4 reverse-path-filter exception, local Gateway NodePort requests returned
+HTTP 200 on four nodes, while worker-1 returned 503 with a same-node backend.
+A temporary, connection-specific reverse-path-filter exception restored HTTP
+200 on worker-1; the configured permanent local-pod exception is unverified.
+A UDP NodePort DNS query from control-1 reached the demo CoreDNS backend and
+returned `NOERROR`. A route in an unlabeled temporary namespace was rejected with
 `NotAllowedByListeners`; enforcement of label ownership by RBAC remains
 unverified.
 
