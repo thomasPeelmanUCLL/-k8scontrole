@@ -143,6 +143,45 @@ API and application paths until the new path and rollback are tested.
    If IPv6 is available, validate public routing and firewall rules separately.
    Record failure behavior and rollback before switching production traffic.
 
+## Kube-proxy replacement preparation
+
+On 2026-12-17, Cilium's live configuration and control-1 agent reported
+replacement disabled; the NixOS kube-proxy service on control-1 was active.
+All five nodes and Cilium pods were Ready, and an authenticated direct API
+`/readyz` request through `10.1.1.248:6443` succeeded from control-1.
+That single check does not establish direct API connectivity from every node.
+The DNS ClusterIP and ingress NodePorts remain important validation targets.
+
+Cilium supports a
+[per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
+but its example assumes kube-proxy is a Kubernetes DaemonSet. This cluster
+uses NixOS systemd services, and secondary control-plane services are
+explicitly enabled in the flake. Do not apply the DaemonSet patch or delete
+iptables rules from the upstream example to this cluster.
+
+- Verify the direct API endpoint is reachable and trusted from each node,
+  Cilium's Kubernetes version compatibility, existing Service/DNS/NodePort
+  behavior and a maintenance window. The HAProxy VM remains a single point
+  of failure. Existing Service connections may break during the change.
+- Prepare and test a persistent NixOS per-node kube-proxy disable and rollback
+  that covers workers and all control planes, without touching kubelet or PKI
+  safeguards. A manual stop alone is not persistent across rebuilds or boots.
+- The repository prepares Cilium's direct `k8sServiceHost` and
+  `k8sServicePort` before removing kube-proxy; this change is not yet
+  deployed. The chart renders these into multiple pod templates, so a Helm
+  upgrade can trigger a rollout; validate API access and agent health on all
+  nodes before proceeding.
+- Test a label-selected `CiliumNodeConfig` rollout on one worker and coordinate
+  the NixOS service transition. Validate Cilium replacement status, DNS, IPv4
+  and IPv6 Service traffic, the existing NodePort path and BGP, then migrate
+  remaining nodes one by one. Stop on failure and use a validated rollback.
+  Remove the temporary per-node override only after the global setting is
+  active and verified on every node.
+- Test restoration of kube-proxy and Cilium's previous mode before relying on
+  rollback; transitions can break established connections. Do not claim the
+  requirement is complete until kube-proxy is persistently disabled and
+  Cilium replacement and Service traffic are verified on all five nodes.
+
 The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
 basic cross-node dual-stack pod connectivity and IPv4 API access passed after
 changing reverse-path filtering to loose mode. Flux resumed and all nodes were
