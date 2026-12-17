@@ -22,6 +22,7 @@ in
     caFile = "${config.services.kubernetes.secretsPath}/ca.pem";
     pki.enable = true;
     clusterCidr = "${vars.pods4},${vars.pods6}";
+    proxy.enable = lib.mkIf (host.disableKubeProxy or false) (lib.mkForce false);
 
     apiserver = {
       bindAddress = host.ip4;

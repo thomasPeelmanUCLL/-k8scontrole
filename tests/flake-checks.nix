@@ -35,6 +35,29 @@ nixpkgs.lib.mapAttrs
     assert builtins.toJSON target.services.certmgr.specs.kubelet == builtins.toJSON baseline.services.certmgr.specs.kubelet;
     assert builtins.toJSON target.services.certmgr.specs.kubeletClient == builtins.toJSON baseline.services.certmgr.specs.kubeletClient;
     nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-worker-2" { } "touch $out";
+  kube-proxy-free-control-1 =
+    let
+      lib = nixpkgs.lib;
+      baseline = ((mkHost "k8s-control-1"
+        (vars.hosts.k8s-control-1 // { disableKubeProxy = false; })).extendModules {
+          modules = [ ../modules/etcd-peer-preparation.nix ];
+        }).config;
+      target = self.nixosConfigurations.k8s-control-1.config;
+      services = [ "etcd" "cfssl" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" ];
+    in
+    assert baseline.services.kubernetes.proxy.enable;
+    assert !target.services.kubernetes.proxy.enable;
+    assert lib.all (service:
+      target.systemd.services.${service}.enable
+      && target.systemd.services.${service}.enable == baseline.systemd.services.${service}.enable) services;
+    assert target.services.etcd.listenPeerUrls == baseline.services.etcd.listenPeerUrls;
+    assert target.services.etcd.listenClientUrls == baseline.services.etcd.listenClientUrls;
+    assert target.services.etcd.initialCluster == baseline.services.etcd.initialCluster;
+    assert !(builtins.hasAttr "kubeProxyClient" target.services.kubernetes.pki.certs);
+    assert !(builtins.hasAttr "kubeProxyClient" target.services.certmgr.specs);
+    assert builtins.toJSON target.services.certmgr.specs
+      == builtins.toJSON (builtins.removeAttrs baseline.services.certmgr.specs [ "kubeProxyClient" ]);
+    nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-control-1" { } "touch $out";
   kubernetes-ca-fingerprint =
     let
       pkgs = nixpkgs.legacyPackages.${system};

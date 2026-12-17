@@ -5,6 +5,7 @@ let
       ip4 = "10.1.1.237";
       # CloudStack-assigned IPv6 (EUI-64 from MAC 02:01:00:d6:00:23), set statically in modules/base.nix
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:23";
+      disableKubeProxy = true;
     };
     k8s-worker-1 = {
       role = "worker";

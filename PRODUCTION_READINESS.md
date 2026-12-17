@@ -205,8 +205,7 @@ Kubernetes Service and reached the ingress IPv4 and IPv6 ClusterIPs.
 The post-switch NAT inspection counted 40 IPv4 and 24 IPv6 `KUBE-` chains,
 including 18 and 9 service/NodePort rules respectively. Their presence means
 the traffic tests alone do not prove all flows use Cilium. Post-switch
-external-path validation and safe cleanup assessment are pending; do not
-migrate another node yet.
+external-path validation remained pending before worker-2's rollout.
 
 Kubernetes' `kube-proxy --cleanup` is not limited to iptables: its 1.37.2
 implementation also attempts IPVS and nftables cleanup, including flushing
@@ -218,10 +217,20 @@ from built-in chains. The previous kube-proxy unit used the same Kubernetes
 NodePort and IPv6 ClusterIP requests returned HTTP 200. Post-cleanup rule
 removal and pod traffic remain to be verified.
 
-The normal worker-2 target is now configured to disable kube-proxy without an
-additional staging target. It has not yet been built or activated. Since
-switching it removes kube-proxy, first enable and verify Cilium replacement on
-worker-2; retain its existing generation for rollback.
+The normal worker-2 target is configured to disable kube-proxy without an
+additional staging target. Its build and assertions passed on 2026-12-17; dry
+activation showed kube-proxy stopping and certmgr restarting. Worker-2's new
+Cilium pod reported replacement enabled and healthy controllers. Its initially
+unreachable health daemon recovered, all five nodes were reachable through
+Cilium health, and both BGP peers established. Worker-2's NixOS generation was
+9 before the target was switched. The switch and kube-proxy cleanup succeeded;
+kubelet and certmgr were active, and host IPv4 NodePort and IPv6 ClusterIP
+requests returned HTTP 200. Post-cleanup pod and external-path checks remain.
+
+The normal control-1 target is configured to disable kube-proxy without an
+additional staging target. This change has not been built or deployed. Verify
+the target, rollback, Cilium replacement, etcd, API and PKI before switching
+control-1; it is also the CFSSL issuer.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
