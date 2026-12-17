@@ -16,26 +16,25 @@ when a traffic-serving node fails, with the interruption measured and reported.
 Internet client
     |
     v
-CloudStack public entry point -> existing Nginx Proxy Manager
-                                      |
-                                      v
-                            private Gateway service IP
-                                      |
-                                      v
-                         FRR VM -> Kubernetes nodes
-                                      |
-                                      v
-                          shared Gateway -> applications
+one public IPv4 -> OPNsense NAT and firewall
+    |
+    v
+private Gateway Service IP -> FRR VM -> Kubernetes nodes
+                                            |
+                                            v
+                                shared Gateway -> applications
 
-Private test machine -> private Gateway service IP -> FRR VM -> Kubernetes nodes
+Private test machine -> OPNsense or an explicit route -> FRR VM -> Kubernetes nodes
 
 Kubernetes API clients -> HAProxy on the FRR VM -> control-plane API servers
 ```
 
-These are intended paths, not verified routes. The public TCP and UDP paths
-still need to be designed and tested; Nginx Proxy Manager is the existing
-HTTP/HTTPS edge, not an assumed UDP proxy. The Kubernetes API path is separate
-from the application Gateway.
+These are intended paths, not verified routes. OPNsense and the L2 network
+are planned, not deployed or configured here. Confirm whether the public IPv4
+is assigned directly or forwarded upstream, and design separate TCP and UDP
+rules. Nginx Proxy Manager is the current HTTP/HTTPS edge; its future role
+is undecided. IPv6 addressing and upstream routing are not yet known. The
+Kubernetes API path is separate from the application Gateway.
 
 ## Components
 
@@ -47,15 +46,18 @@ from the application Gateway.
   Kubernetes and Cilium version combination must be validated.
 - **Router:** FRR runs outside Kubernetes on the existing HAProxy VM, using
   router ASN `64512`. Every registered Kubernetes node peers with it using ASN
-  `64513`. Sharing the VM is an accepted single point of failure.
+  `64513`. Sharing the VM is an accepted single point of failure. Retaining
+  this router behind OPNsense is the initial candidate; FRR on OPNsense is
+  an alternative that requires a separate compatibility and ECMP decision.
 - **Service addresses:** Cilium allocates Kubernetes `LoadBalancer` addresses
   from approved, non-overlapping pools and advertises them over BGP. IPv4
   addresses may be private; IPv6 is also desired where an approved routed range
   is available. These are service addresses, not the VM's own addresses.
 - **Routing:** FRR accepts only intended advertisements and installs
-  equal-cost routes to eligible nodes. CloudStack and client networks must
-  route service addresses to the FRR VM and allow forwarding; allocation or
-  BGP peering alone does not establish that path.
+  equal-cost routes to eligible nodes. OPNsense must route the Service pool
+  to FRR, permit forwarding and provide a working return path; upstream and
+  L2 network policies also apply. Allocation or BGP peering alone does not
+  establish that path.
 - **Gateway:** a shared Gateway API implementation runs in a platform-owned
   namespace. Only explicitly allowed application namespaces can attach routes.
   It must support the required HTTP, TCP and UDP routes; choose and validate

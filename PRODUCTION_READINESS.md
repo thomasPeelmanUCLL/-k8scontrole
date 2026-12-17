@@ -34,6 +34,10 @@ intended end product.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. A shared Gateway, Cilium LoadBalancer
   address pools and BGP advertisements have not yet been configured.
+- **Planned network:** the operator expects a separate L2 network with
+  OPNsense and one public IPv4. Its addresses, upstream connection, IPv6
+  allocation and VM attachment are not yet confirmed. It is not deployed or
+  reflected in this repository.
 - **API availability:** HAProxy was reloaded with all three API backends.
   The Kubernetes API Service now lists all three endpoints, a probe pod
   reached each API directly, and six `/readyz` requests through HAProxy passed
@@ -46,9 +50,11 @@ These are planned steps, not completed tests. Sequence changes carefully,
 preserve the existing application path, and verify live state before each
 change.
 
-1. **Resolve network prerequisites.** Agree on non-overlapping IPv4 service
-   addresses and, if available, an approved routed IPv6 range. Check
-   CloudStack routing, anti-spoofing, forwarding, firewall rules and return
+1. **Resolve network prerequisites.** Prepare the planned
+   [OPNsense network migration](#opnsense-network-migration), including
+   non-overlapping IPv4 service addresses and, if available, an approved
+   routed IPv6 range. Check upstream routing, anti-spoofing, forwarding,
+   firewall rules and return
    paths between clients, FRR and the nodes. A Kubernetes LoadBalancer service
    address is separate from a VM address; allocating it does not make it
    reachable. The operator reports an isolated dual-stack CloudStack network
@@ -93,6 +99,49 @@ Production hardening remains separate from proving the assignment: backups and
 restore, certificate renewal and recovery, API stability, monitoring, access
 controls and broader failure testing are detailed in
 [Remaining work](#remaining-work) below.
+
+## OPNsense network migration
+
+This is preparation, not a deployment. Preserve the existing working cluster,
+API and application paths until the new path and rollback are tested.
+
+1. **Inventory the new network.** Confirm the L2 network and hypervisor
+   attachment, OPNsense WAN/LAN interfaces, management access, LAN addressing
+   and DHCP or static reservations. Determine whether the single public IPv4
+   is assigned to OPNsense or forwarded/NATed upstream, and record upstream
+   gateway, allowed ports and any provider firewall or anti-spoofing limits.
+   Confirm whether an IPv6 prefix is delegated or routed, its size and gateway.
+2. **Choose the topology and ranges.** Decide whether VMs retain their current
+   NICs and gain a second NIC, or move to the new network. Choose LAN and
+   Kubernetes LoadBalancer pools that do not overlap each other or the existing
+   node, pod and ClusterIP ranges. Reserve Service IPs separately from DHCP.
+   Initially consider keeping the existing FRR VM and routing the Service
+   pool to it from OPNsense; assess FRR on OPNsense separately, including BGP
+   filtering, IPv4/IPv6 ECMP and operational ownership.
+3. **Plan changes and recovery.** Inventory the effects of any node or
+   load-balancer address changes on `cluster-vars.nix`, node interfaces and
+   routes, firewall allowlists, HAProxy, API endpoint, kubelets, etcd member
+   URLs, PKI SANs and issuer access, Cilium BGP peers, Flux and existing
+   application paths. Prepare console access and a tested rollback; sequence
+   control-plane changes one node at a time while preserving etcd quorum.
+   Do not assume changes to etcd member addresses or certificates are safe
+   without their own validated procedure.
+4. **Build and verify the network.** Test management access, WAN and LAN
+   connectivity, DNS, MTU, firewall behavior and return routes before
+   migrating nodes. Check that the selected addresses are reserved and that
+   the network permits forwarded traffic. Back up OPNsense configuration
+   securely and decide how to reproduce it without committing secrets.
+5. **Enable a narrow Service test.** Configure an approved test pool and
+   Cilium advertisement, permit only intended prefixes in FRR and enable
+   kernel route installation in a controlled change. Add the OPNsense route
+   to FRR, then test a private Service from outside Kubernetes, including
+   route withdrawal, ECMP and return traffic. Keep the existing HTTP path
+   until the new path is proven.
+6. **Test public entry.** Configure only approved OPNsense firewall and
+   IPv4 port forwards, plus upstream forwarding if required. Test TCP and UDP
+   separately, document the role of NPM, and validate HTTPS certificates.
+   If IPv6 is available, validate public routing and firewall rules separately.
+   Record failure behavior and rollback before switching production traffic.
 
 The baseline below predates the 2026-12-14 Cilium cutover. Calico was removed;
 basic cross-node dual-stack pod connectivity and IPv4 API access passed after

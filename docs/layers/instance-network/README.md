@@ -31,6 +31,13 @@ routing, anti-spoofing and return paths still need verification. The reported
 guest `/64` being routed to the CloudStack network does not establish that
 individual Service addresses can be forwarded through the FRR VM.
 
+The operator plans a separate L2 network with OPNsense and one public IPv4.
+The WAN attachment, LAN subnet, VM interfaces and any IPv6 prefix are not yet
+known. Confirm forwarding and anti-spoofing policies before use. Do not change
+the current VM addresses or default routes until a staged migration and
+rollback are prepared; see the
+[migration checklist](../../../PRODUCTION_READINESS.md#opnsense-network-migration).
+
 See [host networking](../../../modules/base.nix),
 [host firewall](../../../modules/firewall.nix) and
 [router firewall](../../../modules/bgp-router-stage.nix).

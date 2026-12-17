@@ -137,12 +137,13 @@ forwarding and obtain approved VIP ranges before enabling route exchange.
 Applying the ordinary `k8s-lb-1` target would remove FRR and the secondary API
 backends; use the deployed `api-ha-stage-k8s-lb-1` target instead.
 
-The intended near-term direction is to keep NPM as the public edge and use a
-Kubernetes `LoadBalancer` Service for a shared Gateway. Cilium-managed service
-addresses and BGP advertisements are not configured yet. Choose approved,
-non-overlapping service address ranges and verify that NPM and other intended
-clients can route to them through FRR. Do not assume CloudStack routes a
-service address merely because Cilium allocates it.
+The operator plans a separate L2 network with OPNsense and one public IPv4
+address. Its addressing and upstream attachment are not yet known or deployed.
+The intended path is OPNsense to a private Kubernetes `LoadBalancer` Service
+via FRR and a shared Gateway; NPM's future role is undecided. Cilium-managed
+service addresses and BGP advertisements are not configured yet. See the
+[network migration checklist](./PRODUCTION_READINESS.md#opnsense-network-migration)
+before making changes.
 
 ### Course baseline
 

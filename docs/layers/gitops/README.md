@@ -27,6 +27,11 @@ Demonstrate the assignment's one-command rebuild and bootstrap, including a
 secure credential procedure. Flux was approved instead of Argo CD; confirm the
 classroom GitHub repository requirements separately.
 
+The planned OPNsense and L2 network are not configured by this repository.
+Decide how to back up and reproduce their configuration securely; record no
+secrets in Git. Update NixOS and Flux network values only after the new
+addresses and staged migration are confirmed.
+
 Plan automatic Git updates using one builder for the host-specific NixOS
 targets, followed by transfer and switching on each VM. Define approval,
 sequential rollout, health checks and rollback before enabling it. This is

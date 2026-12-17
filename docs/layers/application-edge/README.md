@@ -26,10 +26,12 @@ application namespaces. Select an implementation that supports the required
 HTTP, TCP and UDP routes, HTTPS and cross-namespace references. A
 `ReferenceGrant` must authorize at least one cross-namespace reference.
 
-The Gateway's LoadBalancer IP and path through FRR are not configured.
-Nginx Proxy Manager is the current HTTP/HTTPS edge; the public TCP/UDP paths
-must be designed separately. Prove an existing Ingress migration has zero
-downtime with a continuous load test.
+The Gateway's LoadBalancer IP and path through FRR are not configured. A
+planned OPNsense gateway could forward ports on the single public IPv4 to a
+private Gateway Service IP via FRR. Its WAN attachment, firewall rules and
+TCP/UDP paths are not configured or verified. Nginx Proxy Manager remains the
+current HTTP/HTTPS edge; its future role is undecided. Prove an existing
+Ingress migration has zero downtime with a continuous load test.
 
 See [Ingress NGINX](../../../infrastructure/ingress-nginx/helmrelease.yaml)
 and [application resources](../../../apps/kustomization.yaml).

@@ -28,7 +28,9 @@ connectivity are not yet proven.
 
 Validate version compatibility and replace kube-proxy safely. Cilium will
 later allocate LoadBalancer service IPs from separately approved pools; those
-IPs are not the same as the pod pools or CloudStack VM addresses.
+IPs are not the same as the pod pools or CloudStack VM addresses. The planned
+OPNsense LAN and Service pools must not overlap each other or the existing
+node, pod or ClusterIP networks. Addressing and routing are not selected yet.
 
 See [Cilium values](../../../infrastructure/cilium-migration/values.yaml),
 [cluster addresses](../../../cluster-vars.nix) and

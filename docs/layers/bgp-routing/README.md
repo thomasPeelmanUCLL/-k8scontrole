@@ -31,11 +31,14 @@ against actual advertisements.
 
 ## Intended change
 
-Verify pod connectivity after the rollout. Choose approved service pools and
-verify CloudStack forwarding before allowing specific routes and kernel
-installation. Verify
-ECMP, external client access, route withdrawal and return traffic. Do not
-assume the router VM's own IPv6 subnet is available for service addresses.
+The planned L2 network and OPNsense gateway could route a separate Service
+pool to the existing FRR VM. An alternative is FRR on OPNsense, but its BGP,
+ECMP, filtering and failure behavior have not been tested or selected.
+Neither design is deployed. Keep the existing deny-all policy and `-n` until
+the addresses and full traffic path are approved and a controlled test is
+ready. Verify pod connectivity, filtering, ECMP, external access, route
+withdrawal and return traffic. Do not assume an IPv6 subnet is available for
+service addresses.
 
 See [FRR stage](../../../modules/bgp-router-stage.nix) and
 [target architecture](../../TARGET_ARCHITECTURE.md).

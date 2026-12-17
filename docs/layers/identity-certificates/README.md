@@ -25,6 +25,10 @@ Deploy Kubernetes cert-manager for Gateway HTTPS certificates and verify
 automatic issuance and renewal. The issuer, DNS ownership and challenge
 method are not selected yet.
 
+If the planned network migration changes control-plane or issuer addresses,
+review certificate SANs and issuance paths before switching. OPNsense public
+port forwarding alone does not configure or renew application certificates.
+
 See [control-plane PKI](../../../modules/control-plane-pki-only.nix),
 [worker certificate fix](../../../modules/easy-certs-fix.nix) and the
 [readiness worklist](../../../PRODUCTION_READINESS.md).

@@ -33,6 +33,11 @@ API endpoints. End-to-end API failover remains unverified.
 
 ## Configuration
 
+The planned OPNsense L2 network is not yet reflected in these configurations.
+Changing VM addresses or interfaces can affect API endpoints, etcd members,
+certificates, firewall rules and BGP peers. Migrate only after reviewing those
+dependencies and preparing rollback.
+
 - [Host inventory](../../../cluster-vars.nix)
 - [NixOS targets](../../../flake.nix)
 - [API load balancer](../../../modules/load-balancer.nix)

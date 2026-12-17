@@ -18,6 +18,8 @@ behavior remain unverified.
 ## Required evidence
 
 - Verify routes on FRR and service access from outside Kubernetes.
+- For the planned OPNsense network, test management access, WAN/LAN routing,
+  NAT, firewall rules, return traffic and rollback before migrating workloads.
 - Run a continuous load test during Ingress-to-Gateway migration.
 - Power off a node receiving traffic; measure route withdrawal and failed
   requests, tune the configuration, and measure again.
