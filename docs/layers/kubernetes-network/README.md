@@ -12,9 +12,11 @@ internal ClusterIP is different from a node's CloudStack address.
   `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
-- Cilium's global `kubeProxyReplacement` value is `false`. Each node reported
-  replacement enabled via its per-node override, and all five were switched
-  to kube-proxy-free configurations. A final cluster-wide check is pending.
+- The last observed global `kubeProxyReplacement` value was `false`. Each
+  node reported replacement enabled via its per-node override, and all five
+  were switched to kube-proxy-free configurations. The repository now
+  requests global replacement, but Flux has not yet been verified applying
+  it. A final cluster-wide check is pending.
 - The direct API endpoint required for kube-proxy replacement was applied by
   Flux. All five agents reported healthy and showed `10.1.1.248:6443` in
   their environment before replacement was enabled. On 2026-12-17, worker-1
@@ -30,8 +32,8 @@ internal ClusterIP is different from a node's CloudStack address.
   restarting certmgr. Afterward kube-proxy was absent and inactive, kubelet and
   certmgr were active, and host IPv4 NodePort and IPv6 ClusterIP checks passed.
   A worker-1 pod also passed DNS and IPv4/IPv6 ingress ClusterIP checks before
-  rule cleanup. The temporary target is now removed locally, and the normal
-  target is configured to disable kube-proxy; its build is pending.
+  rule cleanup. The temporary target was removed, and the normal worker-1
+  target built to the same path as its running system.
 - The normal worker-2 target is configured to disable kube-proxy. Its build
   and assertions passed on 2026-12-17; dry activation would stop kube-proxy
   and restart certmgr. Worker-2 was labeled and its new Cilium pod reported

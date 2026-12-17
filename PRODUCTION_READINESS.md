@@ -13,15 +13,18 @@ intended end product.
 ## Where we are now
 
 - **Cluster:** all three control planes and two workers are registered and were
-  Ready at the latest check. Both secondary kubelets, kube-proxies and Cilium
-  agents are running. Three etcd voters are running; a
+  Ready at the latest check. All five were switched to kube-proxy-free NixOS
+  configurations. Three etcd voters are running; a
   controlled loss and recovery of the control-2 etcd service was tested.
   Control-1's kubelet proxy health check for control-2 passed after deploying
   the hostname mapping on control-1.
 - **Networking:** Cilium replaced Calico. Basic cross-node IPv4 and IPv6 pod
-  connectivity and IPv4 API access passed. Cilium's configured
-  `kubeProxyReplacement` is still `false`; Kubernetes/Cilium version
-  compatibility and broader connectivity require validation.
+  connectivity and IPv4 API access passed. All five Cilium agents reported
+  replacement enabled via the per-node override during rollout. The last
+  observed global value was `false`; the repository now requests `true`, but
+  Flux application and final cluster-wide verification are pending.
+  Kubernetes/Cilium version compatibility and broader connectivity require
+  validation.
 - **Router:** FRR is active on the HAProxy VM. All ten IPv4 and IPv6 sessions
   for the five nodes are established; FRR showed zero accepted and sent
   prefixes and no BGP kernel routes. The staged policy denies all BGP routes
@@ -60,9 +63,9 @@ change.
    reachable. The operator reports an isolated dual-stack CloudStack network
    with static IPv6 routing; the listed guest `/64` route does not establish
    that Service addresses can be routed through FRR.
-2. **Prepare Cilium and BGP.** Validate the Kubernetes/Cilium version
-   combination and plan a safe kube-proxy replacement with a tested recovery
-   path. Inspect the live migration labels, `CiliumNodeConfig` and Flux
+2. **Validate Cilium and BGP.** Validate the Kubernetes/Cilium version
+   combination, replacement and its recovery path. Inspect the live
+   migration labels, `CiliumNodeConfig` and Flux
    Kustomizations before deciding whether any migration resources can be
    removed. Verify pod connectivity after the Cilium agent rollout. Only after
    the service ranges and traffic path are approved, allow the intended routes
@@ -261,9 +264,14 @@ peers established. Control-3 was switched and cleanup succeeded; etcd, API,
 controller, scheduler, kubelet and certmgr were active, and its local API
 readiness check returned `ok`.
 
-The temporary worker-1 target has been removed locally and its normal target
-is configured to disable kube-proxy. This new normal target has not yet been
-built or compared with the running canary generation.
+The temporary worker-1 target was removed and its normal target configured to
+disable kube-proxy. On worker-1, the normal target and assertions built, and
+its system path matched the running canary generation. Its dry activation
+showed no service changes.
+
+The repository now requests global `kubeProxyReplacement: true`, but Flux
+application and the resulting rollout have not yet been verified. Retain the
+per-node override until the global configuration and agents are verified.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
