@@ -23,8 +23,10 @@ The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. Its HTTP, TCP and UDP listeners allow routes
 only from namespaces labeled `platform.example.org/gateway-access=allowed`.
 Only platform administrators should be able to apply that label; namespace
-RBAC must enforce this. These changes have not been verified live. TCP and UDP
-ports `8080` and `5353` are initial test ports, not a final port allocation.
+RBAC must enforce this. On 2026-12-17, the Gateway and its three listeners
+were accepted but not programmed while awaiting an address. Traffic remains
+unverified. TCP and UDP ports `8080` and `5353` are initial test ports, not a
+final allocation.
 The Gateway's LoadBalancer address will remain unavailable until an approved
 pool is configured. The existing ingress path is unchanged.
 
@@ -35,6 +37,9 @@ reference its `web` Service; a cross-namespace backend reference is otherwise
 not permitted. Route attachment to the Gateway is authorized separately by
 the Gateway's namespace selector. Apply the demo only for testing and remove
 it afterward; it exposes test endpoints if the Gateway later becomes reachable.
+The DNS demo grants `NET_BIND_SERVICE` because the CoreDNS image has that
+file capability; without it the container failed to start. The fix has not
+yet been verified on the cluster.
 
 ## Intended change
 

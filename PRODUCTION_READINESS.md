@@ -37,7 +37,8 @@ intended end product.
   configured.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. The repository configures a Cilium
-  shared Gateway and cert-manager, but their deployment is unverified.
+  shared Gateway and cert-manager. Flux reported their configuration applied,
+  but Gateway status and traffic and cert-manager operation are unverified.
   Cilium LoadBalancer address pools and BGP advertisements are not configured.
   cert-manager 1.21's published supported Kubernetes range ends at 1.36; this
   cluster runs 1.37.2 and the operator accepted the compatibility risk.

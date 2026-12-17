@@ -15,10 +15,10 @@ a pruning Flux Kustomization can delete it from the cluster.
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
-- The repository configures Gateway API `v1.6.3` CRDs from the upstream Git
-  tag before infrastructure, and a separate platform Gateway reconciliation
-  afterward. CRD pruning is disabled to avoid deleting custom resources.
-  These new dependencies and the cert-manager chart remain unverified live.
+- On 2026-12-17, Flux reported Gateway API `v1.6.3` CRDs applied from the
+  upstream Git tag, infrastructure and platform Gateway reconciled, and
+  the cert-manager HelmRelease Ready. CRD pruning is disabled to avoid
+  deleting custom resources. Reconciliation does not prove Gateway traffic.
 - The Flux source credential is provisioned separately. CI runs
   `nix flake check`, including the checks in
   [tests/flake-checks.nix](../../../tests/flake-checks.nix).

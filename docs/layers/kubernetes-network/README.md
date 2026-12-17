@@ -70,9 +70,10 @@ internal ClusterIP is different from a node's CloudStack address.
   no BGP advertisements are configured.
 - CoreDNS is managed by Flux. Ingress NGINX currently exposes HTTP and HTTPS
   using NodePorts, not a Cilium-advertised LoadBalancer address.
-- The repository enables Cilium Gateway API with upstream Gateway API v1.6.3
-  CRDs. Reconciliation, any required agent restarts, and Gateway traffic are
-  not yet verified. See the [application edge](../application-edge/README.md).
+- On 2026-12-17, Flux reported the Gateway API v1.6.3 CRDs and Cilium Helm
+  upgrade applied, and `cilium-config` showed Gateway API enabled. Agent
+  restarts and Gateway traffic are not yet verified. See the
+  [application edge](../application-edge/README.md).
 
 Basic dual-stack pod connectivity was tested; full policy, MTU and application
 connectivity are not yet proven.
