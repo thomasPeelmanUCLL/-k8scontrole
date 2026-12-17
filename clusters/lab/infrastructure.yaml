@@ -5,6 +5,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
+  dependsOn:
+    - name: gateway-api-crds
   path: ./infrastructure
   prune: true
   wait: true

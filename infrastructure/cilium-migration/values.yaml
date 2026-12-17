@@ -5,6 +5,10 @@ ipv6:
   enabled: true
 
 kubeProxyReplacement: true
+gatewayAPI:
+  enabled: true
+  gatewayClass:
+    create: true
 # Direct API endpoint for kube-proxy replacement.
 k8sServiceHost: 10.1.1.248
 k8sServicePort: 6443
