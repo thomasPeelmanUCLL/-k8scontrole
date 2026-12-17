@@ -67,16 +67,6 @@
               }
             else mkHost name host)
           flakeHosts)
-        // {
-          kube-proxy-free-canary-k8s-worker-1 =
-            (mkHost "k8s-worker-1" vars.hosts.k8s-worker-1).extendModules {
-              modules = [
-                ({ lib, ... }: {
-                  services.kubernetes.proxy.enable = lib.mkForce false;
-                })
-              ];
-            };
-        }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
           bgp-router-stage-k8s-lb-1 =

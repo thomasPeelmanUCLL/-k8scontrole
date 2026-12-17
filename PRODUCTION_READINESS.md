@@ -159,7 +159,7 @@ Before the rollout, no node had the
 replicas were on worker-2, so worker-1 is the
 initial canary candidate. The repository prepares a label-selected
 `CiliumNodeConfig` which Flux applied before rollout. A temporary
-`kube-proxy-free-canary-k8s-worker-1` NixOS target disables kube-proxy only
+`kube-proxy-free-canary-k8s-worker-1` NixOS target disabled kube-proxy only
 on worker-1. On 2026-12-17, the user built that target, the normal worker-1
 target and the canary assertions on worker-1. Its dry activation would stop
 kube-proxy, restart certmgr and reload dbus-broker. Before activation, the
@@ -168,7 +168,7 @@ normal target's dry activation showed no service changes. At that time,
 worker-1's running system matched its system profile, generation 24. The
 canary's certmgr unit points to a different configuration;
 the evaluated certificate names show that `kubeProxyClient` is removed while
-`kubelet` and `kubeletClient` remain. JSON hashes for both retained certificate
+`kubelet` and `kubeletClient` remained. JSON hashes for both retained certificate
 configurations matched between the normal and canary targets. Rollback has not
 been tested.
 
@@ -180,7 +180,7 @@ and worker-1 NodePort both returned 200. A temporary pod selected onto
 worker-1 resolved the Kubernetes Service through CoreDNS and reached the
 ingress IPv4 ClusterIP. Both the worker-1 host and a temporary pod on that
 node reached the ingress IPv6 ClusterIP `fd73:7ab4:1c90:200::12f6`. The
-external application path still needs a baseline check.
+external application path was confirmed by the user before rollout.
 
 Worker-1's Cilium agent reported `KubeProxyReplacement: False`, healthy
 controllers and both IPv4 and IPv6 BGP peers established with no prefixes.
@@ -231,8 +231,8 @@ Post-cleanup external-path validation remains.
 
 The normal control-1 target is configured to disable kube-proxy without an
 additional staging target. Its build and relevant assertions passed on
-2026-12-17, and dry activation would stop kube-proxy and restart certmgr. It
-has not been switched. Generation 33 was current before control-1 was labeled
+2026-12-17, and dry activation would stop kube-proxy and restart certmgr.
+Generation 33 was current before control-1 was labeled
 and its Cilium pod deleted; the immediate readiness wait found no matching
 replacement pod. The new pod subsequently became Ready, reported replacement
 enabled and both BGP peers established, but initially warned that its health
@@ -242,9 +242,28 @@ scheduler, kubelet and certmgr services were active, and the API readiness
 check returned `ok`.
 
 The normal control-2 and control-3 targets are configured to disable
-kube-proxy, with their kubelet and PKI safeguards retained. These changes have
-not yet been built or deployed. Enable and verify Cilium replacement first and
-switch one control plane at a time.
+kube-proxy, with their kubelet and PKI safeguards retained. Both targets and
+the relevant assertions built successfully on 2026-12-17. Control-2's dry
+activation showed kube-proxy stopping and certmgr restarting. The build also
+produced a kernel, so the current and target boot kernels were compared. Both
+point to Linux 6.18.67; control-2 was
+still running 6.18.60 at the check. Its current NixOS generation was 9.
+Control-2 was then labeled and its new Cilium agent reported replacement
+enabled and BGP peers established. Its initially disabled health probe later
+reported all five nodes reachable. Control-2 was switched and kube-proxy
+cleanup succeeded; etcd, API, controller, scheduler, kubelet and certmgr
+services were active, and its local API readiness check returned `ok`.
+Control-3's dry activation showed kube-proxy stopping and certmgr restarting;
+its current and target boot kernels match at 6.18.67, although it was running
+6.18.60. Its current NixOS generation was 9. Its replacement Cilium agent
+then reported replacement enabled, all five nodes reachable and both BGP
+peers established. Control-3 was switched and cleanup succeeded; etcd, API,
+controller, scheduler, kubelet and certmgr were active, and its local API
+readiness check returned `ok`.
+
+The temporary worker-1 target has been removed locally and its normal target
+is configured to disable kube-proxy. This new normal target has not yet been
+built or compared with the running canary generation.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
@@ -257,12 +276,11 @@ iptables rules from the upstream example to this cluster.
   application path, record the current system generation, and preserve a
   working rollback configuration. Generation 24 was current at the check
   above; do not assume it remains current indefinitely.
-- Planned rollback, not yet tested: if the canary NixOS target has been
-  activated, restore the normal worker-1 configuration and confirm kube-proxy
-  and certmgr are active before removing the worker-1 Cilium migration label
-  and recreating that node's Cilium agent. If the NixOS target was not
-  activated, check kube-proxy first. Verify Service traffic and BGP afterward.
-  Existing connections can break during either transition.
+- Planned rollback, not yet tested: restore a retained pre-migration NixOS
+  generation and confirm kube-proxy and certmgr are active before removing
+  the node's Cilium migration label and recreating that node's Cilium agent.
+  Verify Service traffic and BGP afterward. Existing connections can break
+  during either transition.
 - After disabling kube-proxy, check Cilium's replacement status and Service
   entries as well as end-to-end traffic. Successful requests alone do not
   prove Cilium handled them while old kube-proxy rules may still exist.

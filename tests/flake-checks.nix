@@ -4,37 +4,28 @@ nixpkgs.lib.mapAttrs
   (_: c: c.config.system.build.toplevel)
   self.nixosConfigurations
 // {
-  kube-proxy-free-canary =
+  kube-proxy-free-workers =
     let
-      baseline = self.nixosConfigurations.k8s-worker-1.config;
-      canary = self.nixosConfigurations.kube-proxy-free-canary-k8s-worker-1.config;
+      lib = nixpkgs.lib;
+      validNode = name:
+        let
+          baseline = (mkHost name
+            (vars.hosts.${name} // { disableKubeProxy = false; })).config;
+          target = self.nixosConfigurations.${name}.config;
+        in
+        baseline.services.kubernetes.proxy.enable
+        && !target.services.kubernetes.proxy.enable
+        && target.services.kubernetes.kubelet.enable
+        && target.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp
+        && target.services.kubernetes.kubelet.kubeconfig.server == baseline.services.kubernetes.kubelet.kubeconfig.server
+        && target.services.kubernetes.easyCerts == baseline.services.kubernetes.easyCerts
+        && !(builtins.hasAttr "kubeProxyClient" target.services.kubernetes.pki.certs)
+        && !(builtins.hasAttr "kubeProxyClient" target.services.certmgr.specs)
+        && builtins.toJSON target.services.certmgr.specs.kubelet == builtins.toJSON baseline.services.certmgr.specs.kubelet
+        && builtins.toJSON target.services.certmgr.specs.kubeletClient == builtins.toJSON baseline.services.certmgr.specs.kubeletClient;
     in
-    assert baseline.services.kubernetes.proxy.enable;
-    assert !canary.services.kubernetes.proxy.enable;
-    assert canary.services.kubernetes.kubelet.enable;
-    assert canary.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp;
-    assert canary.services.kubernetes.kubelet.kubeconfig.server == baseline.services.kubernetes.kubelet.kubeconfig.server;
-    assert canary.services.kubernetes.easyCerts == baseline.services.kubernetes.easyCerts;
-    assert !(builtins.hasAttr "kubeProxyClient" canary.services.kubernetes.pki.certs);
-    assert !(builtins.hasAttr "kubeProxyClient" canary.services.certmgr.specs);
-    nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-canary" { } "touch $out";
-  kube-proxy-free-worker-2 =
-    let
-      baseline = (mkHost "k8s-worker-2"
-        (vars.hosts.k8s-worker-2 // { disableKubeProxy = false; })).config;
-      target = self.nixosConfigurations.k8s-worker-2.config;
-    in
-    assert baseline.services.kubernetes.proxy.enable;
-    assert !target.services.kubernetes.proxy.enable;
-    assert target.services.kubernetes.kubelet.enable;
-    assert target.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp;
-    assert target.services.kubernetes.kubelet.kubeconfig.server == baseline.services.kubernetes.kubelet.kubeconfig.server;
-    assert target.services.kubernetes.easyCerts == baseline.services.kubernetes.easyCerts;
-    assert !(builtins.hasAttr "kubeProxyClient" target.services.kubernetes.pki.certs);
-    assert !(builtins.hasAttr "kubeProxyClient" target.services.certmgr.specs);
-    assert builtins.toJSON target.services.certmgr.specs.kubelet == builtins.toJSON baseline.services.certmgr.specs.kubelet;
-    assert builtins.toJSON target.services.certmgr.specs.kubeletClient == builtins.toJSON baseline.services.certmgr.specs.kubeletClient;
-    nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-worker-2" { } "touch $out";
+    assert lib.all validNode [ "k8s-worker-1" "k8s-worker-2" ];
+    nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-workers" { } "touch $out";
   kube-proxy-free-control-1 =
     let
       lib = nixpkgs.lib;
