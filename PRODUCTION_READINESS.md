@@ -225,12 +225,26 @@ unreachable health daemon recovered, all five nodes were reachable through
 Cilium health, and both BGP peers established. Worker-2's NixOS generation was
 9 before the target was switched. The switch and kube-proxy cleanup succeeded;
 kubelet and certmgr were active, and host IPv4 NodePort and IPv6 ClusterIP
-requests returned HTTP 200. Post-cleanup pod and external-path checks remain.
+requests returned HTTP 200. A worker-2 pod passed DNS and IPv4/IPv6 ingress
+ClusterIP checks; kubectl reported an attach timeout and fell back to logs.
+Post-cleanup external-path validation remains.
 
 The normal control-1 target is configured to disable kube-proxy without an
-additional staging target. This change has not been built or deployed. Verify
-the target, rollback, Cilium replacement, etcd, API and PKI before switching
-control-1; it is also the CFSSL issuer.
+additional staging target. Its build and relevant assertions passed on
+2026-12-17, and dry activation would stop kube-proxy and restart certmgr. It
+has not been switched. Generation 33 was current before control-1 was labeled
+and its Cilium pod deleted; the immediate readiness wait found no matching
+replacement pod. The new pod subsequently became Ready, reported replacement
+enabled and both BGP peers established, but initially warned that its health
+daemon was unreachable. Health recovered before the control-1 target was
+switched and kube-proxy cleanup ran. Afterward etcd, CFSSL, API, controller,
+scheduler, kubelet and certmgr services were active, and the API readiness
+check returned `ok`.
+
+The normal control-2 and control-3 targets are configured to disable
+kube-proxy, with their kubelet and PKI safeguards retained. These changes have
+not yet been built or deployed. Enable and verify Cilium replacement first and
+switch one control plane at a time.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),

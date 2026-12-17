@@ -45,12 +45,13 @@
             ({ lib, ... }: {
               services.kubernetes.apiserver.extraOpts =
                 lib.mkForce "--endpoint-reconciler-type=lease";
-              systemd.services = lib.genAttrs [ "kubelet" "kube-proxy" ] (_: {
-                enable = lib.mkOverride 40 true;
-                requires = [ "kube-certmgr-bootstrap.service" ];
-                wants = [ "certmgr.service" ];
-                after = [ "kube-certmgr-bootstrap.service" "certmgr.service" ];
-              });
+              systemd.services = lib.genAttrs
+                ([ "kubelet" ] ++ lib.optional (!(host.disableKubeProxy or false)) "kube-proxy") (_: {
+                  enable = lib.mkOverride 40 true;
+                  requires = [ "kube-certmgr-bootstrap.service" ];
+                  wants = [ "certmgr.service" ];
+                  after = [ "kube-certmgr-bootstrap.service" "certmgr.service" ];
+                });
             })
           ];
         };
@@ -91,7 +92,7 @@
             };
         };
       checks.${system} = import ./tests/flake-checks.nix {
-        inherit self nixpkgs system vars flakeHosts lb mkHost mkLoadBalancer;
+        inherit self nixpkgs system vars flakeHosts lb mkHost mkActiveHost mkLoadBalancer;
       };
     };
 }

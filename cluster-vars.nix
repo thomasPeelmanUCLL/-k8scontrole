@@ -54,10 +54,12 @@ in {
     k8s-control-2 = {
       ip4 = "10.1.1.178";
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:29";
+      disableKubeProxy = true;
     };
     k8s-control-3 = {
       ip4 = "10.1.1.141";
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:2a";
+      disableKubeProxy = true;
     };
   };
   # masterAddress also identifies the control-plane/etcd host; keep it on

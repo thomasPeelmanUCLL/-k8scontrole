@@ -37,9 +37,19 @@ internal ClusterIP is different from a node's CloudStack address.
   replacement enabled. Its initially unreachable health daemon recovered,
   and both BGP peers established. The target was switched, kube-proxy cleanup
   succeeded, and host IPv4 NodePort and IPv6 ClusterIP checks returned 200.
-  Post-cleanup pod and external-path checks are pending.
-- The normal control-1 target is configured to disable kube-proxy, but is not
-  yet built or deployed. Verify Cilium replacement there before switching it.
+  A worker-2 pod passed DNS and IPv4/IPv6 ClusterIP checks; kubectl reported
+  an attach timeout and fell back to logs. External-path validation is pending.
+- The normal control-1 target is configured to disable kube-proxy. Its build
+  and relevant assertions passed; dry activation would stop kube-proxy and
+  restart certmgr. Control-1 was labeled and its Cilium pod deleted; the
+  immediate readiness wait found no replacement pod yet. Its new agent then
+  became Ready, reported replacement enabled and both BGP peers established,
+  but initially warned that its health daemon was unreachable. Health then
+  recovered; the target was switched and kube-proxy cleanup succeeded. The
+  control-plane services were active and the API readiness check passed.
+- Normal targets for control-2 and control-3 are configured to disable
+  kube-proxy, but have not yet been built or deployed. Migrate one at a time
+  after verifying its Cilium replacement and rollback.
 - Flux applied the Cilium BGP setting. The operator was restarted and BGP
   CRDs appeared; worker-2's agent was restarted and recovered after initially
   waiting for those CRDs. All five agents now report healthy with their BGP

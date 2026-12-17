@@ -1,4 +1,4 @@
-{ self, nixpkgs, system, vars, flakeHosts, lb, mkHost, mkLoadBalancer }:
+{ self, nixpkgs, system, vars, flakeHosts, lb, mkHost, mkActiveHost, mkLoadBalancer }:
 
 nixpkgs.lib.mapAttrs
   (_: c: c.config.system.build.toplevel)
@@ -58,6 +58,37 @@ nixpkgs.lib.mapAttrs
     assert builtins.toJSON target.services.certmgr.specs
       == builtins.toJSON (builtins.removeAttrs baseline.services.certmgr.specs [ "kubeProxyClient" ]);
     nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-control-1" { } "touch $out";
+  kube-proxy-free-secondary-controls =
+    let
+      lib = nixpkgs.lib;
+      validNode = name:
+        let
+          baseline = (mkActiveHost name
+            (flakeHosts.${name} // { disableKubeProxy = false; })).config;
+          target = self.nixosConfigurations.${name}.config;
+          services = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" ];
+        in
+        baseline.services.kubernetes.proxy.enable
+        && baseline.systemd.services.kube-proxy.enable
+        && !target.services.kubernetes.proxy.enable
+        && !target.systemd.services.kube-proxy.enable
+        && lib.all (service:
+          target.systemd.services.${service}.enable
+          && target.systemd.services.${service}.enable == baseline.systemd.services.${service}.enable) services
+        && target.services.etcd.initialCluster == baseline.services.etcd.initialCluster
+        && target.services.etcd.initialClusterState == baseline.services.etcd.initialClusterState
+        && target.services.etcd.listenPeerUrls == baseline.services.etcd.listenPeerUrls
+        && target.services.etcd.listenClientUrls == baseline.services.etcd.listenClientUrls
+        && target.services.kubernetes.apiserver.extraOpts == baseline.services.kubernetes.apiserver.extraOpts
+        && target.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp
+        && target.systemd.services.kube-certmgr-bootstrap.script == baseline.systemd.services.kube-certmgr-bootstrap.script
+        && !(builtins.hasAttr "kubeProxyClient" target.services.kubernetes.pki.certs)
+        && !(builtins.hasAttr "kubeProxyClient" target.services.certmgr.specs)
+        && builtins.toJSON target.services.certmgr.specs
+          == builtins.toJSON (builtins.removeAttrs baseline.services.certmgr.specs [ "kubeProxyClient" ]);
+    in
+    assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+    nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-secondary-controls" { } "touch $out";
   kubernetes-ca-fingerprint =
     let
       pkgs = nixpkgs.legacyPackages.${system};
@@ -248,8 +279,10 @@ nixpkgs.lib.mapAttrs
           cfg = self.nixosConfigurations.${name}.config;
           kube = cfg.services.kubernetes;
           host = vars.plannedControlPlanes.${name};
+          proxyEnabled = !(host.disableKubeProxy or false);
           localApi = "https://${host.ip4}:${toString vars.apiEndpoint.port}";
-          enabled = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" "kube-proxy" ];
+          enabled = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" ]
+            ++ lib.optional proxyEnabled "kube-proxy";
           apiCerts = [ "apiServer" "apiserverProxyClient" "apiserverKubeletClient" "apiserverEtcdClient" ];
           peerNames = [ vars.cfsslIssuerHost ]
             ++ builtins.filter (peer: peer <= name) (builtins.attrNames vars.plannedControlPlanes);
@@ -279,15 +312,21 @@ nixpkgs.lib.mapAttrs
         && kube.kubelet.unschedulable
         && kube.kubelet.nodeIp == "${host.ip4},${host.ip6}"
         && kube.kubelet.kubeconfig.certFile == kube.pki.certs.kubeletClient.cert
-        && kube.proxy.kubeconfig.certFile == kube.pki.certs.kubeProxyClient.cert
+        && kube.proxy.enable == proxyEnabled
+        && (if proxyEnabled then
+          kube.proxy.kubeconfig.certFile == kube.pki.certs.kubeProxyClient.cert
+          && cfg.services.certmgr.specs.kubeProxyClient.action == "systemctl restart kube-proxy.service"
+        else !cfg.systemd.services.kube-proxy.enable
+          && !(builtins.hasAttr "kubeProxyClient" kube.pki.certs)
+          && !(builtins.hasAttr "kubeProxyClient" cfg.services.certmgr.specs))
         && cfg.services.certmgr.specs.etcd.action == "systemctl restart etcd.service"
         && lib.all (cert: cfg.services.certmgr.specs.${cert}.action == "systemctl restart kube-apiserver.service") apiCerts
         && cfg.services.certmgr.specs.kubelet.action == "systemctl restart kubelet.service"
         && cfg.services.certmgr.specs.kubeletClient.action == "systemctl restart kubelet.service"
-        && cfg.services.certmgr.specs.kubeProxyClient.action == "systemctl restart kube-proxy.service"
         && lib.all (service:
           lib.elem "kube-certmgr-bootstrap.service" cfg.systemd.services.${service}.requires)
-          [ "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" "kube-proxy" ];
+          ([ "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" ]
+            ++ lib.optional proxyEnabled "kube-proxy");
     in
     assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "active-api-configurations" { } "touch $out";
