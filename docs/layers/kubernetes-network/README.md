@@ -12,15 +12,25 @@ internal ClusterIP is different from a node's CloudStack address.
   `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
-- kube-proxy remains in use: Cilium's `kubeProxyReplacement` is `false`.
+- Cilium's global `kubeProxyReplacement` value is `false`. Worker-1 reports
+  replacement enabled via its per-node override; kube-proxy remains in use on
+  the other nodes at the last check.
 - The direct API endpoint required for kube-proxy replacement was applied by
   Flux. All five agents reported healthy and showed `10.1.1.248:6443` in
-  their environment; replacement is still disabled. Full Service connectivity
-  after the rollout remains to be tested.
-- A label-selected per-node replacement override is deployed but inactive.
-  No nodes had its activation label at the last check; adding that label and
-  restarting the Cilium agent would activate it. A temporary NixOS target to
-  disable worker-1's kube-proxy is prepared, not built or deployed.
+  their environment; replacement is still disabled. On 2026-12-17, worker-1
+  host checks reached the IPv4 ingress ClusterIP and NodePort, and a worker-1
+  pod resolved the Kubernetes Service and reached the ingress ClusterIP.
+  Host and pod checks also reached the IPv6 ingress ClusterIP. Broader Service
+  connectivity remains to be tested.
+- A label-selected per-node replacement override is deployed. On 2026-12-17,
+  worker-1 was labeled and its Cilium agent recreated; the new pod became
+  Ready and reported replacement enabled on `ens3`. The
+  temporary NixOS target to disable worker-1's kube-proxy and its checks built
+  successfully. The target was switched on worker-1, stopping kube-proxy and
+  restarting certmgr. Afterward kube-proxy was absent and inactive, kubelet and
+  certmgr were active, and host IPv4 NodePort and IPv6 ClusterIP checks passed.
+  A worker-1 pod also passed DNS and IPv4/IPv6 ingress ClusterIP checks.
+  Post-switch external-path and remaining-rule checks are pending.
 - Flux applied the Cilium BGP setting. The operator was restarted and BGP
   CRDs appeared; worker-2's agent was restarted and recovered after initially
   waiting for those CRDs. All five agents now report healthy with their BGP

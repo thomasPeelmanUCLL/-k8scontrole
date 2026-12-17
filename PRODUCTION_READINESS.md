@@ -154,14 +154,69 @@ API setting, and all five agents showed that endpoint in their environment
 and reported `OK`. All nodes were Ready. The DNS ClusterIP and ingress
 NodePorts remain important validation targets.
 
-No node had the `io.cilium.migration/kube-proxy-replacement=true` label at
-the last check. Both CoreDNS replicas were on worker-2, so worker-1 is the
+Before the rollout, no node had the
+`io.cilium.migration/kube-proxy-replacement=true` label. Both CoreDNS
+replicas were on worker-2, so worker-1 is the
 initial canary candidate. The repository prepares a label-selected
-`CiliumNodeConfig` which Flux has applied but no node selects. A temporary
+`CiliumNodeConfig` which Flux applied before rollout. A temporary
 `kube-proxy-free-canary-k8s-worker-1` NixOS target disables kube-proxy only
-on worker-1; it has not been built or deployed. The normal worker-1 target
-remains the rollback configuration. Do not label or switch a node until the
-NixOS transition, validation and rollback are ready.
+on worker-1. On 2026-12-17, the user built that target, the normal worker-1
+target and the canary assertions on worker-1. Its dry activation would stop
+kube-proxy, restart certmgr and reload dbus-broker. Before activation, the
+running system path differed from the newly built normal target, but the
+normal target's dry activation showed no service changes. At that time,
+worker-1's running system matched its system profile, generation 24. The
+canary's certmgr unit points to a different configuration;
+the evaluated certificate names show that `kubeProxyClient` is removed while
+`kubelet` and `kubeletClient` remain. JSON hashes for both retained certificate
+configurations matched between the normal and canary targets. Rollback has not
+been tested.
+
+On 2026-12-17, a later check showed all five nodes and Cilium agents Ready,
+with no replacement label on any node. Both CoreDNS replicas and the sole
+ingress-nginx controller were on worker-2. From the worker-1 host, kubelet,
+kube-proxy and certmgr were active, and HTTP requests to the ingress ClusterIP
+and worker-1 NodePort both returned 200. A temporary pod selected onto
+worker-1 resolved the Kubernetes Service through CoreDNS and reached the
+ingress IPv4 ClusterIP. Both the worker-1 host and a temporary pod on that
+node reached the ingress IPv6 ClusterIP `fd73:7ab4:1c90:200::12f6`. The
+external application path still needs a baseline check.
+
+Worker-1's Cilium agent reported `KubeProxyReplacement: False`, healthy
+controllers and both IPv4 and IPv6 BGP peers established with no prefixes.
+An unauthenticated `/readyz` request from worker-1 to the direct API endpoint
+returned HTTP 200 with TLS verified against the repository's Kubernetes CA.
+
+After the user confirmed the NPM path and accepted a brief disruption,
+worker-1 was labeled for the per-node override and its Cilium pod was
+recreated on 2026-12-17. The new pod became Ready, reported replacement
+enabled on `ens3`, and showed both BGP peers established with no prefixes.
+Cilium listed DNS, ingress IPv4 and IPv6 ClusterIP, and ingress NodePort
+entries with active backends. While kube-proxy was still active, worker-1
+host requests to the ingress NodePort and IPv6 ClusterIP returned HTTP 200.
+A temporary pod on worker-1 resolved the Kubernetes Service through CoreDNS
+and reached the ingress IPv4 and IPv6 ClusterIPs. The user then switched the
+kube-proxy-free NixOS target on worker-1; the switch reported kube-proxy
+stopped and certmgr restarted. After the switch, systemd reported kube-proxy
+not found and inactive, kubelet and certmgr active, Cilium replacement
+enabled, and both BGP peers established. Host requests to the ingress NodePort
+and IPv6 ClusterIP returned HTTP 200. A temporary worker-1 pod resolved the
+Kubernetes Service and reached the ingress IPv4 and IPv6 ClusterIPs.
+The post-switch NAT inspection counted 40 IPv4 and 24 IPv6 `KUBE-` chains,
+including 18 and 9 service/NodePort rules respectively. Their presence means
+the traffic tests alone do not prove all flows use Cilium. Post-switch
+external-path validation and safe cleanup assessment are pending; do not
+migrate another node yet.
+
+Kubernetes' `kube-proxy --cleanup` is not limited to iptables: its 1.37.2
+implementation also attempts IPVS and nftables cleanup, including flushing
+IPVS services if IPVS is available. The worker-1 inspection showed no readable
+IPVS table or dummy interfaces; non-`KUBE-` jumps to `KUBE-` chains were
+from built-in chains. The previous kube-proxy unit used the same Kubernetes
+1.37.2 package as the normal worker-1 target. The user ran that binary with
+`--cleanup` on worker-1; it exited successfully, and subsequent host IPv4
+NodePort and IPv6 ClusterIP requests returned HTTP 200. Post-cleanup rule
+removal and pod traffic remain to be verified.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
@@ -170,11 +225,24 @@ uses NixOS systemd services, and secondary control-plane services are
 explicitly enabled in the flake. Do not apply the DaemonSet patch or delete
 iptables rules from the upstream example to this cluster.
 
+- Before activation, confirm worker-1 management access and the external
+  application path, record the current system generation, and preserve a
+  working rollback configuration. Generation 24 was current at the check
+  above; do not assume it remains current indefinitely.
+- Planned rollback, not yet tested: if the canary NixOS target has been
+  activated, restore the normal worker-1 configuration and confirm kube-proxy
+  and certmgr are active before removing the worker-1 Cilium migration label
+  and recreating that node's Cilium agent. If the NixOS target was not
+  activated, check kube-proxy first. Verify Service traffic and BGP afterward.
+  Existing connections can break during either transition.
+- After disabling kube-proxy, check Cilium's replacement status and Service
+  entries as well as end-to-end traffic. Successful requests alone do not
+  prove Cilium handled them while old kube-proxy rules may still exist.
 - Verify the direct API endpoint is reachable and trusted from each node,
   Cilium's Kubernetes version compatibility, existing Service/DNS/NodePort
   behavior and a maintenance window. The HAProxy VM remains a single point
   of failure. Existing Service connections may break during the change.
-- Build and inspect the worker-1 canary and normal rollback targets on Linux.
+- Prepare and test worker-1 rollback, including its certmgr restart.
   Prepare and test a persistent NixOS per-node kube-proxy disable and rollback
   for the other workers and control planes, without touching kubelet or PKI
   safeguards. A manual stop alone is not persistent across rebuilds or boots.
