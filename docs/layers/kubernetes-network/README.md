@@ -19,11 +19,30 @@ internal ClusterIP is different from a node's CloudStack address.
   control-1 and a Gateway HTTP NodePort request returned 200. The operator
   reported switching the other nodes; local Gateway HTTP requests returned
   200 on all but worker-1, which returned 503 when the backend was on the
-  same node. A temporary exception for that local pod connection restored
-  HTTP. The repository also configures exceptions for marked transparent
-  proxy traffic from pod interfaces within the Cilium pod ranges; these
-  additions, the other nodes' live rules and IPv6 behavior remain unverified.
+  same node. After deploying an additional exception for marked transparent
+  proxy traffic from pod interfaces, worker-1 returned HTTP 200. The operator
+  reported switching the remaining nodes, and local IPv4 and IPv6 Gateway
+  NodePort HTTP requests then returned 200 on all five nodes. The other nodes'
+  live rules and IPv6 proxy-to-backend behavior remain unverified; an IPv6
+  NodePort request does not establish that the backend connection used IPv6.
   Other traffic remains subject to reverse-path filtering.
+- An external IPv6 HTTP request to control-1 timed out until a temporary
+  reverse-path-filter exception for the client's TCP traffic was added.
+  A narrower exception requiring the Cilium proxy mark and a transparent
+  socket also restored HTTP 200. Both exceptions were temporary. A temporary
+  rule that instead checks the source route without the mark matched four
+  packets and also returned HTTP 200. The repository now configures that
+  mark-free loose check for IPv6 TCP arriving on the node interface, without
+  restricting client addresses or ports. If the check fails, traffic continues
+  through the normal mark-aware filter. This generalized rule is not yet
+  deployed or verified; the existing pod-interface exceptions are unchanged.
+  The pinned [NixOS firewall implementation](https://github.com/NixOS/nixpkgs/blob/ff8c1669a92f2e940794464130164ea73ed8c9a6/nixos/modules/services/networking/firewall-iptables.nix)
+  uses `rpfilter --validmark`; the
+  [rpfilter documentation](https://android.googlesource.com/platform/external/iptables/+/refs/heads/main/extensions/libxt_rpfilter.man)
+  explains that this includes the packet mark in the reverse lookup.
+  [Cilium documents](https://docs.cilium.io/en/v1.20/operations/system_requirements/#routing-tables)
+  routing table `2004` for traffic to the proxy. The interaction with that
+  table is a suspected cause, not proven by this test.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
 - On 2026-12-17, Flux reconciled global `kubeProxyReplacement: true` and

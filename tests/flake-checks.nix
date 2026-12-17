@@ -240,6 +240,7 @@ nixpkgs.lib.mapAttrs
           "ip6tables -t mangle -I nixos-fw-rpfilter 1 -i cilium_host -d ${vars.ciliumPods6} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN"
           "iptables -t mangle -I nixos-fw-rpfilter 1 -i lxc+ -s ${vars.ciliumPods4} -d ${vars.ciliumPods4} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN"
           "ip6tables -t mangle -I nixos-fw-rpfilter 1 -i lxc+ -s ${vars.ciliumPods6} -d ${vars.ciliumPods6} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN"
+          "ip6tables -t mangle -I nixos-fw-rpfilter 1 -i ${iface} -p tcp -m mark --mark 0x200/0xf00 -m socket --transparent -m rpfilter --loose -j RETURN"
         ]
         && lib.all (peerName:
           lib.hasInfix "${vars.plannedControlPlanes.${peerName}.ip4} ${peerName}"

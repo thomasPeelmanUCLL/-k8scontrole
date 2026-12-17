@@ -25,8 +25,8 @@ only from namespaces labeled `platform.example.org/gateway-access=allowed`.
 Only platform administrators should be able to apply that label; namespace
 RBAC must enforce this. On 2026-12-17, the Gateway and its three listeners
 were accepted but not programmed while awaiting an address. Traffic remains
-unverified. TCP and UDP ports `8080` and `5353` are initial test ports, not a
-final allocation.
+unverified through a LoadBalancer address. TCP and UDP ports `8080` and `5353`
+are initial test ports, not a final allocation.
 The Gateway's LoadBalancer address will remain unavailable until an approved
 pool is configured. The existing ingress path is unchanged.
 
@@ -47,8 +47,17 @@ SYN-ACK being forwarded back. A packet capture on control-1 showed repeated
 SYN-ACKs looping between `cilium_host` and `cilium_net`. After deploying the
 IPv4 reverse-path-filter exception, local Gateway NodePort requests returned
 HTTP 200 on four nodes, while worker-1 returned 503 with a same-node backend.
-A temporary, connection-specific reverse-path-filter exception restored HTTP
-200 on worker-1; the configured permanent local-pod exception is unverified.
+After deploying the local-pod exception on worker-1, its HTTP request also
+returned 200. The operator reported switching the remaining nodes; local
+IPv4 and IPv6 Gateway NodePort requests then returned HTTP 200 on all five
+nodes. This does not verify external traffic or IPv6 proxy-to-backend traffic.
+An external IPv6 NodePort request reached control-1 after IPv6 was enabled
+on the client, but HTTP timed out. A temporary reverse-path-filter exception
+for that client's TCP traffic restored HTTP 200; a narrower exception requiring
+the Cilium proxy mark and a transparent socket also worked. Both temporary
+rules were removed. A temporary mark-free reverse-path check also restored
+HTTP 200. A generalized version is configured in the repository but has not
+been deployed or verified; the permanent external path remains unverified.
 A UDP NodePort DNS query from control-1 reached the demo CoreDNS backend and
 returned `NOERROR`. A route in an unlabeled temporary namespace was rejected with
 `NotAllowedByListeners`; enforcement of label ownership by RBAC remains
