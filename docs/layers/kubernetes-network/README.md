@@ -10,6 +10,14 @@ internal ClusterIP is different from a node's CloudStack address.
 
 - Cilium uses a VXLAN overlay on UDP `8473` and allocates pod addresses from
   `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
+- The NixOS firewall uses loose reverse-path filtering. On 2026-12-17,
+  Cilium Gateway HTTP replies on control-1 were dropped by that filter after
+  Cilium marked them for its transparent proxy. A temporary exception for
+  the demo connection restored HTTP. The repository now configures IPv4 and
+  IPv6 exceptions for marked transparent-socket traffic arriving on
+  `cilium_host` to the Cilium pod ranges. The exact IPv4 rule also restored
+  HTTP when applied temporarily on control-1; deployment and IPv6 behavior
+  remain unverified. Other traffic remains subject to reverse-path filtering.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
 - On 2026-12-17, Flux reconciled global `kubeProxyReplacement: true` and

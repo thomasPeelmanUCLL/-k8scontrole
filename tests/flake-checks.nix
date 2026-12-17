@@ -234,6 +234,11 @@ nixpkgs.lib.mapAttrs
               "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 6443 -j nixos-fw-accept");
         in
         lib.all validPeer (builtins.attrValues vars.plannedControlPlanes)
+        && cfg.networking.firewall.checkReversePath == "loose"
+        && lib.all hasRule [
+          "iptables -t mangle -I nixos-fw-rpfilter 1 -i cilium_host -d ${vars.ciliumPods4} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN"
+          "ip6tables -t mangle -I nixos-fw-rpfilter 1 -i cilium_host -d ${vars.ciliumPods6} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN"
+        ]
         && lib.all (peerName:
           lib.hasInfix "${vars.plannedControlPlanes.${peerName}.ip4} ${peerName}"
             cfg.networking.extraHosts) (builtins.attrNames vars.plannedControlPlanes)

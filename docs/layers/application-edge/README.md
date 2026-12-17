@@ -38,8 +38,19 @@ not permitted. Route attachment to the Gateway is authorized separately by
 the Gateway's namespace selector. Apply the demo only for testing and remove
 it afterward; it exposes test endpoints if the Gateway later becomes reachable.
 The DNS demo grants `NET_BIND_SERVICE` because the CoreDNS image has that
-file capability; without it the container failed to start. The fix has not
-yet been verified on the cluster.
+file capability; without it the container failed to start. A live Deployment
+patch with this capability rolled out successfully on 2026-12-17. All three
+demo routes reported Accepted and ResolvedRefs. A TCP NodePort request from
+control-1 reached nginx, but HTTP NodePort requests from control-1 and a pod
+timed out. Hubble showed the HTTP proxy's SYN reaching nginx and nginx's
+SYN-ACK being forwarded back. A packet capture on control-1 showed repeated
+SYN-ACKs looping between `cilium_host` and `cilium_net`. The configured IPv4
+reverse-path-filter exception restored HTTP 200 when applied temporarily on
+control-1; persistent deployment has not yet been verified. A UDP NodePort
+DNS query from control-1 reached the demo CoreDNS backend and returned
+`NOERROR`. A route in an unlabeled temporary namespace was rejected with
+`NotAllowedByListeners`; enforcement of label ownership by RBAC remains
+unverified.
 
 ## Intended change
 

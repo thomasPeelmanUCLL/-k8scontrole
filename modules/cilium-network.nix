@@ -20,5 +20,9 @@ in
   networking.firewall.extraCommands = ''
     ${ipv4CiliumRules}
     ${ipv6CiliumRules}
+
+    # Cilium marks transparent proxy replies before NixOS checks --validmark.
+    iptables -t mangle -I nixos-fw-rpfilter 1 -i cilium_host -d ${vars.ciliumPods4} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN
+    ip6tables -t mangle -I nixos-fw-rpfilter 1 -i cilium_host -d ${vars.ciliumPods6} -m mark --mark 0x200/0xf00 -m socket --transparent -j RETURN
   '';
 }
