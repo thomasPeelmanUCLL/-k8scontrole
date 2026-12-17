@@ -31,6 +31,9 @@ internal ClusterIP is different from a node's CloudStack address.
   certmgr were active, and host IPv4 NodePort and IPv6 ClusterIP checks passed.
   A worker-1 pod also passed DNS and IPv4/IPv6 ingress ClusterIP checks.
   Post-switch external-path and remaining-rule checks are pending.
+- The normal worker-2 target is configured to disable kube-proxy for the next
+  migration step, but has not yet been built or deployed. Enable and verify
+  Cilium replacement on worker-2 before switching that target.
 - Flux applied the Cilium BGP setting. The operator was restarted and BGP
   CRDs appeared; worker-2's agent was restarted and recovered after initially
   waiting for those CRDs. All five agents now report healthy with their BGP

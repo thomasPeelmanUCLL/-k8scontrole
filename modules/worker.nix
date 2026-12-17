@@ -13,6 +13,7 @@ in
     apiserverAddress = api;
     easyCerts = true;
     clusterCidr = "${vars.pods4},${vars.pods6}";
+    proxy.enable = lib.mkIf (host.disableKubeProxy or false) (lib.mkForce false);
 
     kubelet = {
       nodeIp = "${host.ip4},${host.ip6}";

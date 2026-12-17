@@ -218,6 +218,11 @@ from built-in chains. The previous kube-proxy unit used the same Kubernetes
 NodePort and IPv6 ClusterIP requests returned HTTP 200. Post-cleanup rule
 removal and pod traffic remain to be verified.
 
+The normal worker-2 target is now configured to disable kube-proxy without an
+additional staging target. It has not yet been built or activated. Since
+switching it removes kube-proxy, first enable and verify Cilium replacement on
+worker-2; retain its existing generation for rollback.
+
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
 but its example assumes kube-proxy is a Kubernetes DaemonSet. This cluster

@@ -16,6 +16,7 @@ let
       role = "worker";
       ip4 = "10.1.1.154";
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:28";
+      disableKubeProxy = true;
     };
   };
   apiLoadBalancer = {
