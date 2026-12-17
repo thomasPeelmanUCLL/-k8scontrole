@@ -4,6 +4,20 @@ nixpkgs.lib.mapAttrs
   (_: c: c.config.system.build.toplevel)
   self.nixosConfigurations
 // {
+  kube-proxy-free-canary =
+    let
+      baseline = self.nixosConfigurations.k8s-worker-1.config;
+      canary = self.nixosConfigurations.kube-proxy-free-canary-k8s-worker-1.config;
+    in
+    assert baseline.services.kubernetes.proxy.enable;
+    assert !canary.services.kubernetes.proxy.enable;
+    assert canary.services.kubernetes.kubelet.enable;
+    assert canary.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp;
+    assert canary.services.kubernetes.kubelet.kubeconfig.server == baseline.services.kubernetes.kubelet.kubeconfig.server;
+    assert canary.services.kubernetes.easyCerts == baseline.services.kubernetes.easyCerts;
+    assert !(builtins.hasAttr "kubeProxyClient" canary.services.kubernetes.pki.certs);
+    assert !(builtins.hasAttr "kubeProxyClient" canary.services.certmgr.specs);
+    nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-canary" { } "touch $out";
   kubernetes-ca-fingerprint =
     let
       pkgs = nixpkgs.legacyPackages.${system};

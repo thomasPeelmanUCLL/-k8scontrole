@@ -157,8 +157,11 @@ NodePorts remain important validation targets.
 No node had the `io.cilium.migration/kube-proxy-replacement=true` label at
 the last check. Both CoreDNS replicas were on worker-2, so worker-1 is the
 initial canary candidate. The repository prepares a label-selected
-`CiliumNodeConfig`, not yet deployed; do not label a node until the NixOS
-service transition, validation and rollback are ready.
+`CiliumNodeConfig` which Flux has applied but no node selects. A temporary
+`kube-proxy-free-canary-k8s-worker-1` NixOS target disables kube-proxy only
+on worker-1; it has not been built or deployed. The normal worker-1 target
+remains the rollback configuration. Do not label or switch a node until the
+NixOS transition, validation and rollback are ready.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
@@ -171,8 +174,9 @@ iptables rules from the upstream example to this cluster.
   Cilium's Kubernetes version compatibility, existing Service/DNS/NodePort
   behavior and a maintenance window. The HAProxy VM remains a single point
   of failure. Existing Service connections may break during the change.
-- Prepare and test a persistent NixOS per-node kube-proxy disable and rollback
-  that covers workers and all control planes, without touching kubelet or PKI
+- Build and inspect the worker-1 canary and normal rollback targets on Linux.
+  Prepare and test a persistent NixOS per-node kube-proxy disable and rollback
+  for the other workers and control planes, without touching kubelet or PKI
   safeguards. A manual stop alone is not persistent across rebuilds or boots.
 - Cilium's direct `k8sServiceHost` and `k8sServicePort` have been applied and
   all agents reported healthy. Continue to verify direct API access and trust
