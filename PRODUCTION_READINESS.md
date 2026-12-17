@@ -3,7 +3,7 @@
 This document tracks the remaining work for the `lab` Kubernetes cluster. It
 is a worklist, not a production-readiness certification.
 
-Last live validation: 2026-12-16 (BGP sessions, Cilium and node health).
+Last live validation: 2026-12-17 (Cilium API configuration and node health).
 The other observations below are from earlier checks and have not all been
 rechecked since then. This document does not itself verify the live cluster.
 See the [platform layer guides](docs/layers/README.md) for how the parts fit
@@ -147,10 +147,18 @@ API and application paths until the new path and rollback are tested.
 
 On 2026-12-17, Cilium's live configuration and control-1 agent reported
 replacement disabled; the NixOS kube-proxy service on control-1 was active.
-All five nodes and Cilium pods were Ready, and an authenticated direct API
-`/readyz` request through `10.1.1.248:6443` succeeded from control-1.
-That single check does not establish direct API connectivity from every node.
-The DNS ClusterIP and ingress NodePorts remain important validation targets.
+The same service was active on worker-2. An authenticated direct API `/readyz`
+request through `10.1.1.248:6443` succeeded from control-1; a worker-2
+reachability check succeeded without verifying TLS. Flux applied the direct
+API setting, and all five agents showed that endpoint in their environment
+and reported `OK`. All nodes were Ready. The DNS ClusterIP and ingress
+NodePorts remain important validation targets.
+
+No node had the `io.cilium.migration/kube-proxy-replacement=true` label at
+the last check. Both CoreDNS replicas were on worker-2, so worker-1 is the
+initial canary candidate. The repository prepares a label-selected
+`CiliumNodeConfig`, not yet deployed; do not label a node until the NixOS
+service transition, validation and rollback are ready.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
@@ -166,11 +174,9 @@ iptables rules from the upstream example to this cluster.
 - Prepare and test a persistent NixOS per-node kube-proxy disable and rollback
   that covers workers and all control planes, without touching kubelet or PKI
   safeguards. A manual stop alone is not persistent across rebuilds or boots.
-- The repository prepares Cilium's direct `k8sServiceHost` and
-  `k8sServicePort` before removing kube-proxy; this change is not yet
-  deployed. The chart renders these into multiple pod templates, so a Helm
-  upgrade can trigger a rollout; validate API access and agent health on all
-  nodes before proceeding.
+- Cilium's direct `k8sServiceHost` and `k8sServicePort` have been applied and
+  all agents reported healthy. Continue to verify direct API access and trust
+  from every node and Service connectivity before proceeding.
 - Test a label-selected `CiliumNodeConfig` rollout on one worker and coordinate
   the NixOS service transition. Validate Cilium replacement status, DNS, IPv4
   and IPv6 Service traffic, the existing NodePort path and BGP, then migrate

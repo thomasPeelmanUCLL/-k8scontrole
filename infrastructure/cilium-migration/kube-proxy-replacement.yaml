@@ -1,0 +1,11 @@
+apiVersion: cilium.io/v2
+kind: CiliumNodeConfig
+metadata:
+  name: kube-proxy-replacement
+  namespace: kube-system
+spec:
+  nodeSelector:
+    matchLabels:
+      io.cilium.migration/kube-proxy-replacement: "true"
+  defaults:
+    kube-proxy-replacement: "true"

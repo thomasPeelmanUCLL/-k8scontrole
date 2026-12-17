@@ -13,9 +13,13 @@ internal ClusterIP is different from a node's CloudStack address.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
 - kube-proxy remains in use: Cilium's `kubeProxyReplacement` is `false`.
-- The direct API endpoint required for kube-proxy replacement is configured in
-  Git but not yet deployed or verified from every node. Applying it can roll
-  out Cilium and Envoy pods; it does not enable kube-proxy replacement.
+- The direct API endpoint required for kube-proxy replacement was applied by
+  Flux. All five agents reported healthy and showed `10.1.1.248:6443` in
+  their environment; replacement is still disabled. Full Service connectivity
+  after the rollout remains to be tested.
+- A label-selected per-node replacement override is prepared in Git but is
+  not yet deployed. No nodes had its activation label at the last check;
+  adding that label and restarting the Cilium agent would activate it.
 - Flux applied the Cilium BGP setting. The operator was restarted and BGP
   CRDs appeared; worker-2's agent was restarted and recovered after initially
   waiting for those CRDs. All five agents now report healthy with their BGP
