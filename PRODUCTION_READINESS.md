@@ -20,9 +20,10 @@ intended end product.
   the hostname mapping on control-1.
 - **Networking:** Cilium replaced Calico. Basic cross-node IPv4 and IPv6 pod
   connectivity and IPv4 API access passed. All five Cilium agents reported
-  replacement enabled via the per-node override during rollout. The last
-  observed global value was `false`; the repository now requests `true`, but
-  Flux application and final cluster-wide verification are pending.
+  replacement enabled via the per-node override during rollout. Flux has
+  since reconciled global replacement and all five agents report it enabled.
+  Worker-1 retained replacement after an agent restart without the override;
+  the remaining nodes have not been retested independently.
   Kubernetes/Cilium version compatibility and broader connectivity require
   validation.
 - **Router:** FRR is active on the HAProxy VM. All ten IPv4 and IPv6 sessions
@@ -269,9 +270,16 @@ disable kube-proxy. On worker-1, the normal target and assertions built, and
 its system path matched the running canary generation. Its dry activation
 showed no service changes.
 
-The repository now requests global `kubeProxyReplacement: true`, but Flux
-application and the resulting rollout have not yet been verified. Retain the
-per-node override until the global configuration and agents are verified.
+On 2026-12-17, the requested HelmRelease reconciliation completed
+successfully, `cilium-config` showed global `kube-proxy-replacement: true`,
+the Cilium DaemonSet reported a successful rollout, and all five nodes were
+Ready. All five agents reported replacement enabled and 5/5 cluster health.
+Worker-1 had no replacement label when its agent was recreated. The new agent
+reported replacement enabled and, after an initial health warning, 5/5 cluster
+health. The only other observed CiliumNodeConfig does not set replacement.
+The repository no longer includes the temporary replacement override, but
+its removal has not yet been verified in the cluster. The remaining agents
+have not been restarted without that override.
 
 Cilium supports a
 [per-node rollout](https://docs.cilium.io/en/v1.20/configuration/per-node-config/#example-kubeproxyreplacement-rollout),
@@ -303,12 +311,10 @@ iptables rules from the upstream example to this cluster.
 - Cilium's direct `k8sServiceHost` and `k8sServicePort` have been applied and
   all agents reported healthy. Continue to verify direct API access and trust
   from every node and Service connectivity before proceeding.
-- Test a label-selected `CiliumNodeConfig` rollout on one worker and coordinate
-  the NixOS service transition. Validate Cilium replacement status, DNS, IPv4
-  and IPv6 Service traffic, the existing NodePort path and BGP, then migrate
-  remaining nodes one by one. Stop on failure and use a validated rollback.
-  Remove the temporary per-node override only after the global setting is
-  active and verified on every node.
+- Verify Flux prunes the temporary replacement override after the change is
+  applied, and validate remaining nodes after their agents restart without it.
+  Validate DNS, IPv4 and IPv6 Service traffic, the existing NodePort path and
+  BGP. Stop on failure and use a validated rollback.
 - Test restoration of kube-proxy and Cilium's previous mode before relying on
   rollback; transitions can break established connections. Do not claim the
   requirement is complete until kube-proxy is persistently disabled and

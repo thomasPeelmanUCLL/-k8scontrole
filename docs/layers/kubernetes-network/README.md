@@ -12,11 +12,13 @@ internal ClusterIP is different from a node's CloudStack address.
   `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
 - The configured Service ranges are `10.96.0.0/16` and
   `fd73:7ab4:1c90:200::/112`; the API Service was observed as IPv4-only.
-- The last observed global `kubeProxyReplacement` value was `false`. Each
-  node reported replacement enabled via its per-node override, and all five
-  were switched to kube-proxy-free configurations. The repository now
-  requests global replacement, but Flux has not yet been verified applying
-  it. A final cluster-wide check is pending.
+- On 2026-12-17, Flux reconciled global `kubeProxyReplacement: true` and
+  `cilium-config` showed `kube-proxy-replacement: true`. All five nodes were
+  Ready, all Cilium agents reported replacement enabled and 5/5 cluster
+  health, and the DaemonSet reported a successful rollout. Worker-1 was
+  already without the replacement label when its agent was recreated; that
+  agent still reported replacement enabled and recovered to 5/5 health.
+  The other four agents have not been retested without the override.
 - The direct API endpoint required for kube-proxy replacement was applied by
   Flux. All five agents reported healthy and showed `10.1.1.248:6443` in
   their environment before replacement was enabled. On 2026-12-17, worker-1
@@ -24,7 +26,9 @@ internal ClusterIP is different from a node's CloudStack address.
   pod resolved the Kubernetes Service and reached the ingress ClusterIP.
   Host and pod checks also reached the IPv6 ingress ClusterIP. Broader Service
   connectivity remains to be tested.
-- A label-selected per-node replacement override is deployed. On 2026-12-17,
+- A label-selected per-node replacement override was observed deployed; the
+  repository no longer includes it, but its removal is not yet verified in
+  the cluster. On 2026-12-17,
   worker-1 was labeled and its Cilium agent recreated; the new pod became
   Ready and reported replacement enabled on `ens3`. The
   temporary NixOS target to disable worker-1's kube-proxy and its checks built
@@ -72,9 +76,10 @@ connectivity are not yet proven.
 
 ## Intended change
 
-Validate version compatibility and replace kube-proxy safely. Cilium will
-later allocate LoadBalancer service IPs from separately approved pools; those
-IPs are not the same as the pod pools or CloudStack VM addresses. The planned
+Validate version compatibility and replacement on the remaining nodes
+without the per-node override. Cilium will later allocate LoadBalancer
+service IPs from separately approved pools; those IPs are not the same as
+the pod pools or CloudStack VM addresses. The planned
 OPNsense LAN and Service pools must not overlap each other or the existing
 node, pod or ClusterIP networks. Addressing and routing are not selected yet.
 
