@@ -50,14 +50,20 @@ HTTP 200 on four nodes, while worker-1 returned 503 with a same-node backend.
 After deploying the local-pod exception on worker-1, its HTTP request also
 returned 200. The operator reported switching the remaining nodes; local
 IPv4 and IPv6 Gateway NodePort requests then returned HTTP 200 on all five
-nodes. This does not verify external traffic or IPv6 proxy-to-backend traffic.
+nodes. These local requests do not verify IPv6 proxy-to-backend traffic.
 An external IPv6 NodePort request reached control-1 after IPv6 was enabled
 on the client, but HTTP timed out. A temporary reverse-path-filter exception
 for that client's TCP traffic restored HTTP 200; a narrower exception requiring
 the Cilium proxy mark and a transparent socket also worked. Both temporary
 rules were removed. A temporary mark-free reverse-path check also restored
-HTTP 200. A generalized version is configured in the repository but has not
-been deployed or verified; the permanent external path remains unverified.
+HTTP 200. After deploying a generalized version on control-1, the external
+IPv6 NodePort request returned HTTP 200. The operator reported switching the
+other nodes; external IPv6 NodePort requests then returned HTTP 200 on all
+five nodes. The LoadBalancer path remains unverified.
+A simpler reverse-path configuration was tested temporarily with IPv4 and
+IPv6 HTTP traffic, including an IPv6 backend and an external IPv6 client.
+It is configured in the repository but not yet deployed persistently; see
+the [Kubernetes networking layer](../kubernetes-network/README.md).
 A UDP NodePort DNS query from control-1 reached the demo CoreDNS backend and
 returned `NOERROR`. A route in an unlabeled temporary namespace was rejected with
 `NotAllowedByListeners`; enforcement of label ownership by RBAC remains

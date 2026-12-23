@@ -40,5 +40,5 @@ ready. Verify pod connectivity, filtering, ECMP, external access, route
 withdrawal and return traffic. Do not assume an IPv6 subnet is available for
 service addresses.
 
-See [FRR stage](../../../modules/bgp-router-stage.nix) and
+See [FRR stage](../../../modules/router/bgp-router-stage.nix) and
 [target architecture](../../TARGET_ARCHITECTURE.md).

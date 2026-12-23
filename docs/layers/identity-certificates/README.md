@@ -33,6 +33,6 @@ If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public
 port forwarding alone does not configure or renew application certificates.
 
-See [control-plane PKI](../../../modules/control-plane-pki-only.nix),
-[worker certificate fix](../../../modules/easy-certs-fix.nix) and the
+See [control-plane PKI](../../../modules/kubernetes/control-plane-pki-only.nix),
+[worker certificate fix](../../../modules/kubernetes/easy-certs-fix.nix) and the
 [readiness worklist](../../../PRODUCTION_READINESS.md).

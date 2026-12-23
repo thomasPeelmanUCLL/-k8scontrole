@@ -157,7 +157,8 @@ current GitLab-primary workflow and GitHub mirror satisfy that requirement.
 
 - [`flake.nix`](./flake.nix) builds a NixOS configuration per active host and
   staged control-plane target; `nix flake check` evaluates all of these builds
-  and runs the checks defined in [`tests/flake-checks.nix`](./tests/flake-checks.nix).
+  and runs the checks collected by [`tests/flake-checks.nix`](./tests/flake-checks.nix),
+  with check definitions grouped under [`tests/checks/`](./tests/checks/).
 - The normal `k8s-control-1`, `k8s-control-2` and `k8s-control-3` targets now
   contain the active configurations. The earlier incremental and `api-active`
   target names were removed. Their Linux builds matched the deployed system
@@ -165,8 +166,8 @@ current GitLab-primary workflow and GitHub mirror satisfy that requirement.
   FRR stage.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
-- [`modules/`](./modules/) contains shared NixOS settings and the Kubernetes
-  control-plane, worker, firewall, and CNI configurations.
+- [`modules/`](./modules/) groups NixOS settings into system, network,
+  Kubernetes and router modules.
 - [`clusters/lab/`](./clusters/lab/) is the Flux entry point. Flux reconciles
   `infrastructure/` first, then `apps/`. Both Flux Kustomizations enable
   pruning, so removing a managed resource from Git can delete it from the
@@ -217,7 +218,7 @@ addressed for the intended availability and threat model:
   `easyCerts` and uses explicit certmgr specs with the existing shared CA and
   control-1 CFSSL issuer. The staged configurations are deployed, but live
   renewal remains unverified. Workers still use `easyCerts`; the targeted certmgr
-  SAN correction in [`modules/easy-certs-fix.nix`](./modules/easy-certs-fix.nix)
+  SAN correction in [`modules/kubernetes/easy-certs-fix.nix`](./modules/kubernetes/easy-certs-fix.nix)
   remains applicable to them. Validate issuance and renewal before adding the
   staged control planes to normal API traffic or using this design in production.
   The unused private-CA configuration was removed; its public certificates and

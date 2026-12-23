@@ -3,7 +3,7 @@ let
     k8s-control-1 = {
       role = "control-plane";
       ip4 = "10.1.1.237";
-      # CloudStack-assigned IPv6 (EUI-64 from MAC 02:01:00:d6:00:23), set statically in modules/base.nix
+      # CloudStack-assigned IPv6 (EUI-64 from MAC 02:01:00:d6:00:23), set statically in modules/system/base.nix
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:23";
       disableKubeProxy = true;
     };

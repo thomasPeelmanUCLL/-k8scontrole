@@ -20,8 +20,10 @@ a pruning Flux Kustomization can delete it from the cluster.
   the cert-manager HelmRelease Ready. CRD pruning is disabled to avoid
   deleting custom resources. Reconciliation does not prove Gateway traffic.
 - The Flux source credential is provisioned separately. CI runs
-  `nix flake check`, including the checks in
-  [tests/flake-checks.nix](../../../tests/flake-checks.nix).
+  `nix flake check`, including the checks collected by
+  [tests/flake-checks.nix](../../../tests/flake-checks.nix) from
+  [tests/checks](../../../tests/checks/). The GitLab job runs for merge
+  requests and the default branch, not every branch push.
 - No central NixOS builder or automatic VM deployment is configured in the
   repository. Manual VM-side configuration has not been checked.
 

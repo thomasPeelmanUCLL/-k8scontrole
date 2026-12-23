@@ -21,27 +21,27 @@
         specialArgs = { inherit vars host name; };
         modules = [
           sops-nix.nixosModules.sops
-          ./modules/base.nix
-          ./modules/firewall.nix
-          ./modules/cilium.nix
-          ./modules/easy-certs-fix.nix
-          (./modules + "/${host.role}.nix")
+          ./modules/system/base.nix
+          ./modules/network/firewall.nix
+          ./modules/network/cilium.nix
+          ./modules/kubernetes/easy-certs-fix.nix
+          (./modules/kubernetes + "/${host.role}.nix")
         ] ++ nixpkgs.lib.optional (builtins.hasAttr name vars.plannedControlPlanes)
-          ./modules/control-plane-pki-only.nix
+          ./modules/kubernetes/control-plane-pki-only.nix
           ++ nixpkgs.lib.optional (builtins.pathExists (hw name)) (hw name);
       };
       lb = vars.apiLoadBalancer;
       mkLoadBalancer = hardware: nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = { inherit vars; name = lb.name; host = lb; };
-        modules = [ ./modules/base.nix ./modules/load-balancer.nix hardware ];
+        modules = [ ./modules/system/base.nix ./modules/router/load-balancer.nix hardware ];
       };
       mkActiveHost = name: host:
         (mkHost name host).extendModules {
           modules = [
-            ./modules/etcd-member.nix
-            ./modules/control-plane-api-stage.nix
-            ./modules/control-plane-controller-stage.nix
+            ./modules/kubernetes/etcd-member.nix
+            ./modules/kubernetes/control-plane-api-stage.nix
+            ./modules/kubernetes/control-plane-controller-stage.nix
             ({ lib, ... }: {
               services.kubernetes.apiserver.extraOpts =
                 lib.mkForce "--endpoint-reconciler-type=lease";
@@ -63,7 +63,7 @@
               mkActiveHost name host
             else if name == vars.cfsslIssuerHost then
               (mkHost name host).extendModules {
-                modules = [ ./modules/etcd-peer-preparation.nix ];
+                modules = [ ./modules/kubernetes/etcd-peer-preparation.nix ];
               }
             else mkHost name host)
           flakeHosts)
@@ -71,12 +71,12 @@
           ${lb.name} = mkLoadBalancer (hw lb.name);
           bgp-router-stage-k8s-lb-1 =
             (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [ ./modules/bgp-router-stage.nix ];
+              modules = [ ./modules/router/bgp-router-stage.nix ];
             };
           api-ha-stage-k8s-lb-1 =
             (mkLoadBalancer (hw lb.name)).extendModules {
               modules = [
-                ./modules/bgp-router-stage.nix
+                ./modules/router/bgp-router-stage.nix
                 { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
               ];
             };

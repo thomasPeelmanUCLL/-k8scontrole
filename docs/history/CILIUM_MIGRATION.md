@@ -30,7 +30,9 @@ whether the issue is fully resolved remains unverified.
 Everything below records the state and decisions during the 2026-12-14
 migration, not the current cluster. The Calico manifests and staged host
 profiles it references are no longer retained in this branch. Do not run its
-commands as a current recovery or cutover procedure.
+commands as a current recovery or cutover procedure. Cilium repository paths
+shown below use the current directory name, not necessarily the name in use
+when the commands were recorded.
 
 This is a migration on `feat/cilium-migration`. On 2026-12-14 the
 operator manually applied the secondary-mode Cilium HelmRepository,
@@ -380,8 +382,8 @@ kubectl get tiers.projectcalico.org -o yaml
 
 ```sh
 kubectl kustomize infrastructure
-kubectl kustomize infrastructure/cilium-migration
-kubectl kustomize infrastructure/cilium-migration/node-config
+kubectl kustomize infrastructure/cilium
+kubectl kustomize infrastructure/cilium/node-config
 ```
 
 - [ ] Render the pinned Cilium chart and compare it with the checked-in values:
@@ -392,7 +394,7 @@ helm repo update cilium
 helm template cilium cilium/cilium \
   --version 1.20.5 \
   --namespace kube-system \
-  --values infrastructure/cilium-migration/values.yaml
+  --values infrastructure/cilium/values.yaml
 ```
 
 - [ ] Resolve the draft's difference from Cilium's documented migration

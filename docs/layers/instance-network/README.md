@@ -38,6 +38,6 @@ the current VM addresses or default routes until a staged migration and
 rollback are prepared; see the
 [migration checklist](../../../PRODUCTION_READINESS.md#opnsense-network-migration).
 
-See [host networking](../../../modules/base.nix),
-[host firewall](../../../modules/firewall.nix) and
-[router firewall](../../../modules/bgp-router-stage.nix).
+See [host networking](../../../modules/system/base.nix),
+[host firewall](../../../modules/network/firewall.nix) and
+[router firewall](../../../modules/router/bgp-router-stage.nix).

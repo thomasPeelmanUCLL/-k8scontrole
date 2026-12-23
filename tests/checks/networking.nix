@@ -1,0 +1,139 @@
+{ self, nixpkgs, system, vars, flakeHosts, lb, mkHost, mkActiveHost, mkLoadBalancer }:
+
+{
+  load-balancer-config =
+    let
+      cfg = (mkLoadBalancer {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      }).config;
+      pkgs = nixpkgs.legacyPackages.${system};
+    in
+    pkgs.runCommand "load-balancer-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
+      "haproxy -c -f ${cfg.system.build.toplevel}/etc/haproxy.cfg && touch $out";
+  api-ha-stage-config =
+    let
+      lib = nixpkgs.lib;
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+        ];
+      }).config;
+      router = ((mkLoadBalancer hardware).extendModules {
+        modules = [ ../../modules/router/bgp-router-stage.nix ];
+      }).config;
+      serverLine = name: host:
+        "server ${name} ${host.ip4}:${toString vars.apiEndpoint.port} check";
+      expected = lib.filterAttrs (_: host: host.role == "control-plane") vars.hosts
+        // vars.plannedControlPlanes;
+    in
+    assert lib.all (name: lib.hasInfix (serverLine name expected.${name}) staged.services.haproxy.config)
+      (builtins.attrNames expected);
+    assert lib.all (name: !(lib.hasInfix (serverLine name vars.plannedControlPlanes.${name})
+      router.services.haproxy.config)) (builtins.attrNames vars.plannedControlPlanes);
+    assert staged.services.frr.config == router.services.frr.config;
+    assert staged.services.frr.bgpd.extraOptions == router.services.frr.bgpd.extraOptions;
+    assert staged.networking.firewall.extraCommands == router.networking.firewall.extraCommands;
+    assert lib.elem staged.environment.etc."haproxy.cfg".source staged.systemd.services.haproxy.reloadTriggers;
+    assert staged.environment.etc."haproxy.cfg".source != router.environment.etc."haproxy.cfg".source;
+    nixpkgs.legacyPackages.${system}.runCommand "api-ha-stage-config" {
+      nativeBuildInputs = [ nixpkgs.legacyPackages.${system}.haproxy ];
+    } "haproxy -c -f ${staged.system.build.toplevel}/etc/haproxy.cfg && touch $out";
+  bgp-router-stage-config =
+    let
+      lib = nixpkgs.lib;
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      base = (mkLoadBalancer hardware).config;
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = [ ../../modules/router/bgp-router-stage.nix ];
+      }).config;
+      validPeer = peer:
+        lib.all (ip: lib.all (direction:
+          lib.hasInfix "neighbor ${ip} route-map STAGE-DENY ${direction}" staged.services.frr.config
+        ) [ "in" "out" ]) [ peer.ip4 peer.ip6 ]
+        && lib.hasInfix "iptables -A nixos-fw -i ${vars.iface} -s ${peer.ip4} -d ${lb.ip4} -p tcp --dport 179 -j nixos-fw-accept" staged.networking.firewall.extraCommands
+        && lib.hasInfix "ip6tables -A nixos-fw -i ${vars.iface} -s ${peer.ip6} -d ${lb.ip6} -p tcp --dport 179 -j nixos-fw-accept" staged.networking.firewall.extraCommands;
+    in
+    assert !base.services.frr.bgpd.enable;
+    assert staged.services.frr.bgpd.enable;
+    assert lib.elem "-n" staged.services.frr.bgpd.extraOptions;
+    assert lib.hasInfix "route-map STAGE-DENY deny 10" staged.services.frr.config;
+    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
+    assert staged.services.haproxy.config == base.services.haproxy.config;
+    nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
+  bgp-router-stage-runtime =
+    nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
+      name = "bgp-router-stage-runtime";
+      nodes.router = { lib, ... }: {
+        imports = [
+          ({ config, lib, ... }: import ../../modules/router/bgp-router-stage.nix {
+            inherit config lib vars;
+            host = lb;
+            name = lb.name;
+          })
+        ];
+        networking.firewall.backend = "iptables";
+        virtualisation.memorySize = 768;
+        virtualisation.vlans = lib.mkForce [ ];
+        virtualisation.qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+      };
+      testScript = ''
+        start_all()
+        router.wait_for_unit("frr.service")
+        router.wait_until_succeeds("vtysh -c 'show bgp summary'")
+        assert router.succeed("ls /sys/class/net").split() == ["lo"]
+        running = router.succeed("vtysh -c 'show running-config'")
+        assert "router bgp ${toString vars.bgp.routerAsn}" in running
+        assert "route-map STAGE-DENY deny 10" in running
+        for peer in ${builtins.toJSON (builtins.attrValues (vars.hosts // vars.plannedControlPlanes))}:
+            for address in (peer["ip4"], peer["ip6"]):
+                assert f"neighbor {address} remote-as ${toString vars.bgp.nodeAsn}" in running
+                for direction in ("in", "out"):
+                    assert f"neighbor {address} route-map STAGE-DENY {direction}" in running
+        router.succeed("ps -C bgpd -o args= | grep -E -- '(^| )-n( |$)'")
+        assert not router.succeed("ip -4 route show proto bgp; ip -6 route show proto bgp").strip()
+      '';
+    };
+  planned-control-plane-network =
+    let
+      lib = nixpkgs.lib;
+      validNode = name:
+        let
+          host = flakeHosts.${name};
+          cfg = self.nixosConfigurations.${name}.config;
+          iface = host.iface or vars.iface;
+          hasRule = rule: lib.hasInfix rule cfg.networking.firewall.extraCommands;
+          proxyRules = lib.filter (lib.hasInfix " -t mangle -I nixos-fw-rpfilter 1 ")
+            (lib.splitString "\n" cfg.networking.firewall.extraCommands);
+          validPeer = peer:
+            lib.all hasRule [
+              "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 10250 -j nixos-fw-accept"
+              "ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p tcp --dport 10250 -j nixos-fw-accept"
+              "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p udp --dport 8473 -j nixos-fw-accept"
+              "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 4240 -j nixos-fw-accept"
+              "ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p udp --dport 8473 -j nixos-fw-accept"
+              "ip6tables -A nixos-fw -i ${iface} -s ${peer.ip6} -p tcp --dport 4240 -j nixos-fw-accept"
+            ]
+            && (host.role != "control-plane" || hasRule
+              "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 6443 -j nixos-fw-accept");
+        in
+        lib.all validPeer (builtins.attrValues vars.plannedControlPlanes)
+        && cfg.networking.firewall.checkReversePath == "loose"
+        && lib.all hasRule [
+          "iptables -t mangle -I nixos-fw-rpfilter 1 -m mark --mark 0x200/0xf00 -m rpfilter --loose -j RETURN"
+          "ip6tables -t mangle -I nixos-fw-rpfilter 1 -m mark --mark 0x200/0xf00 -m rpfilter --loose -j RETURN"
+        ]
+        && builtins.length proxyRules == 2
+        && lib.all (peerName:
+          lib.hasInfix "${vars.plannedControlPlanes.${peerName}.ip4} ${peerName}"
+            cfg.networking.extraHosts) (builtins.attrNames vars.plannedControlPlanes)
+        && (host.role != "control-plane" || cfg.networking.hosts."127.0.0.2" == [ ]);
+    in
+    assert lib.all validNode (builtins.attrNames flakeHosts);
+    nixpkgs.legacyPackages.${system}.runCommand "planned-control-plane-network" { } "touch $out";
+}

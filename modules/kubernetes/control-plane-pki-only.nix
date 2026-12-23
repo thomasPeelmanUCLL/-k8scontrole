@@ -3,7 +3,7 @@ let
   kube = config.services.kubernetes;
   token = "${kube.secretsPath}/apitoken.secret";
   signer = kube.pki.certs.serviceAccount.key;
-  ca = ../pki/kubernetes-ca.pem;
+  ca = ../../pki/kubernetes-ca.pem;
 in
 {
   services.cfssl.enable = lib.mkForce false;
@@ -36,7 +36,7 @@ in
         [[ "$token_value" =~ ^[[:xdigit:]]{32}$ ]] || { echo "Invalid CFSSL token." >&2; exit 1; }
         unset token_value
         actual="$(${pkgs.openssl}/bin/openssl pkey -in ${lib.escapeShellArg signer} -pubout -outform DER | ${pkgs.coreutils}/bin/sha256sum)"
-        expected="$(${pkgs.openssl}/bin/openssl pkey -pubin -in ${../pki/service-account-public.pem} -outform DER | ${pkgs.coreutils}/bin/sha256sum)"
+        expected="$(${pkgs.openssl}/bin/openssl pkey -pubin -in ${../../pki/service-account-public.pem} -outform DER | ${pkgs.coreutils}/bin/sha256sum)"
         test "$actual" = "$expected" || { echo "Service-account signing key does not match the pinned public key." >&2; exit 1; }
         ${pkgs.coreutils}/bin/chown root:root ${lib.escapeShellArg token}
         ${pkgs.coreutils}/bin/chmod 0400 ${lib.escapeShellArg token}

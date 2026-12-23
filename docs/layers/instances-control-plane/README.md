@@ -40,4 +40,4 @@ dependencies and preparing rollback.
 
 - [Host inventory](../../../cluster-vars.nix)
 - [NixOS targets](../../../flake.nix)
-- [API load balancer](../../../modules/load-balancer.nix)
+- [API load balancer](../../../modules/router/load-balancer.nix)
