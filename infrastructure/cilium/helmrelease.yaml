@@ -8,10 +8,12 @@ spec:
   releaseName: cilium
   install:
     createNamespace: true
+  upgrade:
+    timeout: 20m
   chart:
     spec:
       chart: cilium
-      version: "1.20.6"
+      version: "1.21.0-pre.5"
       sourceRef:
         kind: HelmRepository
         name: cilium
@@ -20,3 +22,10 @@ spec:
     - kind: ConfigMap
       name: cilium-values
       valuesKey: values.yaml
+  values:
+    bpf:
+      masquerade: false
+    cni:
+      checkHostPortConflict: false
+    k8sClusterNetworkPolicy:
+      enabled: false
