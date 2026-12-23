@@ -70,13 +70,10 @@ in
       make_case "$case2"
       ln -s "$case2/systems/2" "$case2/booted"
       : > "$TEST_LOG"
-      if bash ${../../modules/system/nix-gc-prune.sh} "$case2/profiles/system" "$case2/booted" "$case2/state/pending" 2> error; then
-        echo "Cleanup should reject deletion of the booted generation" >&2
-        exit 1
-      fi
-      grep -F 'Booted system is not among the retained generations' error
-      test ! -s "$TEST_LOG"
-      test -e "$case2/profiles/system-1-link"
+      bash ${../../modules/system/nix-gc-prune.sh} "$case2/profiles/system" "$case2/booted" "$case2/state/pending"
+      grep -Fx 'DELETE 1' "$TEST_LOG"
+      test ! -e "$case2/profiles/system-1-link"
+      for n in 2 3 4 5 6; do test -e "$case2/profiles/system-$n-link"; done
 
       case3="$PWD/case3"
       make_case "$case3"
@@ -105,6 +102,19 @@ in
       bash ${../../modules/system/nix-gc-prune.sh} "$case4/profiles/system" "$case4/booted" "$case4/state/pending"
       grep -Fx 'DELETE 11 10 9' "$TEST_LOG"
       for n in 12 13 14 15; do test -e "$case4/profiles/system-$n-link"; done
+
+      case5="$PWD/case5"
+      make_case "$case5"
+      mkdir "$case5/other-system"
+      ln -s "$case5/other-system" "$case5/booted"
+      : > "$TEST_LOG"
+      if bash ${../../modules/system/nix-gc-prune.sh} "$case5/profiles/system" "$case5/booted" "$case5/state/pending" 2> error; then
+        echo "Cleanup should reject an unidentified booted system" >&2
+        exit 1
+      fi
+      grep -F 'Booted system does not match a system generation' error
+      test ! -s "$TEST_LOG"
+      test -e "$case5/profiles/system-1-link"
       touch "$out"
     '';
 }

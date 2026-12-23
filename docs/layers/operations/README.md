@@ -67,14 +67,21 @@ garbage collection reported 3.0 GiB freed. I/O pressure rose substantially
 during collection and later fell. Other machines have not yet been cleaned.
 
 The repository configures daily Nix garbage collection for the six named
-machines, but this configuration has not been deployed or verified live.
+machines. On 2026-12-23, worker-2's timer was enabled, and a manual service
+run succeeded, retaining generations 13-15. Worker-1's timer was enabled,
+but its manual cleanup refused to run because the booted system was older
+than the retained set: generation 22 was booted and generation 29 was
+current. The repository changes the guard to retain the booted generation as
+an extra; that change is not yet deployed. Deployment on the
+other four machines and an automatic timer-triggered run remain unverified.
 The timers are staggered hourly from 00:00 through 05:00 local time, with up
 to ten minutes of random delay; missed runs are not caught up. Staggering and
 idle I/O priority do not guarantee that collection will not overlap or affect
 the shared storage. Before collection, the service retains the current system
 generation and two previous ones, as well as newer generations. It refuses to
-prune if the booted system would not be retained, refreshes the boot menu
-after pruning, and retries a failed boot-menu refresh before later collection.
+prune if the booted system does not match a system generation, otherwise it
+retains that generation too. It refreshes the boot menu after pruning and
+retries a failed boot-menu refresh before later collection.
 It does not delete generations of other profiles. Avoid system switches during
 the maintenance window; scheduled cleanup has not been tested concurrently
 with NixOS activation.

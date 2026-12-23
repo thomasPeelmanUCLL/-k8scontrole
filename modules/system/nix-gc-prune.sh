@@ -52,15 +52,18 @@ for link in "${links[@]}"; do
     retained=$((retained + 1))
   else
     keep=false
-    remove+=("$number")
   fi
-  if [[ $keep == true && $(readlink -f -- "$link") == "$booted" ]]; then
+  if [[ $(readlink -f -- "$link") == "$booted" && ( $keep == true || $booted_retained == false ) ]]; then
+    keep=true
     booted_retained=true
+  fi
+  if [[ $keep == false ]]; then
+    remove+=("$number")
   fi
 done
 
 if [[ $booted_retained != true ]]; then
-  echo "Booted system is not among the retained generations; refusing cleanup" >&2
+  echo "Booted system does not match a system generation; refusing cleanup" >&2
   exit 1
 fi
 
