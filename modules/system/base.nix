@@ -3,6 +3,8 @@ let
   iface = host.iface or vars.iface;
 in
 {
+  imports = [ ./nix-gc.nix ];
+
   networking.hostName = name;
   networking.extraHosts = lib.concatStringsSep "\n"
     (lib.mapAttrsToList (n: h: "${h.ip4} ${n}")
