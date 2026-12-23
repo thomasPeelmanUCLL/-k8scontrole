@@ -37,6 +37,44 @@ reference its `web` Service; a cross-namespace backend reference is otherwise
 not permitted. Route attachment to the Gateway is authorized separately by
 the Gateway's namespace selector. Apply the demo only for testing and remove
 it afterward; it exposes test endpoints if the Gateway later becomes reachable.
+
+The demo also configures a test ServiceAccount, `gateway-route-author`, with a
+Role to manage HTTPRoutes, TCPRoutes and UDPRoutes only in `gateway-demo`.
+It does not grant management of Namespaces, the shared Gateway, or the backend
+ReferenceGrant. This identity is for impersonation tests, not a real team's
+credentials. These RBAC changes have not been deployed or verified live.
+The existing TCP and UDP demo routes remain in `gateway-demo-backend` and
+are not writable by this identity under the demo Role. A new TCP or UDP
+route in `gateway-demo` needs an appropriate Service there, or a separately
+authorized cross-namespace backend; the existing ReferenceGrant permits only
+the demo HTTPRoute to use `web` across namespaces.
+
+To apply and verify the optional demo from the repository root, using an
+administrator kubeconfig for the intended cluster:
+
+```bash
+kubectl apply -k tests/gateway-demo
+bash tests/gateway-demo/verify-delegation.sh
+kubectl -n gateway-demo get httproute web -o yaml
+```
+
+The verification script only reads resources and checks authorization; its
+caller must be allowed to impersonate the ServiceAccount and its groups.
+It checks expected grants and selected denials, and reports API and
+impersonation errors rather than treating them as denials. Broader existing
+RBAC can add privileges, so a failed denial needs investigation. Passing these
+spot checks does not establish that every possible privilege is denied.
+Check the route's `Accepted` and `ResolvedRefs` conditions and their observed
+generation separately; RBAC permission alone does not prove route attachment
+or traffic flow. The Nix flake check validates the rendered demo RBAC and tests
+the checker with a mock, not against a running cluster.
+
+The namespace selector does not enforce hostname ownership between allowed
+tenants. TCP and UDP listeners also share a port without a tenant ownership
+policy. Do not treat this demo as production tenant isolation: establish
+admission and ownership policies, control who may label namespaces, and
+verify real tenant identities and effective RBAC before onboarding teams.
+
 The DNS demo grants `NET_BIND_SERVICE` because the CoreDNS image has that
 file capability; without it the container failed to start. A live Deployment
 patch with this capability rolled out successfully on 2026-12-17. All three

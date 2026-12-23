@@ -16,6 +16,10 @@ they authenticate application hostnames to clients.
 - Nginx Proxy Manager is the existing external HTTP/HTTPS edge. Its
   certificate management is outside this repository.
 
+The optional Gateway demo configures a test-only ServiceAccount for route
+authorization checks. It is not a real tenant identity, and its RBAC has not
+been verified live. See the [Gateway layer](../application-edge/README.md).
+
 The NixOS certificate manager and the Kubernetes `cert-manager` project are
 different components. Do not put private keys or plaintext credentials in Git.
 On 2026-12-17, Flux reported Kubernetes cert-manager `v1.21.3` installed with

@@ -15,6 +15,11 @@ All ten BGP sessions are established, with no BGP routes shown. Prometheus and
 Grafana are not deployed; certificate renewal, restore and broader failure
 behavior remain unverified.
 
+The Gateway demo's flake check tests rendered RBAC and a mock authorization
+checker. The optional live checker and its impersonation requirements are
+documented in the [Gateway layer](../application-edge/README.md); neither
+check proves that traffic flows.
+
 ## Required evidence
 
 - Verify routes on FRR and service access from outside Kubernetes.

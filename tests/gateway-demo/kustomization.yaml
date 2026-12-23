@@ -4,3 +4,4 @@ resources:
   - namespaces.yaml
   - backends.yaml
   - routes.yaml
+  - tenant-rbac.yaml
