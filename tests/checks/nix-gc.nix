@@ -39,6 +39,19 @@ in
       EOF
       chmod +x mock/nix-env
 
+      cat > mock/nix-store <<'EOF'
+      #!${pkgs.bash}/bin/bash
+      set -eu
+      test "$1" = --query
+      test "$2" = --roots
+      case "$TEST_ROOT_MODE" in
+        present) printf '%s -> %s\n' "$TEST_BOOTED_LINK" "$3" ;;
+        absent) printf '%s -> %s\n' /other/root "$3" ;;
+        error) exit 1 ;;
+      esac
+      EOF
+      chmod +x mock/nix-store
+
       make_case() {
         local dir=$1
         mkdir -p "$dir/profiles" "$dir/systems"
@@ -108,13 +121,32 @@ in
       mkdir "$case5/other-system"
       ln -s "$case5/other-system" "$case5/booted"
       : > "$TEST_LOG"
+      export TEST_BOOTED_LINK="$case5/booted"
+      export TEST_ROOT_MODE=absent
       if bash ${../../modules/system/nix-gc-prune.sh} "$case5/profiles/system" "$case5/booted" "$case5/state/pending" 2> error; then
-        echo "Cleanup should reject an unidentified booted system" >&2
+        echo "Cleanup should reject an unrooted booted system" >&2
         exit 1
       fi
-      grep -F 'Booted system does not match a system generation' error
+      grep -F 'Booted system is neither a retained generation nor a verified runtime root' error
       test ! -s "$TEST_LOG"
       test -e "$case5/profiles/system-1-link"
+
+      export TEST_ROOT_MODE=error
+      if bash ${../../modules/system/nix-gc-prune.sh} "$case5/profiles/system" "$case5/booted" "$case5/state/pending" 2> error; then
+        echo "Cleanup should reject a failed root query" >&2
+        exit 1
+      fi
+      grep -F 'Cannot verify garbage-collection roots for the booted system' error
+      test ! -s "$TEST_LOG"
+      test -e "$case5/profiles/system-1-link"
+
+      export TEST_ROOT_MODE=present
+      bash ${../../modules/system/nix-gc-prune.sh} "$case5/profiles/system" "$case5/booted" "$case5/state/pending"
+      grep -Fx 'DELETE 2 1' "$TEST_LOG"
+      grep -Fx 'BOOT boot' "$TEST_LOG"
+      test ! -e "$case5/profiles/system-1-link"
+      test ! -e "$case5/profiles/system-2-link"
+      for n in 3 4 5 6; do test -e "$case5/profiles/system-$n-link"; done
       touch "$out"
     '';
 }

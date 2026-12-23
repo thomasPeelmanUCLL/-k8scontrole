@@ -63,8 +63,20 @@ for link in "${links[@]}"; do
 done
 
 if [[ $booted_retained != true ]]; then
-  echo "Booted system does not match a system generation; refusing cleanup" >&2
-  exit 1
+  if ! roots=$(nix-store --query --roots "$booted"); then
+    echo "Cannot verify garbage-collection roots for the booted system; refusing cleanup" >&2
+    exit 1
+  fi
+  while IFS= read -r root; do
+    if [[ $root == "$booted_link -> $booted" ]]; then
+      booted_retained=true
+      break
+    fi
+  done <<< "$roots"
+  if [[ $booted_retained != true ]]; then
+    echo "Booted system is neither a retained generation nor a verified runtime root; refusing cleanup" >&2
+    exit 1
+  fi
 fi
 
 if ((${#remove[@]} > 0)); then
