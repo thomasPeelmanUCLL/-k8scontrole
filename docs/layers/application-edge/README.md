@@ -43,11 +43,15 @@ The test does not verify DNS, TLS, LoadBalancer access or credential delivery.
 An HTTPRoute for `shores-of-ebaria.tenants.iswleuven.be` is in this repository
 alongside the existing Ingress. Its separate Flux reconciler was deployed
 suspended, passed selected identity checks and was switched to this
-repository's separate route subdirectory. The repository now enables the
-reconciler, but permanent route deployment and traffic remain unverified.
-The route targets only the HTTP listener. A
-Cloudflare DNS-01 staging Issuer and Certificate are also prepared behind a
-suspended Flux Kustomization; they do not configure a public HTTPS listener.
+repository's separate route subdirectory. On 2026-12-26 the enabled reconciler
+became Ready and owned only this HTTPRoute. The route reported Accepted and
+ResolvedRefs at its current generation, and three HTTP requests through the
+Gateway NodePort returned 200; three requests to the existing Ingress also
+returned 200. This does not verify public DNS, HTTPS or external reachability.
+The route targets only the HTTP listener. The repository prepares an HTTP-01
+staging Issuer and Certificate in the Shores namespace behind a suspended Flux
+Kustomization. This configuration has not been deployed and does not configure
+a public HTTPS listener.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last

@@ -76,11 +76,12 @@ a pruning Flux Kustomization can delete it from the cluster.
   source was changed to this repository's `tenants/shores-of-ebaria` directory
   and verified live while suspended. The repository subsequently changed its
   path to the `routes` subdirectory, and the reconciler was verified still
-  suspended. The repository now enables this reconciler; applying the change
-  and actual Flux route reconciliation remain unverified. Pruning is disabled
-  by the operator's choice: removing route YAML from Git does not delete the
-  live HTTPRoute. An administrator must review and remove retired routes. All
-  effective permissions remain unverified.
+  suspended. On 2026-12-26 the enabled reconciler became Ready with only the
+  HTTPRoute in its inventory. The route was accepted, its references resolved,
+  and three requests through the Gateway NodePort returned HTTP 200. Pruning is
+  disabled by the operator's choice: removing route YAML from Git does not
+  delete the live HTTPRoute. An administrator must review and remove retired
+  routes. All effective permissions remain unverified.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from

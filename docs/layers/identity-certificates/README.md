@@ -42,16 +42,29 @@ compatibility risk.
 
 ## Intended change
 
-The operator selected Let's Encrypt with Cloudflare DNS-01 for the Shores
-hostname. A staging Issuer and Certificate are prepared behind a suspended
-Flux Kustomization, which was observed suspended on 2026-12-26; the Issuer
-and Certificate are not deployed or verified. The staging
-certificate is not publicly trusted. The Cloudflare token must be provisioned
-out of band in `platform-gateway`, not committed to Git. Limit it to the
-necessary DNS zone; DNS edit access can affect other records in that zone.
-Verify DNS control, staging issuance and renewal behavior before configuring
-production issuance and a Gateway HTTPS listener. The public IPv6 HTTPS path
-also remains unverified.
+The operator initially selected Let's Encrypt with Cloudflare DNS-01 for the
+Shores hostname, then selected HTTP-01 instead. The repository prepares an
+HTTP-01 staging Issuer and Certificate in `shores-of-ebaria` behind a
+suspended Flux Kustomization; the change is not deployed. The solver's
+temporary HTTPRoute is intended to attach through the existing namespace
+selector and hostname policy, without changing either. The staging
+certificate and its Secret would be in the Shores namespace and are not
+configured for Gateway HTTPS. A staging certificate is not publicly trusted.
+Do not provision a Cloudflare token for the superseded DNS-01 plan.
+On 2026-12-26, a query to the public resolver 1.1.1.1 returned Cloudflare
+nameservers for `iswleuven.be` and NXDOMAIN for `tenants.iswleuven.be`, the
+Shores hostname and its ACME challenge name. This does not verify account
+access or a public traffic path. HTTP-01 needs public DNS and a working port 80
+path to the challenge solver. The existing Gateway listener namespace selector
+and hostname policy must also allow the solver's temporary HTTPRoute without
+weakening tenant isolation. On 2026-12-26 selected impersonated checks allowed
+cert-manager to create and delete solver resources in the Shores namespace,
+and a solver-like HTTPRoute passed a server-side admission dry run. This does
+not verify actual solver operation. The operator selected a temporary
+single-node IPv6 test on control-1; its port forwarding and firewall
+configuration have not yet been designed or verified. Verify staging issuance
+and renewal before configuring production issuance and a Gateway HTTPS
+listener. The public IPv6 HTTP and HTTPS paths remain unverified.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public

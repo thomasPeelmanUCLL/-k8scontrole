@@ -232,14 +232,18 @@ in
     certificate, = (
         resource for resource in resources if resource["kind"] == "Certificate"
     )
-    assert issuer["metadata"]["namespace"] == "platform-gateway"
-    assert certificate["metadata"]["namespace"] == "platform-gateway"
+    assert issuer["metadata"]["namespace"] == "shores-of-ebaria"
+    assert certificate["metadata"]["namespace"] == "shores-of-ebaria"
     acme = issuer["spec"]["acme"]
     assert acme["server"] == "https://acme-staging-v02.api.letsencrypt.org/directory"
     assert acme["solvers"] == [{
-        "dns01": {"cloudflare": {"apiTokenSecretRef": {
-            "name": "cloudflare-dns-token", "key": "api-token",
-        }}}
+        "http01": {"gatewayHTTPRoute": {
+            "serviceType": "ClusterIP",
+            "parentRefs": [{
+                "name": "shared", "namespace": "platform-gateway",
+                "kind": "Gateway", "sectionName": "http",
+            }],
+        }}
     }]
     assert certificate["spec"]["issuerRef"] == {
         "name": issuer["metadata"]["name"],
@@ -252,6 +256,22 @@ in
     gateway, = (
         resource for resource in render("${../../infrastructure/platform-gateway}")
         if resource["kind"] == "Gateway"
+    )
+    listener, = (
+        item for item in gateway["spec"]["listeners"] if item["name"] == "http"
+    )
+    assert listener["protocol"] == "HTTP" and listener["port"] == 80
+    namespaces = listener["allowedRoutes"]["namespaces"]
+    assert namespaces["from"] == "Selector"
+    tenant_namespace, = (
+        resource for resource in render("${../../infrastructure}")
+        if resource["kind"] == "Namespace"
+        and resource["metadata"]["name"] == certificate["metadata"]["namespace"]
+    )
+    labels = tenant_namespace["metadata"]["labels"]
+    assert all(
+        labels.get(key) == value
+        for key, value in namespaces["selector"]["matchLabels"].items()
     )
     assert {listener["protocol"] for listener in gateway["spec"]["listeners"]} == {
         "HTTP", "TCP", "UDP"

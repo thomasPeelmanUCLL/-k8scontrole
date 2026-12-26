@@ -124,8 +124,10 @@ change.
    delivery and other Gateway paths remain unverified. A separate route-only
    Flux identity was deployed with reconciliation suspended and passed
    selected impersonated checks. Its platform-repository source was verified
-   while suspended. The repository now enables route reconciliation; permanent
-   route deployment and traffic remain unverified. The app Flux source was
+   while suspended. The enabled route reconciler subsequently became Ready,
+   the permanent HTTPRoute was accepted and its references resolved, and
+   three Gateway NodePort requests returned HTTP 200. Public DNS, HTTPS and
+   external reachability remain unverified. The app Flux source was
    moved from GitHub to the tenant directory; its Deployment and Service
    retained their UIDs and the existing Ingress returned HTTP 200. Pruning is
    disabled, so removed route YAML requires manual
@@ -137,8 +139,11 @@ change.
    reconciliation enabled while containment is improved. The operator later
    clarified that the current objective is a platform-controlled
    demonstration simulating a team.
-   Let's Encrypt with Cloudflare DNS-01 was selected; verify DNS ownership,
-   staging issuance and renewal before configuring a public certificate.
+   Let's Encrypt HTTP-01 was selected in place of DNS-01; its staging
+   manifests are prepared but remain suspended and unverified. Design a public
+   port 80 path and verify the temporary solver route before testing staging
+   issuance and renewal or configuring a public certificate. The staging
+   certificate Secret is in the Shores namespace, not the Gateway namespace.
    Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.
 4. **Prove the migration and failure behavior.** Migrate an existing Ingress
