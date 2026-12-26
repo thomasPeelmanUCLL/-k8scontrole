@@ -5,3 +5,4 @@ resources:
   - cert-manager
   - coredns.yaml
   - ingress-nginx
+  - shores-of-ebaria-namespace.yaml

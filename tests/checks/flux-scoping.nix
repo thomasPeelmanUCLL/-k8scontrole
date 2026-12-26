@@ -37,6 +37,29 @@ in
         "metadata": {"name": "shores-of-ebaria"},
     }
 
+    infrastructure = list(yaml.safe_load_all(subprocess.check_output(
+        ["kubectl", "kustomize", "${../../infrastructure}"], text=True
+    )))
+    platform_namespace, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "Namespace"
+        and resource["metadata"]["name"] == "shores-of-ebaria"
+    )
+    labels = platform_namespace["metadata"]["labels"]
+    assert labels["kustomize.toolkit.fluxcd.io/prune"] == "disabled"
+    assert labels.get("platform.example.org/gateway-access") != "allowed"
+
+    with open("${../../clusters/lab/apps.yaml}") as file:
+        apps_parent = yaml.safe_load(file)
+    with open("${../../clusters/lab/infrastructure.yaml}") as file:
+        infrastructure_parent = yaml.safe_load(file)
+    assert apps_parent["spec"]["dependsOn"] == [{"name": "infrastructure"}]
+    assert infrastructure_parent["spec"]["path"] == "./infrastructure"
+    assert infrastructure_parent["spec"]["prune"] is True
+    assert infrastructure_parent["spec"]["sourceRef"] == {
+        "kind": "GitRepository", "name": "flux-system"
+    }
+
     for existing_labels in ({}, {"existing": "preserved"}):
         namespace = {
             "apiVersion": "v1",

@@ -28,12 +28,13 @@ a pruning Flux Kustomization can delete it from the cluster.
   tracked manifests can have cluster-wide effects unless reconciliation is
   restricted. On 2026-12-26, selected live authorization checks confirmed
   that the controller identity could create Namespaces and ClusterRoleBindings.
-- The next staged change excludes the existing Namespace from the app
-  Kustomization before a separate platform Kustomization adopts it. This
-  exclusion is not yet verified live. If applied, the Namespace will
-  temporarily have no Flux manager, and a clean bootstrap will be incomplete
-  until the platform-managed Namespace is added and verified. Do not treat
-  this intermediate state as a completed ownership transfer.
+- On 2026-12-26 the app Kustomization excluded the existing Namespace from
+  its inventory while pruning was disabled. The same protected Namespace
+  remained and the website returned HTTP 200. It temporarily has no Flux
+  manager. The repository stages adoption by the infrastructure
+  Kustomization, with prune protection; adoption is not yet verified live.
+  A clean bootstrap remains unverified, and this intermediate state is not a
+  completed ownership transfer.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from
