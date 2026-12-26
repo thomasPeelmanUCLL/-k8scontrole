@@ -19,7 +19,12 @@ a pruning Flux Kustomization can delete it from the cluster.
   tracks the app's GitHub `main` branch. Its live configuration last checked
   on 2026-12-26 did not specify a reconciliation ServiceAccount. The
   repository stages a switch to the scoped identity and target namespace;
-  that switch has not yet been verified live. Flux applied pruning disabled and a
+  on 2026-12-26 the app Kustomization reported `HealthCheckFailed` after the
+  switch and had not reached its new observed generation. Its health check
+  reported that the scoped identity could not list ReplicaSets in the app
+  namespace. The repository stages that read-only permission; it has not yet
+  been verified live. The website Deployment remained available and its
+  Ingress NodePort returned HTTP 200. Flux applied pruning disabled and a
   prune-protection label on the existing app Namespace; the app Kustomization
   was Ready, the Deployment rolled out, and the Ingress NodePort returned
   HTTP 200. While pruning is disabled, resources removed from the app source
@@ -40,7 +45,8 @@ a pruning Flux Kustomization can delete it from the cluster.
   prune protection enabled. Three IPv4 NodePort requests returned HTTP 200.
   A clean bootstrap remains unverified.
 - A Flux reconciliation ServiceAccount in `flux-system` has a RoleBinding
-  granting selected Service and Deployment permissions in `shores-of-ebaria`.
+  granting selected Service and Deployment permissions in `shores-of-ebaria`;
+  the repository also stages permission to list ReplicaSets there.
   On 2026-12-26 selected impersonated authorization checks and server-side
   dry runs passed, including denial of Ingress creation. The Role does not
   include deletion; pruning remains disabled. These checks do not prove all

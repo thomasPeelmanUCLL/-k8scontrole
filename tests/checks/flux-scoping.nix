@@ -98,15 +98,18 @@ in
         and resource["metadata"]["name"] == reconciler
         and resource["metadata"].get("namespace") == "shores-of-ebaria"
     )
-    assert len(role["rules"]) == 2
+    assert len(role["rules"]) == 3
     for rule, group, resource in zip(
-        role["rules"], ("", "apps"), ("services", "deployments")
+        role["rules"][:2], ("", "apps"), ("services", "deployments")
     ):
         assert rule == {
             "apiGroups": [group],
             "resources": [resource],
             "verbs": ["get", "list", "watch", "create", "patch"],
         }
+    assert role["rules"][2] == {
+        "apiGroups": ["apps"], "resources": ["replicasets"], "verbs": ["list"]
+    }
     binding, = (
         resource for resource in infrastructure
         if resource["kind"] == "RoleBinding"
