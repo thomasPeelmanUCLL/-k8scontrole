@@ -175,6 +175,32 @@ in
         "request": celpy.json_to_cel({"namespace": route["metadata"]["namespace"]}),
     })
     assert bool(result), "Demo HTTPRoute must satisfy the tenant hostname policy"
+
+    gateway, = (r for r in resources if r["kind"] == "Gateway")
+    listeners = {listener["name"]: listener for listener in gateway["spec"]["listeners"]}
+    assert listeners["http"]["allowedRoutes"]["namespaces"] == {
+        "from": "Selector",
+        "selector": {"matchLabels": {"platform.example.org/gateway-access": "allowed"}},
+    }
+    for kind, listener_name, protocol, port in (
+        ("TCPRoute", "tcp", "TCP", 8080),
+        ("UDPRoute", "udp", "UDP", 5353),
+    ):
+        listener = listeners[listener_name]
+        assert listener["protocol"] == protocol and listener["port"] == port
+        route, = (r for r in demo if r["kind"] == kind)
+        assert route["spec"]["parentRefs"] == [{
+            "name": gateway["metadata"]["name"],
+            "namespace": gateway["metadata"]["namespace"],
+            "sectionName": listener_name,
+        }]
+        assert listener["allowedRoutes"]["namespaces"] == {
+            "from": "Selector",
+            "selector": {"matchLabels": {
+                "platform.example.org/gateway-access": "allowed",
+                "kubernetes.io/metadata.name": route["metadata"]["namespace"],
+            }},
+        }
     PY
     touch "$out"
   '';

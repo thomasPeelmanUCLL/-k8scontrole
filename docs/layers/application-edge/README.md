@@ -20,8 +20,8 @@ Nginx Proxy Manager is outside this repository. Ingress NGINX uses NodePorts
 application configuration are managed through Flux.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
-Gateway in `platform-gateway`. Its HTTP, TCP and UDP listeners are configured
-to allow routes only from namespaces labeled
+Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last
+observed on 2026-12-26 selected namespaces labeled
 `platform.example.org/gateway-access=allowed`.
 Only platform administrators should be able to apply that label; namespace
 RBAC must enforce this. On 2026-12-17, the Gateway and its three listeners
@@ -53,6 +53,16 @@ and selected denials. The existing HTTPRoute reported `Accepted=True` and
 also impersonated the identity to create a temporary HTTPRoute; it reached
 `Accepted=True` and `ResolvedRefs=True` at generation 1 and was then deleted.
 Traffic through that temporary route was not tested.
+
+On 2026-12-26, further impersonated checks allowed HTTPRoute creation in
+`gateway-demo` and denied it in `gateway-demo-backend`. Selected checks also
+denied namespace and Gateway patches, role-binding creation, ServiceAccount
+token creation, impersonation, and admission-policy patches. Server-side dry
+runs as this identity allowed its own hostname, denied another tenant's
+hostname through the admission policy, and denied a namespace-label patch.
+These checks do not verify real credentials or all possible privileges. The
+demo role still grants TCPRoute and UDPRoute management; shared-port ownership
+has not been enforced.
 
 On 2026-12-23, a separate temporary namespace test initially rejected an
 unlabeled HTTPRoute with `NotAllowedByListeners` and accepted it after the
@@ -210,6 +220,25 @@ are not writable by this identity under the demo Role. A new TCP or UDP
 route in `gateway-demo` needs an appropriate Service there, or a separately
 authorized cross-namespace backend; the existing ReferenceGrant permits only
 the demo HTTPRoute to use `web` across namespaces.
+
+The repository now additionally selects `gateway-demo-backend` as the sole
+namespace for the existing TCP port 8080 and UDP port 5353 listeners, using
+Kubernetes' immutable `kubernetes.io/metadata.name` label alongside the
+existing access label. On 2026-12-26 an isolated temporary Gateway using these
+selectors accepted TCP and UDP routes from `gateway-demo-backend` and rejected
+routes from another namespace that had the general access label. Five TCP
+responses matched the existing demo baseline, and five UDP DNS queries returned
+`NOERROR` through the temporary Gateway's IPv4 NodePorts. The other namespace's
+Services had no endpoints, and the DNS queries did not independently verify
+backend identity. The temporary routes and namespaces were submitted for
+deletion. The shared Gateway change is not yet deployed or verified.
+
+The platform must assign separate listeners and ports to other namespaces; this
+configuration does not automatically provision them. Route creation can succeed
+even when the Gateway rejects attachment, so verify route status and traffic,
+including revocation behavior. Protect Gateway and namespace management with
+RBAC, including namespace creation and deletion; ownership assumes a namespace
+belongs to one trusted team.
 
 To apply and verify the optional demo from the repository root, using an
 administrator kubeconfig for the intended cluster:

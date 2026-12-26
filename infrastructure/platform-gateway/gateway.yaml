@@ -24,6 +24,7 @@ spec:
           selector:
             matchLabels:
               platform.example.org/gateway-access: "allowed"
+              kubernetes.io/metadata.name: gateway-demo-backend
     - name: udp
       protocol: UDP
       port: 5353
@@ -33,3 +34,4 @@ spec:
           selector:
             matchLabels:
               platform.example.org/gateway-access: "allowed"
+              kubernetes.io/metadata.name: gateway-demo-backend

@@ -17,8 +17,9 @@ they authenticate application hostnames to clients.
   certificate management is outside this repository.
 
 The optional Gateway demo configures a test-only ServiceAccount for route
-authorization checks. Selected live authorization checks passed on 2026-12-23;
-it is not a real tenant identity. See the [Gateway layer](../application-edge/README.md).
+authorization checks. Selected impersonated checks passed on 2026-12-26; they
+do not verify a real tenant login or credentials. See the
+[Gateway layer](../application-edge/README.md).
 The tenant hostname suffix policy does not configure DNS, prove domain
 ownership, issue HTTPS certificates, or replace namespace RBAC.
 

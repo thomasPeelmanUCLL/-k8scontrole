@@ -100,8 +100,16 @@ change.
    policy and binding, which passed selected HTTPRoute update and GRPCRoute
    create dry runs; the demo returned HTTP 200 through worker-2's IPv4
    NodePort. Admission does not revalidate existing routes; maintain their
-   inventory. Tenant RBAC, Gateway attachment alternatives, and TCP/UDP port
-   ownership remain separate isolation requirements.
+   inventory. Selected impersonated ServiceAccount RBAC and admission checks
+   passed, including denial of namespace-label patches; this does not verify
+   real tenant login or all privileges. The demo role grants TCP/UDP route
+   management; the repository proposes restricting each current TCP/UDP
+   listener to the demo backend namespace. An isolated Gateway accepted the
+   owner routes, rejected routes from another allowed namespace, and passed
+   selected IPv4 NodePort traffic checks on 2026-12-26; the shared Gateway
+   change is not yet deployed or verified. Tenant identity and RBAC, Gateway
+   attachment alternatives, and TCP/UDP port ownership remain separate
+   isolation requirements.
    Choose the cert-manager issuer, DNS ownership and
    challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.
