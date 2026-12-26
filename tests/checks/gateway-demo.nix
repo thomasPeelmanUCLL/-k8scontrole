@@ -3,6 +3,7 @@
 let
   pkgs = nixpkgs.legacyPackages.${system};
   python = pkgs.python3.withPackages (packages: [ packages.pyyaml ]);
+  policyPython = pkgs.python3.withPackages (packages: [ packages.pyyaml packages.cel-python ]);
 in
 {
   gateway-demo-delegation = pkgs.runCommand "gateway-demo-delegation" {
@@ -101,6 +102,80 @@ in
         exit 1
       fi
     done
+    touch "$out"
+  '';
+  gateway-tenant-hostnames = pkgs.runCommand "gateway-tenant-hostnames" {
+    nativeBuildInputs = [ pkgs.kubectl policyPython ];
+  } ''
+    python - <<'PY'
+    import subprocess
+    import celpy
+    import yaml
+
+    def render(path):
+        output = subprocess.check_output(["kubectl", "kustomize", path], text=True)
+        return list(yaml.safe_load_all(output))
+
+    resources = render("${../../infrastructure/platform-gateway}")
+    policy, = (r for r in resources if r["kind"] == "ValidatingAdmissionPolicy")
+    binding, = (r for r in resources if r["kind"] == "ValidatingAdmissionPolicyBinding")
+    assert policy["spec"]["failurePolicy"] == "Fail"
+    rules, = policy["spec"]["matchConstraints"]["resourceRules"]
+    assert set(rules["apiGroups"]) == {"gateway.networking.k8s.io"}
+    assert set(rules["apiVersions"]) == {"*"}
+    assert set(rules["operations"]) == {"CREATE", "UPDATE"}
+    assert set(rules["resources"]) == {"httproutes", "grpcroutes"}
+    assert binding["spec"]["policyName"] == policy["metadata"]["name"]
+    assert set(binding["spec"]["validationActions"]) == {"Deny", "Audit"}
+
+    expression, = policy["spec"]["validations"]
+    environment = celpy.Environment()
+    program = environment.program(environment.compile(expression["expression"]))
+
+    shared = {"name": "shared", "namespace": "platform-gateway"}
+    other = {"name": "other", "namespace": "platform-gateway"}
+    cases = [
+        ("apex", "team-a", [shared], ["team-a.tenants.iswleuven.be"], True),
+        ("subdomain", "team-a", [shared], ["app.team-a.tenants.iswleuven.be"], True),
+        ("wildcard", "team-a", [shared], ["*.team-a.tenants.iswleuven.be"], True),
+        ("nested wildcard", "team-a", [shared], ["*.app.team-a.tenants.iswleuven.be"], True),
+        ("multiple valid", "team-a", [shared], ["team-a.tenants.iswleuven.be", "*.team-a.tenants.iswleuven.be"], True),
+        ("other tenant", "team-a", [shared], ["team-b.tenants.iswleuven.be"], False),
+        ("mixed", "team-a", [shared], ["team-a.tenants.iswleuven.be", "team-b.tenants.iswleuven.be"], False),
+        ("broader wildcard", "team-a", [shared], ["*.tenants.iswleuven.be"], False),
+        ("suffix spoof", "team-a", [shared], ["not-team-a.tenants.iswleuven.be"], False),
+        ("extra suffix", "team-a", [shared], ["team-a.tenants.iswleuven.be.example.org"], False),
+        ("missing hosts", "team-a", [shared], None, False),
+        ("empty hosts", "team-a", [shared], [], False),
+        ("multiple parents", "team-a", [other, shared], ["team-b.tenants.iswleuven.be"], False),
+        ("explicit defaults", "team-a", [shared | {"group": "gateway.networking.k8s.io", "kind": "Gateway"}], ["team-b.tenants.iswleuven.be"], False),
+        ("same namespace", "platform-gateway", [{"name": "shared"}], ["team-b.tenants.iswleuven.be"], False),
+        ("other gateway", "team-a", [other], ["team-b.tenants.iswleuven.be"], True),
+        ("same name elsewhere", "team-a", [{"name": "shared"}], ["team-b.tenants.iswleuven.be"], True),
+        ("other kind", "team-a", [shared | {"kind": "Service"}], ["team-b.tenants.iswleuven.be"], True),
+        ("other group", "team-a", [shared | {"group": "example.org"}], ["team-b.tenants.iswleuven.be"], True),
+        ("no parents", "team-a", None, None, True),
+    ]
+    for label, namespace, parents, hosts, expected in cases:
+        spec = {}
+        if parents is not None:
+            spec["parentRefs"] = parents
+        if hosts is not None:
+            spec["hostnames"] = hosts
+        result = program.evaluate({
+            "object": celpy.json_to_cel({"spec": spec}),
+            "request": celpy.json_to_cel({"namespace": namespace}),
+        })
+        assert bool(result) is expected, (label, result)
+
+    demo = render("${../gateway-demo}")
+    route, = (r for r in demo if r["kind"] == "HTTPRoute")
+    result = program.evaluate({
+        "object": celpy.json_to_cel(route),
+        "request": celpy.json_to_cel({"namespace": route["metadata"]["namespace"]}),
+    })
+    assert bool(result), "Demo HTTPRoute must satisfy the tenant hostname policy"
+    PY
     touch "$out"
   '';
 }

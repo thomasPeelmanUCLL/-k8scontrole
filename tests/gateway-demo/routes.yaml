@@ -24,7 +24,7 @@ spec:
       namespace: platform-gateway
       sectionName: http
   hostnames:
-    - gateway-demo.invalid
+    - gateway-demo.tenants.iswleuven.be
   rules:
     - backendRefs:
         - name: web

@@ -20,8 +20,9 @@ Nginx Proxy Manager is outside this repository. Ingress NGINX uses NodePorts
 application configuration are managed through Flux.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
-Gateway in `platform-gateway`. Its HTTP, TCP and UDP listeners allow routes
-only from namespaces labeled `platform.example.org/gateway-access=allowed`.
+Gateway in `platform-gateway`. Its HTTP, TCP and UDP listeners are configured
+to allow routes only from namespaces labeled
+`platform.example.org/gateway-access=allowed`.
 Only platform administrators should be able to apply that label; namespace
 RBAC must enforce this. On 2026-12-17, the Gateway and its three listeners
 were accepted but not programmed while awaiting an address. Traffic remains
@@ -37,12 +38,166 @@ reference its `web` Service; a cross-namespace backend reference is otherwise
 not permitted. Route attachment to the Gateway is authorized separately by
 the Gateway's namespace selector. Apply the demo only for testing and remove
 it afterward; it exposes test endpoints if the Gateway later becomes reachable.
+The demo requires dual-stack Services and configures nginx to listen on IPv4
+and IPv6. On 2026-12-26, the operator applied this configuration, the web
+Deployment rolled out, and both Services showed IPv4 and IPv6 EndpointSlices.
 
 The demo also configures a test ServiceAccount, `gateway-route-author`, with a
 Role to manage HTTPRoutes, TCPRoutes and UDPRoutes only in `gateway-demo`.
 It does not grant management of Namespaces, the shared Gateway, or the backend
 ReferenceGrant. This identity is for impersonation tests, not a real team's
-credentials. These RBAC changes have not been deployed or verified live.
+credentials. On 2026-12-23, the operator applied the demo and the
+impersonated authorization checks passed for the configured route permissions
+and selected denials. The existing HTTPRoute reported `Accepted=True` and
+`ResolvedRefs=True`, both observed at its current generation. The operator
+also impersonated the identity to create a temporary HTTPRoute; it reached
+`Accepted=True` and `ResolvedRefs=True` at generation 1 and was then deleted.
+Traffic through that temporary route was not tested.
+
+On 2026-12-23, a separate temporary namespace test initially rejected an
+unlabeled HTTPRoute with `NotAllowedByListeners` and accepted it after the
+allow label was added. After the label was removed, the route still reported
+`Accepted=True` for at least 90 seconds. The namespace was then deleted.
+A second temporary test confirmed that its unique backend continued returning
+HTTP 200 through the Gateway NodePort for 90 seconds after label removal;
+an existing demo route also returned HTTP 200 as a control. The route remained
+`Accepted=True`, and the test namespace was deleted afterward. The cause and
+whether revocation eventually occurs are unverified. Do not rely on label
+removal as immediate revocation or onboard production tenants on that basis.
+
+In a third temporary test on the same day, the route remained accepted and
+served its unique backend for 30 seconds after label removal. Annotating only
+the temporary HTTPRoute was followed by `Accepted=False` with
+`NotAllowedByListeners`; its backend still returned HTTP 200 in the first
+sample and the Gateway returned HTTP 404 in the next sample, 10 seconds later.
+The existing demo route returned HTTP 200 throughout, and the temporary
+namespace was deleted. This supports a missed-reconciliation explanation,
+but does not prove the internal cause or establish annotation as a reliable
+revocation procedure.
+
+After upgrading to Cilium `1.21.0-pre.5`, another temporary HTTPRoute test
+removed the allow label without annotating the route. The first sample showed
+`Accepted=False:NotAllowedByListeners` while the test backend still returned
+HTTP 200. By the 10-second sample the Gateway returned HTTP 404, and it
+continued to do so through 90 seconds; the existing demo route returned
+HTTP 200 throughout. The test namespace was deleted. This verifies the
+observed IPv4 HTTP NodePort path only, not immediate revocation, TCP or UDP
+routes, other paths, or production tenant isolation.
+
+After the upgrade, the demo TCPRoute and UDPRoute reported `Accepted=True`
+and `ResolvedRefs=True`. An HTTP request to the TCP NodePort at control-1's
+IPv4 address returned 200, and a DNS query to its UDP NodePort returned
+`NOERROR`; these checks did not independently verify the backend identity.
+From the Windows environment, the demo HTTP route returned 200 through
+control-1's IPv6 NodePort. Requests to its TCP NodePort and a DNS query to
+its UDP NodePort timed out from that environment; the operator reported
+opening ports, but both tests timed out again. The causes were not established.
+The reported CloudStack IPv6 rules targeted worker-2, while the initial
+external probes targeted control-1. Retesting worker-2 externally returned
+HTTP 200 on the HTTP NodePort, but the TCP and UDP probes timed out. An
+internal IPv6 test from control-1 to worker-2 also returned HTTP 200 on the
+HTTP NodePort, while the TCP connection failed and the UDP query reported
+host unreachable. This does not by itself identify the blocking layer.
+None of these checks uses a Gateway LoadBalancer address.
+
+On 2026-12-26 the Gateway Service reported dual-stack addresses. Worker-2's
+Cilium service list showed IPv6 TCP and UDP NodePorts without backends,
+while the corresponding IPv4 NodePorts had backends. The demo `web` and
+`dns` Services each had only IPv4 EndpointSlices, although their pods had
+both IPv4 and IPv6 addresses. This is consistent with the missing IPv6
+backends in the observed service entries; IPv6 backend listening and
+end-to-end traffic remained to be checked. A subsequent direct query from
+control-1 to the DNS pod returned `NOERROR` over both IPv4 and IPv6. The web
+pod's nginx configuration listened on IPv4 port 8080, and a direct IPv6
+connection failed.
+An isolated temporary Gateway and dual-stack DNS Service then returned
+`NOERROR` via worker-2's IPv4 and IPv6 UDP NodePorts from control-1. Both
+EndpointSlice families were present and the UDPRoute reported Accepted and
+ResolvedRefs. The namespace was submitted for deletion; external access was
+not tested. A separate temporary TCP Gateway and dual-stack nginx Service,
+with nginx listening on both IP families, returned the expected backend
+response over both IPv4 and IPv6 NodePorts from control-1. Its TCPRoute
+reported Accepted and ResolvedRefs, and its namespace was submitted for
+deletion.
+
+After applying the dual-stack demo, an external Windows client reached the
+shared Gateway on worker-2 over IPv6: HTTP through the TCP NodePort returned
+200, and a DNS query through the UDP NodePort returned `NOERROR`. The existing
+HTTP route also returned 200. Windows `nslookup` timed out for the UDP test,
+but a separate UDP DNS query from Python received a valid response; its
+timeout remains unexplained. This tests those NodePorts, not a Gateway
+LoadBalancer address or general external reachability.
+
+A temporary HTTPS Gateway with a self-signed certificate returned HTTP 200
+from its unique backend through control-1's IPv4 NodePort. The client verified
+the certificate using the temporary certificate as its trust anchor, and the
+HTTPRoute reported Accepted and ResolvedRefs. The Gateway still reported
+`Programmed=False` without an address during this test. The namespace was
+submitted for deletion. This does not verify external HTTPS, public
+certificate issuance, renewal, or a LoadBalancer path.
+
+In a hostname-ownership test, two separately labeled temporary namespaces
+each attached an HTTPRoute for the same unique hostname. Both routes reported
+Accepted and ResolvedRefs. Before the second route was created, the first
+backend served the hostname. After both attached, six requests returned three
+responses from the first backend, two from the second, and one HTTP 503.
+The operator requested deletion of both namespaces. This demonstrates that
+the current setup does not enforce exclusive hostname ownership for the
+tested HTTP path; it does not establish a general traffic-selection rule.
+
+The repository now defines a fail-closed admission policy for new or updated
+HTTPRoutes and GRPCRoutes that reference `platform-gateway/shared`. It requires
+every hostname to be the route namespace's
+`<namespace>.tenants.iswleuven.be` name or a subdomain of it, including
+wildcards such as `*.team-a.tenants.iswleuven.be`. Hostnames are required.
+Other Gateways are outside this policy. The policy and its deny binding have
+not yet been deployed. On 2026-12-26 an isolated temporary policy using the
+same expression and a binding scoped to a temporary namespace passed live
+API admission tests: valid and wildcard HTTPRoutes, a valid GRPCRoute and an
+unrelated Gateway were allowed; another tenant's hostname, mixed hostnames and
+missing HTTPRoute hostnames were denied, as was an invalid GRPCRoute hostname.
+An invalid HTTPRoute update was denied and a wildcard update was allowed.
+The API reported an empty type-checking result. The temporary binding, policy
+and namespace were submitted for deletion. This does not verify the permanent
+binding or Gateway traffic. Admission does not revalidate existing routes:
+before deploying it, inventory and migrate existing routes, then verify both
+allowed and denied creates and updates against the API.
+Removing the binding disables this admission enforcement but does not restore
+any previously changed routes. Flux tracks this directory, so publishing the
+binding to its configured branch enables enforcement when Flux reconciles.
+
+On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
+using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses
+`gateway-demo.tenants.iswleuven.be`. The operator temporarily added that
+hostname to the live route alongside `gateway-demo.invalid`; requests with
+both Host headers returned HTTP 200 through worker-2's IPv4 NodePort. After
+the operator removed the old hostname, that path returned HTTP 404 for the old
+name and HTTP 200 for the new name. No DNS record or certificate for the new
+name is established by this change.
+
+The [Gateway API cross-namespace guide](https://gateway-api.sigs.k8s.io/guides/user-guides/multiple-ns/)
+describes the same selector pattern and says only matching namespaces may
+attach. The [Cilium 1.20 Gateway documentation](https://docs.cilium.io/en/v1.20/network/servicemesh/gateway-api/gateway-api/)
+describes the operator validating routes and supplying Envoy configuration;
+the failed revocation is not explained by the documented selector semantics.
+Cilium's [1.20 compatibility matrix](https://docs.cilium.io/en/v1.20/network/kubernetes/compatibility/)
+lists Kubernetes 1.33-1.36 for end-to-end testing, while this cluster has been
+reported as 1.37.2. That version difference is a risk, not an established cause.
+
+The [Cilium 1.20.5 namespace watch handler](https://github.com/cilium/cilium/blob/v1.20.5/operator/pkg/gateway-api/watch-handlers/namespaces.go)
+identifies affected Gateways by listing namespaces that currently match the
+selector. After label removal, the namespace may no longer be in that list, so
+the Gateway may not be queued for reconciliation. This matches the observed
+behavior, but the running controller's internal execution has not been traced.
+On 2026-12-23, the operator Deployment specified image `v1.20.5`, and both
+operator pods reported the corresponding image digest. The queried
+HelmRelease `lastAppliedRevision` field was empty.
+[Upstream PR 49238](https://github.com/cilium/cilium/pull/49238) changes the
+handler to match the event object's labels; the
+[1.20.6 handler](https://github.com/cilium/cilium/blob/v1.20.6/operator/pkg/gateway-api/watch-handlers/namespaces.go)
+still uses the old approach. The pre-release test above supports the change
+working for the tested path, but does not establish a safe production upgrade.
+
 The existing TCP and UDP demo routes remain in `gateway-demo-backend` and
 are not writable by this identity under the demo Role. A new TCP or UDP
 route in `gateway-demo` needs an appropriate Service there, or a separately
@@ -64,16 +219,20 @@ It checks expected grants and selected denials, and reports API and
 impersonation errors rather than treating them as denials. Broader existing
 RBAC can add privileges, so a failed denial needs investigation. Passing these
 spot checks does not establish that every possible privilege is denied.
+The `namespaces` warnings are expected because Namespaces are cluster-scoped.
 Check the route's `Accepted` and `ResolvedRefs` conditions and their observed
 generation separately; RBAC permission alone does not prove route attachment
 or traffic flow. The Nix flake check validates the rendered demo RBAC and tests
 the checker with a mock, not against a running cluster.
 
-The namespace selector does not enforce hostname ownership between allowed
-tenants. TCP and UDP listeners also share a port without a tenant ownership
-policy. Do not treat this demo as production tenant isolation: establish
-admission and ownership policies, control who may label namespaces, and
-verify real tenant identities and effective RBAC before onboarding teams.
+The namespace selector alone does not enforce hostname ownership. Until the
+admission policy is deployed and verified, the observed hostname collision
+remains possible. Even then, existing routes are not retroactively checked,
+and TCP and UDP listeners share ports without a tenant ownership policy.
+Restrict tenant access to their own namespaces, the Gateway, namespace labels,
+admission resources and alternative attachment mechanisms such as ListenerSets.
+Verify real tenant identities and effective RBAC before onboarding teams; the
+policy alone is not production tenant isolation.
 
 The DNS demo grants `NET_BIND_SERVICE` because the CoreDNS image has that
 file capability; without it the container failed to start. A live Deployment

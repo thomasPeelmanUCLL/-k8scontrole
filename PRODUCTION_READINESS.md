@@ -80,8 +80,30 @@ change.
    meets the HTTP, TCP and UDP requirements. Configure explicitly allowed
    namespaces and at least one cross-namespace `ReferenceGrant` in the
    referenced resource's namespace; test that unauthorized attachments are
-   rejected. Choose the cert-manager issuer, DNS ownership and challenge
-   method, then test issuance and renewal. Design the public TCP/UDP paths
+   rejected. On 2026-12-23, a temporary HTTPRoute remained `Accepted=True` and
+   its backend continued serving HTTP 200 through the Gateway NodePort for
+   90 seconds after its namespace's allow label was removed. Treat this as a
+   production isolation blocker. A separate temporary route became rejected
+   after an annotation, and its traffic stopped by the next 10-second sample;
+   this supports, but does not prove, missed reconciliation. After upgrading
+   to `1.21.0-pre.5`, a repeat HTTP NodePort test without annotation showed
+   rejection and HTTP 404 by the 10-second sample through 90 seconds. Traffic
+   still returned HTTP 200 at the first sample. Verify other paths, route
+   types, sustained behavior and production readiness before relying on the
+   selector. Two allowed temporary namespaces also attached HTTPRoutes for the
+   same hostname; subsequent requests reached both backends. Exclusive
+   hostname ownership is not enforced for that tested HTTP path.
+   The repository defines a namespace-based suffix policy for HTTPRoutes and
+   GRPCRoutes on the shared Gateway. An isolated temporary policy passed
+   selected API admission tests on 2026-12-26; the permanent policy and binding
+   have not been deployed or verified.
+   Admission does not revalidate existing routes; inventory and migrate them
+   before enforcement. The demo's observed route was cut over to its new
+   hostname on 2026-12-26; recheck the inventory before enforcement. Tenant
+   RBAC, Gateway attachment alternatives, and TCP/UDP port ownership remain
+   separate isolation requirements.
+   Choose the cert-manager issuer, DNS ownership and
+   challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.
 4. **Prove the migration and failure behavior.** Migrate an existing Ingress
    application while a continuous load test measures downtime. Power off a

@@ -1,0 +1,37 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-hostnames.platform.example.org
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["httproutes", "grpcroutes"]
+  validations:
+    - expression: >-
+        !has(object.spec.parentRefs) ||
+        !object.spec.parentRefs.exists(parent,
+          parent.name == 'shared' &&
+          (!has(parent.group) || parent.group == 'gateway.networking.k8s.io') &&
+          (!has(parent.kind) || parent.kind == 'Gateway') &&
+          (has(parent.namespace)
+            ? parent.namespace == 'platform-gateway'
+            : request.namespace == 'platform-gateway')
+        ) ||
+        (has(object.spec.hostnames) && size(object.spec.hostnames) > 0 &&
+          object.spec.hostnames.all(hostname,
+            hostname == request.namespace + '.tenants.iswleuven.be' ||
+            hostname.endsWith('.' + request.namespace + '.tenants.iswleuven.be')
+          ))
+      message: "Routes attached to platform-gateway/shared must specify only hostnames in their namespace's tenants.iswleuven.be suffix."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-hostnames.platform.example.org
+spec:
+  policyName: tenant-hostnames.platform.example.org
+  validationActions: [Deny, Audit]
