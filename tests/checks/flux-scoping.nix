@@ -9,7 +9,6 @@ in
     nativeBuildInputs = [ pkgs.kubectl python ];
   } ''
     python - <<'PY'
-    import copy
     import pathlib
     import subprocess
     import tempfile
@@ -28,10 +27,14 @@ in
     spec = kustomization["spec"]
     assert spec["prune"] is False
     assert spec["path"] == "./k8s"
+    assert spec["dependsOn"] == [{"name": "infrastructure"}]
     patches = spec["patches"]
     assert len(patches) == 1
-    assert patches[0]["target"] == {
-        "version": "v1", "kind": "Namespace", "name": "shores-of-ebaria"
+    assert yaml.safe_load(patches[0]["patch"]) == {
+        "$patch": "delete",
+        "apiVersion": "v1",
+        "kind": "Namespace",
+        "metadata": {"name": "shores-of-ebaria"},
     }
 
     for existing_labels in ({}, {"existing": "preserved"}):
@@ -76,12 +79,7 @@ in
             (item["kind"], item["metadata"]["name"]): item
             for item in yaml.safe_load_all(result)
         }
-        expected_namespace = copy.deepcopy(namespace)
-        expected_namespace["metadata"].setdefault("labels", {})[
-            "kustomize.toolkit.fluxcd.io/prune"
-        ] = "disabled"
         assert actual == {
-            ("Namespace", "shores-of-ebaria"): expected_namespace,
             ("Namespace", "shores-of-ebaria-extra"): other_namespace,
             ("Service", "website"): service,
             ("Ingress", "website"): ingress,

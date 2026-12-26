@@ -16,6 +16,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
+  dependsOn:
+    - name: infrastructure
   sourceRef:
     kind: GitRepository
     name: shores-of-ebaria
@@ -23,15 +25,10 @@ spec:
   prune: false
   wait: true
   patches:
-    - target:
-        version: v1
-        kind: Namespace
-        name: shores-of-ebaria
-      patch: |-
+    - patch: |-
+        $patch: delete
         apiVersion: v1
         kind: Namespace
         metadata:
           name: shores-of-ebaria
-          labels:
-            kustomize.toolkit.fluxcd.io/prune: disabled
 
