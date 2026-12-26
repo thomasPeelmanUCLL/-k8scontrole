@@ -24,6 +24,10 @@ inventory with pruning disabled. The infrastructure Kustomization adopted the
 same Ingress with unchanged routing and prune protection. Three requests
 returned HTTP 200 through control-1's IPv4 NodePort.
 
+The repository stages an HTTPRoute-only team identity for Shores of Ebaria.
+The namespace is not yet enabled for shared Gateway attachment, and the
+identity has not yet been verified live.
+
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last
 observed on 2026-12-26 selected namespaces labeled

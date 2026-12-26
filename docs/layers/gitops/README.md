@@ -16,25 +16,19 @@ a pruning Flux Kustomization can delete it from the cluster.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
 - The [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
-  tracks the app's GitHub `main` branch. Its live configuration last checked
-  on 2026-12-26 did not specify a reconciliation ServiceAccount. The
-  repository stages a switch to the scoped identity and target namespace;
-  on 2026-12-26 the app Kustomization reported `HealthCheckFailed` after the
-  switch and had not reached its new observed generation. Its health check
-  reported that the scoped identity could not list ReplicaSets in the app
-  namespace. The repository stages that read-only permission; it has not yet
-  been verified live. The website Deployment remained available and its
-  Ingress NodePort returned HTTP 200. Flux applied pruning disabled and a
-  prune-protection label on the existing app Namespace; the app Kustomization
-  was Ready, the Deployment rolled out, and the Ingress NodePort returned
-  HTTP 200. While pruning is disabled, resources removed from the app source
-  remain in the cluster and need review before pruning is restored. The
-  repository's
+  tracks the app's GitHub `main` branch. On 2026-12-26 it was switched to a
+  scoped reconciliation ServiceAccount and target namespace, with pruning
+  disabled. Its initial health check failed because that identity could not
+  list ReplicaSets in the app namespace. After granting that list-only
+  permission, a requested reconciliation reached Ready at its current
+  generation and the website returned HTTP 200 in three samples. While
+  pruning is disabled, resources removed from the app source remain in the
+  cluster and need review before pruning is restored. The repository's
   [Flux installation](../../../clusters/lab/flux-system/gotk-components.yaml)
-  binds `kustomize-controller` to `cluster-admin`; therefore, changes to the
-  tracked manifests can have cluster-wide effects unless reconciliation is
-  restricted. On 2026-12-26, selected live authorization checks confirmed
-  that the controller identity could create Namespaces and ClusterRoleBindings.
+  binds `kustomize-controller` to `cluster-admin`; Kustomizations without a
+  restricted reconciliation identity can therefore have cluster-wide effects.
+  On 2026-12-26, selected live authorization checks confirmed that the
+  controller identity could create Namespaces and ClusterRoleBindings.
 - On 2026-12-26 the app Kustomization excluded the existing Namespace from
   its inventory while pruning was disabled. The infrastructure Kustomization
   then adopted the same protected Namespace, and the website returned HTTP
@@ -45,15 +39,19 @@ a pruning Flux Kustomization can delete it from the cluster.
   prune protection enabled. Three IPv4 NodePort requests returned HTTP 200.
   A clean bootstrap remains unverified.
 - A Flux reconciliation ServiceAccount in `flux-system` has a RoleBinding
-  granting selected Service and Deployment permissions in `shores-of-ebaria`;
-  the repository also stages permission to list ReplicaSets there.
-  On 2026-12-26 selected impersonated authorization checks and server-side
-  dry runs passed, including denial of Ingress creation. The Role does not
-  include deletion; pruning remains disabled. These checks do not prove all
-  permissions, and this scoping alone is not sufficient to trust
-  team-controlled workloads. A rendered extra Namespace can be renamed by
-  the target-namespace transformer rather than excluded; Namespace RBAC must
-  still prevent the scoped identity from changing it.
+  granting selected Service and Deployment permissions and permission to list
+  ReplicaSets in `shores-of-ebaria`. On 2026-12-26 selected impersonated
+  authorization checks and server-side dry runs passed, including denial of
+  Ingress creation. Subsequent checks allowed listing ReplicaSets only in the
+  app namespace and denied selected other ReplicaSet operations. The Role
+  does not include deletion; pruning remains disabled. These checks do not
+  prove all permissions, and this scoping alone is not sufficient to trust
+  team-controlled workloads. A rendered extra Namespace can be renamed by the
+  target-namespace transformer rather than excluded; Namespace RBAC must still
+  prevent the scoped identity from changing it.
+- The repository stages a separate HTTPRoute-only team identity in
+  `shores-of-ebaria`. Gateway attachment remains disabled for this namespace,
+  and the identity and credential delivery have not yet been verified live.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from

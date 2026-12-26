@@ -127,6 +127,44 @@ in
         and subject in resource.get("subjects", [])
     ] == [binding]
 
+    author = "gateway-route-author"
+    author_account, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "ServiceAccount"
+        and resource["metadata"]["name"] == author
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert author_account["automountServiceAccountToken"] is False
+    author_role, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "Role"
+        and resource["metadata"]["name"] == author
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert author_role["rules"] == [{
+        "apiGroups": ["gateway.networking.k8s.io"],
+        "resources": ["httproutes"],
+        "verbs": ["get", "list", "watch", "create", "update", "patch", "delete"],
+    }]
+    author_binding, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "RoleBinding"
+        and resource["metadata"]["name"] == author
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert author_binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": author
+    }
+    author_subject = {
+        "kind": "ServiceAccount", "name": author, "namespace": "shores-of-ebaria"
+    }
+    assert author_binding["subjects"] == [author_subject]
+    assert [
+        resource for resource in infrastructure
+        if resource["kind"] in {"RoleBinding", "ClusterRoleBinding"}
+        and author_subject in resource.get("subjects", [])
+    ] == [author_binding]
+
     with open("${../../clusters/lab/apps.yaml}") as file:
         apps_parent = yaml.safe_load(file)
     with open("${../../clusters/lab/infrastructure.yaml}") as file:

@@ -17,11 +17,19 @@ they authenticate application hostnames to clients.
   certificate management is outside this repository.
 
 The optional Gateway demo configures a test-only ServiceAccount for route
-authorization checks. Selected impersonated checks passed on 2026-12-26; they
-do not verify a real tenant login or credentials. See the
+authorization checks. On 2026-12-26 a temporary, Secret-bound ServiceAccount
+token authenticated successfully on control-1 and passed selected
+authorization and admission checks. The Secret was deleted after the test.
+This does not verify credential delivery or login for a real team. See the
 [Gateway layer](../application-edge/README.md).
 The tenant hostname suffix policy does not configure DNS, prove domain
 ownership, issue HTTPS certificates, or replace namespace RBAC.
+
+The repository stages a `gateway-route-author` ServiceAccount for the Shores
+of Ebaria team with namespace-local HTTPRoute permissions only. It has not yet
+been verified live, and no team credential has been issued or delivered.
+Automatic token mounting is disabled but does not prevent explicit token
+requests or projected tokens.
 
 The NixOS certificate manager and the Kubernetes `cert-manager` project are
 different components. Do not put private keys or plaintext credentials in Git.
