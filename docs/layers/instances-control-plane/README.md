@@ -31,6 +31,11 @@ The `api-ha-stage-k8s-lb-1` target was deployed and HAProxy reloaded with all
 three backends while retaining FRR. The Kubernetes API Service lists all three
 API endpoints. End-to-end API failover remains unverified.
 
+An opt-in `gateway-http-stage-k8s-lb-1` target retains those API backends and
+FRR while preparing a separate IPv6 HTTP frontend. It does not open the
+firewall and has not been deployed. Validate the built configuration and
+prepare API rollback before any switch on the shared VM.
+
 ## Configuration
 
 The planned OPNsense L2 network is not yet reflected in these configurations.

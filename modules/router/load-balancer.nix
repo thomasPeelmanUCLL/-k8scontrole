@@ -4,6 +4,7 @@ let
   controlPlanes = lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts
     // lib.genAttrs config.k8scontrole.apiExtraControlPlanes
       (name: vars.plannedControlPlanes.${name});
+  gatewayNodes = vars.hosts // vars.plannedControlPlanes;
 in
 {
   options.k8scontrole.apiExtraControlPlanes = lib.mkOption {
@@ -11,6 +12,8 @@ in
     default = [ ];
     description = "Additional control-plane API backends enabled on this load balancer.";
   };
+  options.k8scontrole.gatewayHttpProxy = lib.mkEnableOption
+    "the staged IPv6 HTTP proxy to the observed Gateway NodePort";
 
   config = {
   services.haproxy = {
@@ -31,6 +34,17 @@ in
         ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
           (name: node: "server ${name} ${node.ip4}:${toString vars.apiEndpoint.port} check")
           controlPlanes)}
+    '' + lib.optionalString config.k8scontrole.gatewayHttpProxy ''
+
+      frontend gateway_http
+        bind [${host.ip6}]:80 v6only
+        default_backend gateway_http_nodes
+
+      backend gateway_http_nodes
+        balance roundrobin
+        ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
+          (name: node: "server ${name} ${node.ip4}:32284 check")
+          gatewayNodes)}
     '';
   };
 

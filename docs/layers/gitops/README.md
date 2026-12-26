@@ -11,6 +11,10 @@ a pruning Flux Kustomization can delete it from the cluster.
 - [NixOS targets](../../../flake.nix) and [host settings](../../../modules/)
   define the operating-system side. Apply the staged targets used by the
   running hosts rather than assuming every default target is safe.
+- The opt-in `gateway-http-stage-k8s-lb-1` target builds on the deployed
+  three-backend API and FRR stage, adding an IPv6 HTTP proxy configuration
+  without opening the firewall. It is not deployed; verify its observed
+  Gateway NodePort and API rollback before switching.
 - Flux's [cluster entry](../../../clusters/lab/flux-system/gotk-sync.yaml)
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)

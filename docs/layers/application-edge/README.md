@@ -53,6 +53,20 @@ staging Issuer and Certificate in the Shores namespace behind a suspended Flux
 Kustomization. This configuration has not been deployed and does not configure
 a public HTTPS listener.
 
+On 2026-12-26, the load-balancer VM's HAProxy was active, ports 80 and 443
+had no listening sockets, and its IPv6 firewall did not allow port 80. From
+that VM, the Shores hostname returned HTTP 200 through the Gateway's IPv4
+NodePort `32284` on each of the five nodes. This does not verify public IPv6
+reachability or the CloudStack firewall.
+
+The opt-in `gateway-http-stage-k8s-lb-1` NixOS target prepares an IPv6 port 80
+HAProxy frontend to those five NodePorts while preserving the API frontend
+and staged FRR configuration. It does not open the firewall and has not been
+deployed or tested live. Its backend checks only TCP connectivity. NodePort
+`32284` was observed live but is not pinned in the Gateway Service definition;
+verify it before activation and after Service recreation. Public exposure
+would make all routes on the shared HTTP listener reachable, not just Shores.
+
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last
 observed on 2026-12-26 selected namespaces labeled

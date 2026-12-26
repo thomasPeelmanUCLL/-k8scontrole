@@ -45,7 +45,9 @@ compatibility risk.
 The operator initially selected Let's Encrypt with Cloudflare DNS-01 for the
 Shores hostname, then selected HTTP-01 instead. The repository prepares an
 HTTP-01 staging Issuer and Certificate in `shores-of-ebaria` behind a
-suspended Flux Kustomization; the change is not deployed. The solver's
+suspended Flux Kustomization. On 2026-12-26 the staging manifests passed a
+server-side dry run while the Kustomization remained suspended; neither
+resource was created. The solver's
 temporary HTTPRoute is intended to attach through the existing namespace
 selector and hostname policy, without changing either. The staging
 certificate and its Secret would be in the Shores namespace and are not
@@ -60,11 +62,12 @@ and hostname policy must also allow the solver's temporary HTTPRoute without
 weakening tenant isolation. On 2026-12-26 selected impersonated checks allowed
 cert-manager to create and delete solver resources in the Shores namespace,
 and a solver-like HTTPRoute passed a server-side admission dry run. This does
-not verify actual solver operation. The operator selected a temporary
-single-node IPv6 test on control-1; its port forwarding and firewall
-configuration have not yet been designed or verified. Verify staging issuance
-and renewal before configuring production issuance and a Gateway HTTPS
-listener. The public IPv6 HTTP and HTTPS paths remain unverified.
+not verify actual solver operation. The operator selected an IPv6 HTTP path
+through the existing load-balancer VM instead of the earlier single-node test.
+An opt-in HAProxy target is prepared but not deployed, and its public firewall
+path is not configured. Verify staging issuance and renewal before configuring
+production issuance and a Gateway HTTPS listener. The public IPv6 HTTP and
+HTTPS paths remain unverified.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public

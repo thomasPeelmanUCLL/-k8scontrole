@@ -42,6 +42,45 @@
     nixpkgs.legacyPackages.${system}.runCommand "api-ha-stage-config" {
       nativeBuildInputs = [ nixpkgs.legacyPackages.${system}.haproxy ];
     } "haproxy -c -f ${staged.system.build.toplevel}/etc/haproxy.cfg && touch $out";
+  gateway-http-stage-config =
+    let
+      lib = nixpkgs.lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      apiStage = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+        ];
+      }).config;
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          {
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.gatewayHttpProxy = true;
+          }
+        ];
+      }).config;
+      nodes = vars.hosts // vars.plannedControlPlanes;
+      expectedServer = name:
+        "server ${name} ${nodes.${name}.ip4}:32284 check";
+      configFile = pkgs.writeText "gateway-http-stage-haproxy.cfg" staged.services.haproxy.config;
+    in
+    assert !apiStage.k8scontrole.gatewayHttpProxy;
+    assert staged.k8scontrole.gatewayHttpProxy;
+    assert lib.hasPrefix apiStage.services.haproxy.config staged.services.haproxy.config;
+    assert lib.hasInfix "bind [${lb.ip6}]:80 v6only" staged.services.haproxy.config;
+    assert lib.all (name: lib.hasInfix (expectedServer name) staged.services.haproxy.config)
+      (builtins.attrNames nodes);
+    assert staged.services.frr.config == apiStage.services.frr.config;
+    assert staged.services.frr.bgpd.extraOptions == apiStage.services.frr.bgpd.extraOptions;
+    assert staged.networking.firewall.extraCommands == apiStage.networking.firewall.extraCommands;
+    assert staged.networking.firewall.allowedTCPPorts == apiStage.networking.firewall.allowedTCPPorts;
+    pkgs.runCommand "gateway-http-stage-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
+      "haproxy -c -f ${configFile} && touch $out";
   bgp-router-stage-config =
     let
       lib = nixpkgs.lib;
