@@ -20,8 +20,8 @@ spec:
     - name: infrastructure
   sourceRef:
     kind: GitRepository
-    name: shores-of-ebaria
-  path: ./k8s
+    name: flux-system
+  path: ./tenants/shores-of-ebaria/k8s
   targetNamespace: shores-of-ebaria
   serviceAccountName: shores-of-ebaria-reconciler
   prune: false

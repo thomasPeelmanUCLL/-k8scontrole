@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: shores-of-ebaria-website
+  namespace: shores-of-ebaria
+spec:
+  ipFamilyPolicy: RequireDualStack
+  ipFamilies:
+    - IPv4
+    - IPv6
+  selector:
+    app: shores-of-ebaria-website
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+  type: ClusterIP

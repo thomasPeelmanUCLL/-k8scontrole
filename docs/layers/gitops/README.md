@@ -15,8 +15,11 @@ a pruning Flux Kustomization can delete it from the cluster.
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
-- The [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
-  tracks the app's GitHub `main` branch. On 2026-12-26 it was switched to a
+- The live [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
+  last tracked the app's GitHub `main` branch. A change to use the copied
+  application manifests under `tenants/shores-of-ebaria/k8s` in this
+  repository is staged but not deployed. The GitHub GitRepository remains
+  configured during the transition. On 2026-12-26 the app was switched to a
   scoped reconciliation ServiceAccount and target namespace, with pruning
   disabled. Its initial health check failed because that identity could not
   list ReplicaSets in the app namespace. After granting that list-only
@@ -61,11 +64,12 @@ a pruning Flux Kustomization can delete it from the cluster.
 - A separate Flux route Kustomization was deployed suspended on 2026-12-26.
   Its distinct ServiceAccount passed selected impersonated HTTPRoute
   authorization and admission checks and was denied selected other
-  permissions. It depends on infrastructure and the platform Gateway. The
-  live Kustomization points to `./routes` in the app GitRepository; a change
-  to use this repository's `tenants/shores-of-ebaria` directory is staged,
-  not deployed. Pruning is disabled by the operator's choice: removing route
-  YAML from Git does not delete the live HTTPRoute. An administrator must
+  permissions. It depends on infrastructure and the platform Gateway. Its
+  source was changed to this repository's `tenants/shores-of-ebaria` directory
+  and verified live while still suspended. Moving the route source to its
+  `routes` subdirectory is staged, not deployed. Pruning is disabled by the
+  operator's choice: removing route YAML from Git does not delete the live
+  HTTPRoute. An administrator must
   review and remove retired routes. Actual Flux route reconciliation and all
   effective permissions remain unverified.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest

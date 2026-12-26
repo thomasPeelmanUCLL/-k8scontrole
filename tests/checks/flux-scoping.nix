@@ -10,6 +10,7 @@ in
   } ''
     python - <<'PY'
     import pathlib
+    import shutil
     import subprocess
     import tempfile
     import yaml
@@ -26,7 +27,8 @@ in
     )
     spec = kustomization["spec"]
     assert spec["prune"] is False
-    assert spec["path"] == "./k8s"
+    assert spec["path"] == "./tenants/shores-of-ebaria/k8s"
+    assert spec["sourceRef"] == {"kind": "GitRepository", "name": "flux-system"}
     assert spec["dependsOn"] == [{"name": "infrastructure"}]
     assert spec["targetNamespace"] == "shores-of-ebaria"
     assert spec["serviceAccountName"] == "shores-of-ebaria-reconciler"
@@ -59,7 +61,7 @@ in
     assert route_spec["sourceRef"] == {
         "kind": "GitRepository", "name": "flux-system"
     }
-    assert route_spec["path"] == "./tenants/shores-of-ebaria"
+    assert route_spec["path"] == "./tenants/shores-of-ebaria/routes"
     assert route_spec["targetNamespace"] == "shores-of-ebaria"
     assert route_spec["serviceAccountName"] == "shores-of-ebaria-route-reconciler"
     assert route_spec["prune"] is False
@@ -69,7 +71,7 @@ in
     ]
 
     tenant_resources = list(yaml.safe_load_all(subprocess.check_output(
-        ["kubectl", "kustomize", "${../../tenants/shores-of-ebaria}"], text=True
+        ["kubectl", "kustomize", "${../../tenants/shores-of-ebaria/routes}"], text=True
     )))
     assert tenant_resources == [{
         "apiVersion": "gateway.networking.k8s.io/v1",
@@ -92,6 +94,28 @@ in
             }],
         },
     }]
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory)
+        shutil.copytree("${../../tenants/shores-of-ebaria/k8s}", path / "k8s")
+        (path / "kustomization.yaml").write_text(yaml.safe_dump({
+            "apiVersion": "kustomize.config.k8s.io/v1beta1",
+            "kind": "Kustomization",
+            "namespace": spec["targetNamespace"],
+            "resources": ["k8s"],
+            "patches": patches,
+        }))
+        application = list(yaml.safe_load_all(subprocess.check_output(
+            ["kubectl", "kustomize", str(path)], text=True
+        )))
+    actual_application = {resource["kind"]: resource for resource in application}
+    assert len(application) == 2
+    assert set(actual_application) == {"Deployment", "Service"}
+    for kind, filename in (
+        ("Deployment", "deployment.yaml"), ("Service", "service.yaml")
+    ):
+        with open("${../../tenants/shores-of-ebaria/k8s}" + "/" + filename) as file:
+            assert actual_application[kind] == yaml.safe_load(file)
 
     infrastructure = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../infrastructure}"], text=True

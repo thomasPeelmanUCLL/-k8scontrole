@@ -11,7 +11,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./tenants/shores-of-ebaria
+  path: ./tenants/shores-of-ebaria/routes
   targetNamespace: shores-of-ebaria
   serviceAccountName: shores-of-ebaria-route-reconciler
   prune: false

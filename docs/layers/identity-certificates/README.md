@@ -44,7 +44,8 @@ compatibility risk.
 
 The operator selected Let's Encrypt with Cloudflare DNS-01 for the Shores
 hostname. A staging Issuer and Certificate are prepared behind a suspended
-Flux Kustomization; they are not deployed or verified. The staging
+Flux Kustomization, which was observed suspended on 2026-12-26; the Issuer
+and Certificate are not deployed or verified. The staging
 certificate is not publicly trusted. The Cloudflare token must be provisioned
 out of band in `platform-gateway`, not committed to Git. Limit it to the
 necessary DNS zone; DNS edit access can affect other records in that zone.

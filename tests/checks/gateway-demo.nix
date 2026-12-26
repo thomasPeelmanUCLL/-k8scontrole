@@ -247,7 +247,7 @@ in
         "group": "cert-manager.io",
     }
     assert certificate["spec"]["privateKey"]["rotationPolicy"] == "Always"
-    route, = render("${../../tenants/shores-of-ebaria}")
+    route, = render("${../../tenants/shores-of-ebaria/routes}")
     assert certificate["spec"]["dnsNames"] == route["spec"]["hostnames"]
     gateway, = (
         resource for resource in render("${../../infrastructure/platform-gateway}")

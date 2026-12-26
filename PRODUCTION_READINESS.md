@@ -123,8 +123,10 @@ change.
    NodePort and was deleted; its hostname then returned HTTP 404. Credential
    delivery and other Gateway paths remain unverified. A separate route-only
    Flux identity was deployed with reconciliation suspended and passed
-   selected impersonated checks. The permanent route source is staged, not
-   deployed; pruning is disabled, so removed route YAML requires manual
+   selected impersonated checks. Its platform-repository source was verified
+   while suspended; the permanent route is not deployed. A move of the
+   application manifests and Flux source from GitHub to the tenant directory
+   is staged, not deployed. Pruning is disabled, so removed route YAML requires manual
    cleanup. Workload,
    Service exposure, network and namespace-resource isolation must be designed
    and verified before trusting the team to modify applied app manifests.
@@ -133,8 +135,9 @@ change.
    reconciliation enabled while containment is improved. The operator later
    clarified that the current objective is a platform-controlled
    demonstration simulating a team.
-   Choose the cert-manager issuer, DNS ownership and
-   challenge method, then test issuance and renewal. Design the public TCP/UDP paths
+   Let's Encrypt with Cloudflare DNS-01 was selected; verify DNS ownership,
+   staging issuance and renewal before configuring a public certificate.
+   Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.
 4. **Prove the migration and failure behavior.** Migrate an existing Ingress
    application while a continuous load test measures downtime. Power off a
