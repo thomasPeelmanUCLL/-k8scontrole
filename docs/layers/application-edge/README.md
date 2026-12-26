@@ -24,9 +24,16 @@ inventory with pruning disabled. The infrastructure Kustomization adopted the
 same Ingress with unchanged routing and prune protection. Three requests
 returned HTTP 200 through control-1's IPv4 NodePort.
 
-The repository stages an HTTPRoute-only team identity for Shores of Ebaria.
-The namespace is not yet enabled for shared Gateway attachment, and the
-identity has not yet been verified live.
+The Shores of Ebaria team identity has HTTPRoute permissions only. On
+2026-12-26 selected impersonated authorization and admission dry runs passed.
+A temporary Secret-bound token then authenticated on control-1, passed
+selected permission and admission checks, and was cleaned up. Credential
+delivery and remote access remain unverified.
+In a read-only check, the namespace contained no HTTPRoutes, GRPCRoutes or
+ReferenceGrants, and lacked the Gateway access label. The repository stages
+that label, but attachment has not been enabled or tested live. Recheck the
+resources immediately before enabling attachment; existing routes are not
+retroactively checked by hostname admission.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last
@@ -55,8 +62,8 @@ Deployment rolled out, and both Services showed IPv4 and IPv6 EndpointSlices.
 The demo also configures a test ServiceAccount, `gateway-route-author`, with a
 Role to manage HTTPRoutes, TCPRoutes and UDPRoutes only in `gateway-demo`.
 It does not grant management of Namespaces, the shared Gateway, or the backend
-ReferenceGrant. This identity is for impersonation tests, not a real team's
-credentials. On 2026-12-23, the operator applied the demo and the
+ReferenceGrant. This identity is for testing, not a real team's credentials.
+On 2026-12-23, the operator applied the demo and the
 impersonated authorization checks passed for the configured route permissions
 and selected denials. The existing HTTPRoute reported `Accepted=True` and
 `ResolvedRefs=True`, both observed at its current generation. The operator
@@ -70,9 +77,19 @@ denied namespace and Gateway patches, role-binding creation, ServiceAccount
 token creation, impersonation, and admission-policy patches. Server-side dry
 runs as this identity allowed its own hostname, denied another tenant's
 hostname through the admission policy, and denied a namespace-label patch.
-These checks do not verify real credentials or all possible privileges. The
-demo role still grants TCPRoute and UDPRoute management; shared-port ownership
-has not been enforced.
+These impersonated checks do not verify credentials or all possible
+privileges. The demo role still grants TCPRoute and UDPRoute management; the
+shared TCP and UDP listeners have separate namespace restrictions.
+
+Later on 2026-12-26, a temporary Secret-bound token for the same ServiceAccount
+authenticated on control-1 without impersonation. Selected permission checks
+allowed HTTPRoute creation in `gateway-demo` and denied creation in the
+backend namespace, namespace and Gateway patches, and RoleBinding creation.
+Server-side dry runs allowed the team's own hostname, denied another tenant's
+hostname through admission, and denied a route in the backend namespace. The
+token-bound Secret was deleted and the local token files were removed. This
+does not verify a real team's credential delivery, remote access, or all
+possible privileges.
 
 On 2026-12-23, a separate temporary namespace test initially rejected an
 unlabeled HTTPRoute with `NotAllowedByListeners` and accepted it after the
@@ -131,7 +148,7 @@ control-1 to the DNS pod returned `NOERROR` over both IPv4 and IPv6. The web
 pod's nginx configuration listened on IPv4 port 8080, and a direct IPv6
 connection failed.
 An isolated temporary Gateway and dual-stack DNS Service then returned
-`NOERROR` via worker-2's IPv4 and IPv6 UDP NodePorts from control-1. Both
+`NOERROR` via IPv4 and IPv6 UDP NodePorts from control-1. Both
 EndpointSlice families were present and the UDPRoute reported Accepted and
 ResolvedRefs. The namespace was submitted for deletion; external access was
 not tested. A separate temporary TCP Gateway and dual-stack nginx Service,
@@ -186,7 +203,7 @@ The API reported an empty type-checking result. Server-side dry runs denied
 HTTPRoute updates with another tenant's hostname or no hostname, allowed an
 own-suffix wildcard update, denied a GRPCRoute with another tenant's hostname,
 and allowed a GRPCRoute using its own suffix. The demo returned HTTP 200 on
-worker-2's IPv4 NodePort after deployment. These checks cover selected
+control-1's IPv4 NodePort after deployment. These checks cover selected
 admission cases and one traffic path, not production isolation generally.
 Admission does not revalidate existing routes; maintain an inventory of them.
 Removing the binding disables this admission enforcement but does not restore
@@ -197,7 +214,7 @@ On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
 using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses
 `gateway-demo.tenants.iswleuven.be`. The operator temporarily added that
 hostname to the live route alongside `gateway-demo.invalid`; requests with
-both Host headers returned HTTP 200 through worker-2's IPv4 NodePort. After
+both Host headers returned HTTP 200 through control-1's IPv4 NodePort. After
 the operator removed the old hostname, that path returned HTTP 404 for the old
 name and HTTP 200 for the new name. No DNS record or certificate for the new
 name is established by this change.
@@ -251,7 +268,7 @@ test ServiceAccount, TCP and UDP probe routes in the generally allowed
 `gateway-demo` namespace were both rejected with `NotAllowedByListeners`.
 Their temporary Service had no endpoints. The demo TCP response matched the
 web pod's index file, a UDP DNS query returned `NOERROR`, and the HTTP route
-returned 200 through worker-2's IPv4 NodePorts. The probes and Service were
+returned 200 through control-1's IPv4 NodePorts. The probes and Service were
 submitted for deletion. This does not verify UDP backend identity, other
 paths, or TCP/UDP revocation after label removal.
 

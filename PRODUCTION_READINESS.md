@@ -98,18 +98,29 @@ change.
    GRPCRoutes on the shared Gateway. An isolated temporary policy passed
    selected API admission tests on 2026-12-26. Flux then applied the permanent
    policy and binding, which passed selected HTTPRoute update and GRPCRoute
-   create dry runs; the demo returned HTTP 200 through worker-2's IPv4
+   create dry runs; the demo returned HTTP 200 through control-1's IPv4
    NodePort. Admission does not revalidate existing routes; maintain their
    inventory. Selected impersonated ServiceAccount RBAC and admission checks
-   passed, including denial of namespace-label patches; this does not verify
-   real tenant login or all privileges. The demo role grants TCP/UDP route
+   passed, including denial of namespace-label patches. A temporary
+   Secret-bound token also authenticated on control-1 and passed selected
+   permission and admission tests; its Secret was deleted afterward. Neither
+   test verifies real tenant credential delivery, remote login, or all
+   privileges. The demo role grants TCP/UDP route
    management. Each current TCP/UDP listener is restricted to the demo backend
    namespace. On 2026-12-26 an isolated Gateway and then the shared Gateway
    accepted owner routes and rejected routes from another allowed namespace;
    selected IPv4 NodePort traffic checks passed. This does not verify
    TCP/UDP label-revocation behavior or automatically allocate other ports.
    Tenant identity and RBAC, Gateway attachment alternatives, and broader
-   TCP/UDP port ownership remain separate isolation requirements.
+   TCP/UDP port ownership remain separate isolation requirements. The Shores
+   of Ebaria Flux Kustomization now uses a scoped reconciliation identity;
+   its protected Namespace and Ingress are owned by infrastructure and app
+   pruning remains disabled. A temporary token for its separate HTTPRoute
+   author authenticated and passed selected permission and admission checks.
+   The Gateway access label is staged but was absent at the latest live
+   check. Attachment and credential delivery remain unverified. Workload,
+   Service exposure, network and namespace-resource isolation must be designed
+   and verified before trusting the team to modify applied app manifests.
    Choose the cert-manager issuer, DNS ownership and
    challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.

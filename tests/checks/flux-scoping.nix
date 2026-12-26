@@ -59,7 +59,7 @@ in
     )
     labels = platform_namespace["metadata"]["labels"]
     assert labels["kustomize.toolkit.fluxcd.io/prune"] == "disabled"
-    assert labels.get("platform.example.org/gateway-access") != "allowed"
+    assert labels["platform.example.org/gateway-access"] == "allowed"
 
     platform_ingress, = (
         resource for resource in infrastructure

@@ -49,9 +49,13 @@ a pruning Flux Kustomization can delete it from the cluster.
   team-controlled workloads. A rendered extra Namespace can be renamed by the
   target-namespace transformer rather than excluded; Namespace RBAC must still
   prevent the scoped identity from changing it.
-- The repository stages a separate HTTPRoute-only team identity in
-  `shores-of-ebaria`. Gateway attachment remains disabled for this namespace,
-  and the identity and credential delivery have not yet been verified live.
+- A separate HTTPRoute-only team identity exists in `shores-of-ebaria`.
+  Selected impersonated permission checks and admission dry runs passed on
+  2026-12-26. A temporary Secret-bound token authenticated on control-1 and
+  passed selected permission and admission checks; its Secret and local files
+  were removed. The Gateway access label is staged but was absent in the
+  latest live check. Attachment, remote access and credential delivery remain
+  unverified.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from
@@ -85,9 +89,9 @@ a pruning Flux Kustomization can delete it from the cluster.
   its inventory contained only the marker Service, while the same Namespace
   remained active and protected for 30 seconds. The operator re-included the
   same Namespace without protection, then excluded it again; it was deleted.
-  The test Kustomization was suspended and the remaining temporary resources
-  were removed afterward. Actual application ownership transfer remains
-  unverified. The application Namespace was not involved.
+  The   test Kustomization was suspended and the remaining temporary resources
+  were removed afterward. The application Namespace was not involved in
+  this isolated experiment.
 - On 2026-12-17, Flux reported Gateway API `v1.6.3` CRDs applied from the
   upstream Git tag, infrastructure and platform Gateway reconciled, and
   the cert-manager HelmRelease Ready. CRD pruning is disabled to avoid

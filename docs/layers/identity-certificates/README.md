@@ -25,11 +25,13 @@ This does not verify credential delivery or login for a real team. See the
 The tenant hostname suffix policy does not configure DNS, prove domain
 ownership, issue HTTPS certificates, or replace namespace RBAC.
 
-The repository stages a `gateway-route-author` ServiceAccount for the Shores
-of Ebaria team with namespace-local HTTPRoute permissions only. It has not yet
-been verified live, and no team credential has been issued or delivered.
-Automatic token mounting is disabled but does not prevent explicit token
-requests or projected tokens.
+The Shores of Ebaria `gateway-route-author` ServiceAccount has namespace-local
+HTTPRoute permissions only. On 2026-12-26 selected impersonated authorization
+and admission dry runs passed. A temporary Secret-bound token subsequently
+authenticated on control-1 and passed selected authorization and admission
+checks; the Secret and local token files were removed. Team credential delivery
+and remote access remain unverified. Automatic token mounting is disabled but
+does not prevent explicit token requests or projected tokens.
 
 The NixOS certificate manager and the Kubernetes `cert-manager` project are
 different components. Do not put private keys or plaintext credentials in Git.
