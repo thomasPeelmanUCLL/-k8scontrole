@@ -58,14 +58,16 @@ a pruning Flux Kustomization can delete it from the cluster.
   impersonating this identity attached and served HTTP through the Gateway
   NodePort, then was removed. Remote access and credential delivery remain
   unverified.
-- The repository stages a separate Flux Kustomization for `./routes` in the
-  same app GitRepository, using a distinct ServiceAccount with HTTPRoute-only
-  permissions in `shores-of-ebaria`. It depends on infrastructure and the
-  platform Gateway. It is not yet deployed and is staged suspended so the
-  identity can be checked before activation. The route directory must exist in
-  the app source before activation. Pruning is disabled by the operator's
-  choice: removing route YAML from Git does not delete the live HTTPRoute.
-  An administrator must review and remove retired routes.
+- A separate Flux route Kustomization was deployed suspended on 2026-12-26.
+  Its distinct ServiceAccount passed selected impersonated HTTPRoute
+  authorization and admission checks and was denied selected other
+  permissions. It depends on infrastructure and the platform Gateway. The
+  live Kustomization points to `./routes` in the app GitRepository; a change
+  to use this repository's `tenants/shores-of-ebaria` directory is staged,
+  not deployed. Pruning is disabled by the operator's choice: removing route
+  YAML from Git does not delete the live HTTPRoute. An administrator must
+  review and remove retired routes. Actual Flux route reconciliation and all
+  effective permissions remain unverified.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from
@@ -84,7 +86,9 @@ a pruning Flux Kustomization can delete it from the cluster.
   Preserve the existing Ingress during the transition. These safeguards are
   not yet established. On 2026-12-26 the operator reported that the team
   could push directly to the app's `main` branch and chose to leave automatic
-  app reconciliation enabled while containment is improved.
+  app reconciliation enabled while containment is improved. The operator
+  subsequently clarified that this is a platform-controlled demonstration
+  simulating a team, not an actual separate team onboarding.
 - On 2026-12-26, a server-side dry run of the baseline Pod Security
   enforcement label produced no existing-pod warnings; a restricted-level
   dry run warned that both website pods violated several requirements.

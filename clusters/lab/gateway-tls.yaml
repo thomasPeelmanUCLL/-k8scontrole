@@ -1,0 +1,16 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-gateway-tls-staging
+  namespace: flux-system
+spec:
+  interval: 10m
+  dependsOn:
+    - name: infrastructure
+    - name: platform-gateway
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./infrastructure/platform-gateway-tls
+  prune: false
+  suspend: true

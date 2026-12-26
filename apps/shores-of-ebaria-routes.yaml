@@ -10,8 +10,8 @@ spec:
     - name: platform-gateway
   sourceRef:
     kind: GitRepository
-    name: shores-of-ebaria
-  path: ./routes
+    name: flux-system
+  path: ./tenants/shores-of-ebaria
   targetNamespace: shores-of-ebaria
   serviceAccountName: shores-of-ebaria-route-reconciler
   prune: false

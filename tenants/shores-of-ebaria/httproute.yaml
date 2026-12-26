@@ -1,0 +1,20 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shores-of-ebaria-website
+  namespace: shores-of-ebaria
+spec:
+  parentRefs:
+    - name: shared
+      namespace: platform-gateway
+      sectionName: http
+  hostnames:
+    - shores-of-ebaria.tenants.iswleuven.be
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: shores-of-ebaria-website
+          port: 80

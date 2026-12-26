@@ -204,4 +204,59 @@ in
     PY
     touch "$out"
   '';
+  gateway-tls-staging = pkgs.runCommand "gateway-tls-staging" {
+    nativeBuildInputs = [ pkgs.kubectl python ];
+  } ''
+    python - <<'PY'
+    import subprocess
+    import yaml
+
+    with open("${../../clusters/lab/gateway-tls.yaml}") as file:
+        kustomization = yaml.safe_load(file)
+    spec = kustomization["spec"]
+    assert spec["suspend"] is True
+    assert spec["prune"] is False
+    assert spec["path"] == "./infrastructure/platform-gateway-tls"
+    assert spec["sourceRef"] == {"kind": "GitRepository", "name": "flux-system"}
+    assert spec["dependsOn"] == [
+        {"name": "infrastructure"}, {"name": "platform-gateway"}
+    ]
+
+    def render(path):
+        output = subprocess.check_output(["kubectl", "kustomize", path], text=True)
+        return list(yaml.safe_load_all(output))
+
+    resources = render("${../../infrastructure/platform-gateway-tls}")
+    assert {resource["kind"] for resource in resources} == {"Issuer", "Certificate"}
+    issuer, = (resource for resource in resources if resource["kind"] == "Issuer")
+    certificate, = (
+        resource for resource in resources if resource["kind"] == "Certificate"
+    )
+    assert issuer["metadata"]["namespace"] == "platform-gateway"
+    assert certificate["metadata"]["namespace"] == "platform-gateway"
+    acme = issuer["spec"]["acme"]
+    assert acme["server"] == "https://acme-staging-v02.api.letsencrypt.org/directory"
+    assert acme["solvers"] == [{
+        "dns01": {"cloudflare": {"apiTokenSecretRef": {
+            "name": "cloudflare-dns-token", "key": "api-token",
+        }}}
+    }]
+    assert certificate["spec"]["issuerRef"] == {
+        "name": issuer["metadata"]["name"],
+        "kind": "Issuer",
+        "group": "cert-manager.io",
+    }
+    assert certificate["spec"]["privateKey"]["rotationPolicy"] == "Always"
+    route, = render("${../../tenants/shores-of-ebaria}")
+    assert certificate["spec"]["dnsNames"] == route["spec"]["hostnames"]
+    gateway, = (
+        resource for resource in render("${../../infrastructure/platform-gateway}")
+        if resource["kind"] == "Gateway"
+    )
+    assert {listener["protocol"] for listener in gateway["spec"]["listeners"]} == {
+        "HTTP", "TCP", "UDP"
+    }
+    PY
+    touch "$out"
+  '';
 }

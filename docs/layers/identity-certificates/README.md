@@ -42,9 +42,15 @@ compatibility risk.
 
 ## Intended change
 
-Verify cert-manager operation, then configure an issuer and Gateway HTTPS
-certificates and verify automatic issuance and renewal. The issuer, DNS
-ownership and challenge method are not selected yet.
+The operator selected Let's Encrypt with Cloudflare DNS-01 for the Shores
+hostname. A staging Issuer and Certificate are prepared behind a suspended
+Flux Kustomization; they are not deployed or verified. The staging
+certificate is not publicly trusted. The Cloudflare token must be provisioned
+out of band in `platform-gateway`, not committed to Git. Limit it to the
+necessary DNS zone; DNS edit access can affect other records in that zone.
+Verify DNS control, staging issuance and renewal behavior before configuring
+production issuance and a Gateway HTTPS listener. The public IPv6 HTTPS path
+also remains unverified.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public

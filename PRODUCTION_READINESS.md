@@ -122,13 +122,17 @@ change.
    temporary Shores HTTPRoute attached, returned HTTP 200 through the Gateway
    NodePort and was deleted; its hostname then returned HTTP 404. Credential
    delivery and other Gateway paths remain unverified. A separate route-only
-   Flux identity and HTTPRoute source are staged, not deployed; pruning is
-   disabled, so removed route YAML requires manual cleanup. Workload,
+   Flux identity was deployed with reconciliation suspended and passed
+   selected impersonated checks. The permanent route source is staged, not
+   deployed; pruning is disabled, so removed route YAML requires manual
+   cleanup. Workload,
    Service exposure, network and namespace-resource isolation must be designed
    and verified before trusting the team to modify applied app manifests.
    On 2026-12-26 the operator reported that the team could push directly to
    the app's `main` branch and accepted the risk of leaving automatic app
-   reconciliation enabled while containment is improved.
+   reconciliation enabled while containment is improved. The operator later
+   clarified that the current objective is a platform-controlled
+   demonstration simulating a team.
    Choose the cert-manager issuer, DNS ownership and
    challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.

@@ -40,9 +40,13 @@ then reported Accepted and ResolvedRefs at its current generation and returned
 HTTP 200 through control-1's IPv4 Gateway NodePort. After deletion, the same
 hostname returned HTTP 404 and the existing Ingress returned HTTP 200.
 The test does not verify DNS, TLS, LoadBalancer access or credential delivery.
-An HTTPRoute for `shores-of-ebaria.tenants.iswleuven.be` is being prepared in
-the app repository alongside the existing Ingress. Its separate Flux
-reconciler and the permanent route are not yet deployed or verified.
+An HTTPRoute for `shores-of-ebaria.tenants.iswleuven.be` is staged in this
+repository alongside the existing Ingress. Its separate Flux reconciler was
+deployed suspended and passed selected identity checks, but still points to
+the app repository. The source change and permanent route have not yet been
+deployed or verified. The staged route targets only the HTTP listener. A
+Cloudflare DNS-01 staging Issuer and Certificate are also prepared behind a
+suspended Flux Kustomization; they do not configure a public HTTPS listener.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last

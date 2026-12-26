@@ -57,9 +57,9 @@ in
     )
     route_spec = routes["spec"]
     assert route_spec["sourceRef"] == {
-        "kind": "GitRepository", "name": "shores-of-ebaria"
+        "kind": "GitRepository", "name": "flux-system"
     }
-    assert route_spec["path"] == "./routes"
+    assert route_spec["path"] == "./tenants/shores-of-ebaria"
     assert route_spec["targetNamespace"] == "shores-of-ebaria"
     assert route_spec["serviceAccountName"] == "shores-of-ebaria-route-reconciler"
     assert route_spec["prune"] is False
@@ -67,6 +67,31 @@ in
     assert route_spec["dependsOn"] == [
         {"name": "infrastructure"}, {"name": "platform-gateway"}
     ]
+
+    tenant_resources = list(yaml.safe_load_all(subprocess.check_output(
+        ["kubectl", "kustomize", "${../../tenants/shores-of-ebaria}"], text=True
+    )))
+    assert tenant_resources == [{
+        "apiVersion": "gateway.networking.k8s.io/v1",
+        "kind": "HTTPRoute",
+        "metadata": {
+            "name": "shores-of-ebaria-website",
+            "namespace": "shores-of-ebaria",
+        },
+        "spec": {
+            "parentRefs": [{
+                "name": "shared", "namespace": "platform-gateway",
+                "sectionName": "http",
+            }],
+            "hostnames": ["shores-of-ebaria.tenants.iswleuven.be"],
+            "rules": [{
+                "matches": [{"path": {"type": "PathPrefix", "value": "/"}}],
+                "backendRefs": [{
+                    "name": "shores-of-ebaria-website", "port": 80,
+                }],
+            }],
+        },
+    }]
 
     infrastructure = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../infrastructure}"], text=True
