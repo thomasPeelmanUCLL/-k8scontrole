@@ -20,9 +20,9 @@ Nginx Proxy Manager is outside this repository. Ingress NGINX uses NodePorts
 application configuration are managed through Flux.
 
 On 2026-12-26, the Shores of Ebaria Ingress was excluded from its app Flux
-inventory with pruning disabled; the existing Ingress continued to return
-HTTP 200 on control-1's IPv4 NodePort. It is temporarily unmanaged. Platform
-adoption of its existing route is staged but has not yet been verified live.
+inventory with pruning disabled. The infrastructure Kustomization adopted the
+same Ingress with unchanged routing and prune protection. Three requests
+returned HTTP 200 through control-1's IPv4 NodePort.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last

@@ -82,6 +82,46 @@ in
         }],
     }
 
+    reconciler = "shores-of-ebaria-reconciler"
+    account, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "ServiceAccount"
+        and resource["metadata"]["name"] == reconciler
+        and resource["metadata"].get("namespace") == "flux-system"
+    )
+    assert account["automountServiceAccountToken"] is False
+    role, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "Role"
+        and resource["metadata"]["name"] == reconciler
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert len(role["rules"]) == 2
+    for rule, group, resource in zip(
+        role["rules"], ("", "apps"), ("services", "deployments")
+    ):
+        assert rule == {
+            "apiGroups": [group],
+            "resources": [resource],
+            "verbs": ["get", "list", "watch", "create", "patch"],
+        }
+    binding, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "RoleBinding"
+        and resource["metadata"]["name"] == reconciler
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": reconciler
+    }
+    subject = {"kind": "ServiceAccount", "name": reconciler, "namespace": "flux-system"}
+    assert binding["subjects"] == [subject]
+    assert [
+        resource for resource in infrastructure
+        if resource["kind"] in {"RoleBinding", "ClusterRoleBinding"}
+        and subject in resource.get("subjects", [])
+    ] == [binding]
+
     with open("${../../clusters/lab/apps.yaml}") as file:
         apps_parent = yaml.safe_load(file)
     with open("${../../clusters/lab/infrastructure.yaml}") as file:
