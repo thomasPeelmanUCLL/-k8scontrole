@@ -29,12 +29,15 @@ a pruning Flux Kustomization can delete it from the cluster.
   restricted. On 2026-12-26, selected live authorization checks confirmed
   that the controller identity could create Namespaces and ClusterRoleBindings.
 - On 2026-12-26 the app Kustomization excluded the existing Namespace from
-  its inventory while pruning was disabled. The same protected Namespace
-  remained and the website returned HTTP 200. It temporarily has no Flux
-  manager. The repository stages adoption by the infrastructure
-  Kustomization, with prune protection; adoption is not yet verified live.
-  A clean bootstrap remains unverified, and this intermediate state is not a
-  completed ownership transfer.
+  its inventory while pruning was disabled. The infrastructure Kustomization
+  then adopted the same protected Namespace, and the website returned HTTP
+  200. A clean bootstrap remains unverified.
+- The repository stages excluding the existing website Ingress from the app
+  Kustomization before platform adoption, so the app reconciliation identity
+  can later be denied Ingress management. This exclusion has not yet been
+  verified live. If applied, the existing Ingress will temporarily have no
+  Flux manager, and a clean bootstrap will be incomplete until platform
+  management is added and verified. Do not remove the live Ingress.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from

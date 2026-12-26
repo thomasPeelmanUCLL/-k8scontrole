@@ -29,13 +29,23 @@ in
     assert spec["path"] == "./k8s"
     assert spec["dependsOn"] == [{"name": "infrastructure"}]
     patches = spec["patches"]
-    assert len(patches) == 1
-    assert yaml.safe_load(patches[0]["patch"]) == {
-        "$patch": "delete",
-        "apiVersion": "v1",
-        "kind": "Namespace",
-        "metadata": {"name": "shores-of-ebaria"},
-    }
+    assert [yaml.safe_load(patch["patch"]) for patch in patches] == [
+        {
+            "$patch": "delete",
+            "apiVersion": "v1",
+            "kind": "Namespace",
+            "metadata": {"name": "shores-of-ebaria"},
+        },
+        {
+            "$patch": "delete",
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "metadata": {
+                "name": "shores-of-ebaria-website-ingress",
+                "namespace": "shores-of-ebaria",
+            },
+        },
+    ]
 
     infrastructure = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../infrastructure}"], text=True
@@ -82,10 +92,19 @@ in
         ingress = {
             "apiVersion": "networking.k8s.io/v1",
             "kind": "Ingress",
-            "metadata": {"name": "website", "namespace": "shores-of-ebaria"},
+            "metadata": {
+                "name": "shores-of-ebaria-website-ingress",
+                "namespace": "shores-of-ebaria",
+            },
             "spec": {"ingressClassName": "nginx"},
         }
-        fixture = [namespace, other_namespace, service, ingress]
+        other_ingress = {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "metadata": {"name": "other", "namespace": "shores-of-ebaria"},
+            "spec": {"ingressClassName": "nginx"},
+        }
+        fixture = [namespace, other_namespace, service, ingress, other_ingress]
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory)
             (path / "resources.yaml").write_text(yaml.safe_dump_all(fixture))
@@ -105,7 +124,7 @@ in
         assert actual == {
             ("Namespace", "shores-of-ebaria-extra"): other_namespace,
             ("Service", "website"): service,
-            ("Ingress", "website"): ingress,
+            ("Ingress", "other"): other_ingress,
         }
     PY
     touch "$out"
