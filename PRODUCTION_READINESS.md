@@ -92,16 +92,16 @@ change.
    types, sustained behavior and production readiness before relying on the
    selector. Two allowed temporary namespaces also attached HTTPRoutes for the
    same hostname; subsequent requests reached both backends. Exclusive
-   hostname ownership is not enforced for that tested HTTP path.
+   hostname ownership was not enforced for that tested HTTP path before the
+   admission policy.
    The repository defines a namespace-based suffix policy for HTTPRoutes and
    GRPCRoutes on the shared Gateway. An isolated temporary policy passed
-   selected API admission tests on 2026-12-26; the permanent policy and binding
-   have not been deployed or verified.
-   Admission does not revalidate existing routes; inventory and migrate them
-   before enforcement. The demo's observed route was cut over to its new
-   hostname on 2026-12-26; recheck the inventory before enforcement. Tenant
-   RBAC, Gateway attachment alternatives, and TCP/UDP port ownership remain
-   separate isolation requirements.
+   selected API admission tests on 2026-12-26. Flux then applied the permanent
+   policy and binding, which passed selected HTTPRoute update and GRPCRoute
+   create dry runs; the demo returned HTTP 200 through worker-2's IPv4
+   NodePort. Admission does not revalidate existing routes; maintain their
+   inventory. Tenant RBAC, Gateway attachment alternatives, and TCP/UDP port
+   ownership remain separate isolation requirements.
    Choose the cert-manager issuer, DNS ownership and
    challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.

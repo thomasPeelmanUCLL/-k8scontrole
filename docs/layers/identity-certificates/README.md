@@ -19,7 +19,7 @@ they authenticate application hostnames to clients.
 The optional Gateway demo configures a test-only ServiceAccount for route
 authorization checks. Selected live authorization checks passed on 2026-12-23;
 it is not a real tenant identity. See the [Gateway layer](../application-edge/README.md).
-The planned tenant hostname suffix does not configure DNS, prove domain
+The tenant hostname suffix policy does not configure DNS, prove domain
 ownership, issue HTTPS certificates, or replace namespace RBAC.
 
 The NixOS certificate manager and the Kubernetes `cert-manager` project are

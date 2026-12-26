@@ -141,27 +141,34 @@ each attached an HTTPRoute for the same unique hostname. Both routes reported
 Accepted and ResolvedRefs. Before the second route was created, the first
 backend served the hostname. After both attached, six requests returned three
 responses from the first backend, two from the second, and one HTTP 503.
-The operator requested deletion of both namespaces. This demonstrates that
-the current setup does not enforce exclusive hostname ownership for the
-tested HTTP path; it does not establish a general traffic-selection rule.
+The operator requested deletion of both namespaces. This demonstrated that
+the setup before the admission policy did not enforce exclusive hostname
+ownership for the tested HTTP path; it does not establish a general
+traffic-selection rule.
 
 The repository now defines a fail-closed admission policy for new or updated
 HTTPRoutes and GRPCRoutes that reference `platform-gateway/shared`. It requires
 every hostname to be the route namespace's
 `<namespace>.tenants.iswleuven.be` name or a subdomain of it, including
 wildcards such as `*.team-a.tenants.iswleuven.be`. Hostnames are required.
-Other Gateways are outside this policy. The policy and its deny binding have
-not yet been deployed. On 2026-12-26 an isolated temporary policy using the
-same expression and a binding scoped to a temporary namespace passed live
-API admission tests: valid and wildcard HTTPRoutes, a valid GRPCRoute and an
-unrelated Gateway were allowed; another tenant's hostname, mixed hostnames and
+Other Gateways are outside this policy. On 2026-12-26 an isolated temporary
+policy using the same expression and a binding scoped to a temporary namespace
+passed live API admission tests: valid and wildcard HTTPRoutes, a valid
+GRPCRoute and an unrelated Gateway were allowed; another tenant's hostname,
+mixed hostnames and
 missing HTTPRoute hostnames were denied, as was an invalid GRPCRoute hostname.
 An invalid HTTPRoute update was denied and a wildcard update was allowed.
 The API reported an empty type-checking result. The temporary binding, policy
-and namespace were submitted for deletion. This does not verify the permanent
-binding or Gateway traffic. Admission does not revalidate existing routes:
-before deploying it, inventory and migrate existing routes, then verify both
-allowed and denied creates and updates against the API.
+and namespace were submitted for deletion.
+
+Flux then applied the permanent policy and deny binding at revision `7a49fef`.
+The API reported an empty type-checking result. Server-side dry runs denied
+HTTPRoute updates with another tenant's hostname or no hostname, allowed an
+own-suffix wildcard update, denied a GRPCRoute with another tenant's hostname,
+and allowed a GRPCRoute using its own suffix. The demo returned HTTP 200 on
+worker-2's IPv4 NodePort after deployment. These checks cover selected
+admission cases and one traffic path, not production isolation generally.
+Admission does not revalidate existing routes; maintain an inventory of them.
 Removing the binding disables this admission enforcement but does not restore
 any previously changed routes. Flux tracks this directory, so publishing the
 binding to its configured branch enables enforcement when Flux reconciles.
@@ -225,10 +232,9 @@ generation separately; RBAC permission alone does not prove route attachment
 or traffic flow. The Nix flake check validates the rendered demo RBAC and tests
 the checker with a mock, not against a running cluster.
 
-The namespace selector alone does not enforce hostname ownership. Until the
-admission policy is deployed and verified, the observed hostname collision
-remains possible. Even then, existing routes are not retroactively checked,
-and TCP and UDP listeners share ports without a tenant ownership policy.
+The namespace selector alone does not enforce hostname ownership. The
+admission policy does not retroactively check existing routes, and TCP and
+UDP listeners share ports without a tenant ownership policy.
 Restrict tenant access to their own namespaces, the Gateway, namespace labels,
 admission resources and alternative attachment mechanisms such as ListenerSets.
 Verify real tenant identities and effective RBAC before onboarding teams; the
