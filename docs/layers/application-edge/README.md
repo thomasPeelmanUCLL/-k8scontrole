@@ -43,8 +43,9 @@ The test does not verify DNS, TLS, LoadBalancer access or credential delivery.
 An HTTPRoute for `shores-of-ebaria.tenants.iswleuven.be` is in this repository
 alongside the existing Ingress. Its separate Flux reconciler was deployed
 suspended, passed selected identity checks and was switched to this
-repository's separate route subdirectory. The permanent route has not yet
-been deployed or verified. It targets only the HTTP listener. A
+repository's separate route subdirectory. The repository now enables the
+reconciler, but permanent route deployment and traffic remain unverified.
+The route targets only the HTTP listener. A
 Cloudflare DNS-01 staging Issuer and Certificate are also prepared behind a
 suspended Flux Kustomization; they do not configure a public HTTPS listener.
 

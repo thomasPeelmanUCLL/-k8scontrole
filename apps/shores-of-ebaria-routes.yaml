@@ -15,4 +15,4 @@ spec:
   targetNamespace: shores-of-ebaria
   serviceAccountName: shores-of-ebaria-route-reconciler
   prune: false
-  suspend: true
+  suspend: false

@@ -10,8 +10,9 @@ Their live definitions are managed by platform infrastructure, so editing the
 copies in `k8s` does not change those resources. The repository groups their
 platform definitions and the scoped identities in
 [infrastructure/tenants/shores-of-ebaria](../../infrastructure/tenants/shores-of-ebaria/).
-The directory move is not yet verified live. The existing Ingress remains in
-place while the Gateway route is tested.
+Flux reconciled the directory move with the platform resources still in its
+inventory. The existing Ingress remains in place while the Gateway route is
+tested.
 
 This folder is a platform-controlled simulation, not an access boundary for
 real teams. DNS, HTTPS and external Gateway reachability are not configured

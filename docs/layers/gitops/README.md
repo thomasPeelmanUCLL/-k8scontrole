@@ -18,7 +18,9 @@ a pruning Flux Kustomization can delete it from the cluster.
 - The repository groups platform-owned Shores Namespace, Ingress and
   identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
   They remain part of the same infrastructure Kustomization, separate from
-  the tenant demo manifests. This directory move has not been verified live.
+  the tenant demo manifests. On 2026-12-26 Flux reconciled the directory move;
+  the platform resources remained in its inventory, the Namespace, Ingress,
+  Deployment and Service retained their UIDs, and the website returned HTTP 200.
 - The live [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
   was switched from the app's GitHub `main` branch to the copied manifests
   under `tenants/shores-of-ebaria/k8s` in this repository on 2026-12-26.
@@ -74,10 +76,11 @@ a pruning Flux Kustomization can delete it from the cluster.
   source was changed to this repository's `tenants/shores-of-ebaria` directory
   and verified live while suspended. The repository subsequently changed its
   path to the `routes` subdirectory, and the reconciler was verified still
-  suspended. Pruning is disabled by the operator's choice: removing route YAML
-  from Git does not delete the live HTTPRoute. An administrator must review
-  and remove retired routes. Actual Flux route reconciliation and all effective
-  permissions remain unverified.
+  suspended. The repository now enables this reconciler; applying the change
+  and actual Flux route reconciliation remain unverified. Pruning is disabled
+  by the operator's choice: removing route YAML from Git does not delete the
+  live HTTPRoute. An administrator must review and remove retired routes. All
+  effective permissions remain unverified.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from

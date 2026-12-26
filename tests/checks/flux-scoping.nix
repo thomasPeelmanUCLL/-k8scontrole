@@ -65,7 +65,7 @@ in
     assert route_spec["targetNamespace"] == "shores-of-ebaria"
     assert route_spec["serviceAccountName"] == "shores-of-ebaria-route-reconciler"
     assert route_spec["prune"] is False
-    assert route_spec["suspend"] is True
+    assert route_spec["suspend"] is False
     assert route_spec["dependsOn"] == [
         {"name": "infrastructure"}, {"name": "platform-gateway"}
     ]
