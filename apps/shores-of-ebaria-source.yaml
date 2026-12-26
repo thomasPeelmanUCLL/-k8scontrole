@@ -20,6 +20,18 @@ spec:
     kind: GitRepository
     name: shores-of-ebaria
   path: ./k8s
-  prune: true
+  prune: false
   wait: true
+  patches:
+    - target:
+        version: v1
+        kind: Namespace
+        name: shores-of-ebaria
+      patch: |-
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: shores-of-ebaria
+          labels:
+            kustomize.toolkit.fluxcd.io/prune: disabled
 

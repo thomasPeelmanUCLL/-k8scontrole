@@ -15,6 +15,55 @@ a pruning Flux Kustomization can delete it from the cluster.
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
+- The [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
+  tracks the app's GitHub `main` branch and does not specify a reconciliation
+  ServiceAccount. On 2026-12-26 its live pruning setting was enabled. The
+  repository stages pruning disabled and a prune-protection label on the
+  app Namespace for an ownership transition; this has not yet been verified
+  live. While pruning is disabled, resources removed from the app source
+  remain in the cluster and need review before pruning is restored. The
+  repository's
+  [Flux installation](../../../clusters/lab/flux-system/gotk-components.yaml)
+  binds `kustomize-controller` to `cluster-admin`; therefore, changes to the
+  tracked manifests can have cluster-wide effects unless reconciliation is
+  restricted. On 2026-12-26, selected live authorization checks confirmed
+  that the controller identity could create Namespaces and ClusterRoleBindings.
+- On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
+  along with its Deployment, Service and Ingress. Do not remove or transfer
+  that Namespace while pruning is enabled without first protecting it from
+  deletion and verifying ownership; deleting a namespace removes its contents.
+- On 2026-12-26, the app Kustomization was Ready, its Deployment had two
+  available replicas, and the existing Ingress HTTP NodePort returned 200 on
+  control-1. The pods used the `default` ServiceAccount; selected
+  impersonated checks denied that identity access to get Secrets and create
+  pods in the app namespace, patch the Namespace, or create
+  ClusterRoleBindings. These checks do not establish all of its permissions
+  or make team-controlled workload manifests safe.
+- Shores of Ebaria is intended to be an independent, untrusted tenant. Do not
+  give the team write access to the reconciled manifests until the Flux
+  identity is scoped and the workload, Service exposure, Ingress hostname,
+  network and namespace-resource boundaries have been designed and verified.
+  Preserve the existing Ingress during the transition. These safeguards are
+  not yet established.
+- On 2026-12-26, a server-side dry run of the baseline Pod Security
+  enforcement label produced no existing-pod warnings; a restricted-level
+  dry run warned that both website pods violated several requirements.
+  Neither label was applied. No Kubernetes NetworkPolicy was listed in the
+  app namespace, and no Cilium network policies were listed cluster-wide.
+  These observations do not prove complete network or workload isolation.
+- In an isolated Flux setup test on 2026-12-26, a temporary Namespace created
+  with the prune-disabled label no longer had that label after Flux
+  reconciled it from a source without the label. The setup script incorrectly
+  reported success without checking for the label. Do not rely on that
+  initial label for protection. A subsequent patch included the label in
+  the rendered test Namespace, and the label survived one reconciliation.
+  The operator then excluded that Namespace from the test Kustomization;
+  its inventory contained only the marker Service, while the same Namespace
+  remained active and protected for 30 seconds. The operator re-included the
+  same Namespace without protection, then excluded it again; it was deleted.
+  The test Kustomization was suspended and the remaining temporary resources
+  were removed afterward. Actual application ownership transfer remains
+  unverified. The application Namespace was not involved.
 - On 2026-12-17, Flux reported Gateway API `v1.6.3` CRDs applied from the
   upstream Git tag, infrastructure and platform Gateway reconciled, and
   the cert-manager HelmRelease Ready. CRD pruning is disabled to avoid
