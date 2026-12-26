@@ -28,6 +28,8 @@ in
     assert spec["prune"] is False
     assert spec["path"] == "./k8s"
     assert spec["dependsOn"] == [{"name": "infrastructure"}]
+    assert spec["targetNamespace"] == "shores-of-ebaria"
+    assert spec["serviceAccountName"] == "shores-of-ebaria-reconciler"
     patches = spec["patches"]
     assert [yaml.safe_load(patch["patch"]) for patch in patches] == [
         {
@@ -174,6 +176,7 @@ in
             (path / "kustomization.yaml").write_text(yaml.safe_dump({
                 "apiVersion": "kustomize.config.k8s.io/v1beta1",
                 "kind": "Kustomization",
+                "namespace": spec["targetNamespace"],
                 "resources": ["resources.yaml"],
                 "patches": patches,
             }))
@@ -185,10 +188,14 @@ in
             for item in yaml.safe_load_all(result)
         }
         assert actual == {
-            ("Namespace", "shores-of-ebaria-extra"): other_namespace,
+            ("Namespace", "shores-of-ebaria"): {
+                "apiVersion": "v1",
+                "kind": "Namespace",
+                "metadata": {"name": "shores-of-ebaria"},
+            },
             ("Service", "website"): service,
             ("Ingress", "other"): other_ingress,
-        }
+        }, actual
     PY
     touch "$out"
   '';

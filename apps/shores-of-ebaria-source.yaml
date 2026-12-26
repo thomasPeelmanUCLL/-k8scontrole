@@ -22,6 +22,8 @@ spec:
     kind: GitRepository
     name: shores-of-ebaria
   path: ./k8s
+  targetNamespace: shores-of-ebaria
+  serviceAccountName: shores-of-ebaria-reconciler
   prune: false
   wait: true
   patches:

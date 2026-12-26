@@ -16,8 +16,10 @@ a pruning Flux Kustomization can delete it from the cluster.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
 - The [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
-  tracks the app's GitHub `main` branch and does not specify a reconciliation
-  ServiceAccount. On 2026-12-26 Flux applied pruning disabled and a
+  tracks the app's GitHub `main` branch. Its live configuration last checked
+  on 2026-12-26 did not specify a reconciliation ServiceAccount. The
+  repository stages a switch to the scoped identity and target namespace;
+  that switch has not yet been verified live. Flux applied pruning disabled and a
   prune-protection label on the existing app Namespace; the app Kustomization
   was Ready, the Deployment rolled out, and the Ingress NodePort returned
   HTTP 200. While pruning is disabled, resources removed from the app source
@@ -37,12 +39,15 @@ a pruning Flux Kustomization can delete it from the cluster.
   Kustomization adopted the same Ingress with its routing unchanged and
   prune protection enabled. Three IPv4 NodePort requests returned HTTP 200.
   A clean bootstrap remains unverified.
-- The repository stages a Flux reconciliation ServiceAccount in `flux-system`
-  with a RoleBinding granting selected Service and Deployment permissions only
-  in `shores-of-ebaria`. The app Kustomization has not been switched to this
-  identity, and its effective permissions have not yet been verified live.
-  The Role does not include deletion; pruning remains disabled. This scoping
-  alone is not sufficient to trust team-controlled workloads.
+- A Flux reconciliation ServiceAccount in `flux-system` has a RoleBinding
+  granting selected Service and Deployment permissions in `shores-of-ebaria`.
+  On 2026-12-26 selected impersonated authorization checks and server-side
+  dry runs passed, including denial of Ingress creation. The Role does not
+  include deletion; pruning remains disabled. These checks do not prove all
+  permissions, and this scoping alone is not sufficient to trust
+  team-controlled workloads. A rendered extra Namespace can be renamed by
+  the target-namespace transformer rather than excluded; Namespace RBAC must
+  still prevent the scoped identity from changing it.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from
