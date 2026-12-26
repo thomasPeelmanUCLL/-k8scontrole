@@ -15,8 +15,6 @@ apiVersion: v1
 kind: Namespace
 metadata:
   generateName: flux-prune-check-
-  labels:
-    kustomize.toolkit.fluxcd.io/prune: disabled
 YAML
 )
 [[ $test_ns =~ ^flux-prune-check-[a-z0-9]{5}$ ]] || {
@@ -161,6 +159,10 @@ spec:
         - op: replace
           path: /metadata/name
           value: $test_ns
+        - op: add
+          path: /metadata/labels
+          value:
+            kustomize.toolkit.fluxcd.io/prune: disabled
     - target:
         version: v1
         kind: Service
@@ -201,5 +203,11 @@ printf '%s\n' "$inventory" | grep -Fxq "${test_ns}_marker__Service"
 echo "=== Namespace and marker ==="
 k get namespace "$test_ns" --show-labels
 k -n "$test_ns" get service marker
+prune_label=$(k get namespace "$test_ns" \
+  -o jsonpath='{.metadata.labels.kustomize\.toolkit\.fluxcd\.io/prune}')
+if [[ $prune_label != disabled ]]; then
+  echo "FAILED: temporary Namespace is not protected from pruning" >&2
+  exit 1
+fi
 echo "Setup passed. Test resources remain in place for the pruning step."
 echo "Send this output before continuing."
