@@ -6,3 +6,4 @@ resources:
   - coredns.yaml
   - ingress-nginx
   - shores-of-ebaria-namespace.yaml
+  - shores-of-ebaria-ingress.yaml

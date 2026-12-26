@@ -19,6 +19,11 @@ Nginx Proxy Manager is outside this repository. Ingress NGINX uses NodePorts
 `31644` for HTTP and `31079` for HTTPS. The existing Headlamp Ingress and
 application configuration are managed through Flux.
 
+On 2026-12-26, the Shores of Ebaria Ingress was excluded from its app Flux
+inventory with pruning disabled; the existing Ingress continued to return
+HTTP 200 on control-1's IPv4 NodePort. It is temporarily unmanaged. Platform
+adoption of its existing route is staged but has not yet been verified live.
+
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last
 observed on 2026-12-26 selected namespaces labeled

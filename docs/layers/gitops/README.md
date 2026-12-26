@@ -32,12 +32,12 @@ a pruning Flux Kustomization can delete it from the cluster.
   its inventory while pruning was disabled. The infrastructure Kustomization
   then adopted the same protected Namespace, and the website returned HTTP
   200. A clean bootstrap remains unverified.
-- The repository stages excluding the existing website Ingress from the app
-  Kustomization before platform adoption, so the app reconciliation identity
-  can later be denied Ingress management. This exclusion has not yet been
-  verified live. If applied, the existing Ingress will temporarily have no
-  Flux manager, and a clean bootstrap will be incomplete until platform
-  management is added and verified. Do not remove the live Ingress.
+- On 2026-12-26 the app Kustomization excluded the existing website Ingress
+  from its inventory while pruning was disabled; the website continued to
+  return HTTP 200. The Ingress is temporarily unmanaged. The repository
+  stages platform adoption with its existing routing and prune protection;
+  that adoption and a clean bootstrap are not yet verified. Do not remove
+  the live Ingress.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from

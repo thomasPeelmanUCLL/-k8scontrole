@@ -59,6 +59,29 @@ in
     assert labels["kustomize.toolkit.fluxcd.io/prune"] == "disabled"
     assert labels.get("platform.example.org/gateway-access") != "allowed"
 
+    platform_ingress, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "Ingress"
+        and resource["metadata"]["name"] == "shores-of-ebaria-website-ingress"
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert platform_ingress["metadata"]["labels"][
+        "kustomize.toolkit.fluxcd.io/prune"
+    ] == "disabled"
+    assert platform_ingress["spec"] == {
+        "ingressClassName": "nginx",
+        "rules": [{
+            "host": "shores-of-ebaria.dev",
+            "http": {"paths": [{
+                "path": "/",
+                "pathType": "Prefix",
+                "backend": {"service": {
+                    "name": "shores-of-ebaria-website", "port": {"number": 80}
+                }},
+            }]},
+        }],
+    }
+
     with open("${../../clusters/lab/apps.yaml}") as file:
         apps_parent = yaml.safe_load(file)
     with open("${../../clusters/lab/infrastructure.yaml}") as file:
