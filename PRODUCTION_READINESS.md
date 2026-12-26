@@ -103,13 +103,13 @@ change.
    inventory. Selected impersonated ServiceAccount RBAC and admission checks
    passed, including denial of namespace-label patches; this does not verify
    real tenant login or all privileges. The demo role grants TCP/UDP route
-   management; the repository proposes restricting each current TCP/UDP
-   listener to the demo backend namespace. An isolated Gateway accepted the
-   owner routes, rejected routes from another allowed namespace, and passed
-   selected IPv4 NodePort traffic checks on 2026-12-26; the shared Gateway
-   change is not yet deployed or verified. Tenant identity and RBAC, Gateway
-   attachment alternatives, and TCP/UDP port ownership remain separate
-   isolation requirements.
+   management. Each current TCP/UDP listener is restricted to the demo backend
+   namespace. On 2026-12-26 an isolated Gateway and then the shared Gateway
+   accepted owner routes and rejected routes from another allowed namespace;
+   selected IPv4 NodePort traffic checks passed. This does not verify
+   TCP/UDP label-revocation behavior or automatically allocate other ports.
+   Tenant identity and RBAC, Gateway attachment alternatives, and broader
+   TCP/UDP port ownership remain separate isolation requirements.
    Choose the cert-manager issuer, DNS ownership and
    challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.

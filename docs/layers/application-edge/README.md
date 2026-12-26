@@ -22,7 +22,8 @@ application configuration are managed through Flux.
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last
 observed on 2026-12-26 selected namespaces labeled
-`platform.example.org/gateway-access=allowed`.
+`platform.example.org/gateway-access=allowed`; the TCP and UDP listeners also
+select the `gateway-demo-backend` namespace by name.
 Only platform administrators should be able to apply that label; namespace
 RBAC must enforce this. On 2026-12-17, the Gateway and its three listeners
 were accepted but not programmed while awaiting an address. Traffic remains
@@ -217,9 +218,11 @@ working for the tested path, but does not establish a safe production upgrade.
 
 The existing TCP and UDP demo routes remain in `gateway-demo-backend` and
 are not writable by this identity under the demo Role. A new TCP or UDP
-route in `gateway-demo` needs an appropriate Service there, or a separately
-authorized cross-namespace backend; the existing ReferenceGrant permits only
-the demo HTTPRoute to use `web` across namespaces.
+route in `gateway-demo` cannot attach to the existing shared TCP or UDP
+listeners because they are assigned to `gateway-demo-backend`. A route also
+needs an appropriate Service or separately authorized cross-namespace
+backend; the existing ReferenceGrant permits only the demo HTTPRoute to use
+`web` across namespaces.
 
 The repository now additionally selects `gateway-demo-backend` as the sole
 namespace for the existing TCP port 8080 and UDP port 5353 listeners, using
@@ -231,7 +234,17 @@ responses matched the existing demo baseline, and five UDP DNS queries returned
 `NOERROR` through the temporary Gateway's IPv4 NodePorts. The other namespace's
 Services had no endpoints, and the DNS queries did not independently verify
 backend identity. The temporary routes and namespaces were submitted for
-deletion. The shared Gateway change is not yet deployed or verified.
+deletion.
+
+Flux then applied the shared Gateway change at revision `deeb4c5`. The demo
+TCP and UDP routes remained accepted at their observed generations. Using the
+test ServiceAccount, TCP and UDP probe routes in the generally allowed
+`gateway-demo` namespace were both rejected with `NotAllowedByListeners`.
+Their temporary Service had no endpoints. The demo TCP response matched the
+web pod's index file, a UDP DNS query returned `NOERROR`, and the HTTP route
+returned 200 through worker-2's IPv4 NodePorts. The probes and Service were
+submitted for deletion. This does not verify UDP backend identity, other
+paths, or TCP/UDP revocation after label removal.
 
 The platform must assign separate listeners and ports to other namespaces; this
 configuration does not automatically provision them. Route creation can succeed
@@ -261,9 +274,10 @@ generation separately; RBAC permission alone does not prove route attachment
 or traffic flow. The Nix flake check validates the rendered demo RBAC and tests
 the checker with a mock, not against a running cluster.
 
-The namespace selector alone does not enforce hostname ownership. The
-admission policy does not retroactively check existing routes, and TCP and
-UDP listeners share ports without a tenant ownership policy.
+The namespace selector alone does not enforce hostname ownership, and the
+admission policy does not retroactively check existing routes. The two
+existing TCP and UDP listeners have individual namespace selectors; this
+does not provide automatic tenant port allocation or general isolation.
 Restrict tenant access to their own namespaces, the Gateway, namespace labels,
 admission resources and alternative attachment mechanisms such as ListenerSets.
 Verify real tenant identities and effective RBAC before onboarding teams; the
