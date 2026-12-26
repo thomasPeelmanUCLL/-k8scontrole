@@ -50,6 +50,25 @@ in
         and subject in item.get("subjects", [])
     ]
     assert other_bindings == [binding]
+
+    backend_namespace = "gateway-demo-backend"
+    for service_name in ("web", "dns"):
+        service = find("Service", service_name, backend_namespace)
+        assert service["spec"]["ipFamilyPolicy"] == "RequireDualStack"
+        assert service["spec"]["ipFamilies"] == ["IPv4", "IPv6"]
+
+    web_config = find("ConfigMap", "web", backend_namespace)
+    assert "listen [::]:8080;" in web_config["data"]["default.conf"]
+    web = find("Deployment", "web", backend_namespace)
+    pod = web["spec"]["template"]["spec"]
+    assert any(
+        mount["name"] == "config" and mount["mountPath"] == "/etc/nginx/conf.d"
+        for mount in pod["containers"][0]["volumeMounts"]
+    )
+    assert any(
+        volume["name"] == "config" and volume["configMap"]["name"] == "web"
+        for volume in pod["volumes"]
+    )
     PY
 
     kubectl() {
