@@ -124,9 +124,10 @@ change.
    delivery and other Gateway paths remain unverified. A separate route-only
    Flux identity was deployed with reconciliation suspended and passed
    selected impersonated checks. Its platform-repository source was verified
-   while suspended; the permanent route is not deployed. A move of the
-   application manifests and Flux source from GitHub to the tenant directory
-   is staged, not deployed. Pruning is disabled, so removed route YAML requires manual
+   while suspended; the permanent route is not deployed. The app Flux source
+   was moved from GitHub to the tenant directory; its Deployment and Service
+   retained their UIDs and the existing Ingress returned HTTP 200. Pruning is
+   disabled, so removed route YAML requires manual
    cleanup. Workload,
    Service exposure, network and namespace-resource isolation must be designed
    and verified before trusting the team to modify applied app manifests.

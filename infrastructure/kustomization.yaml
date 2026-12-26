@@ -5,8 +5,4 @@ resources:
   - cert-manager
   - coredns.yaml
   - ingress-nginx
-  - shores-of-ebaria-namespace.yaml
-  - shores-of-ebaria-ingress.yaml
-  - shores-of-ebaria-reconciler.yaml
-  - shores-of-ebaria-route-author.yaml
-  - shores-of-ebaria-route-reconciler.yaml
+  - tenants/shores-of-ebaria

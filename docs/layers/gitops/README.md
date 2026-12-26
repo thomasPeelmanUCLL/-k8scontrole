@@ -15,13 +15,19 @@ a pruning Flux Kustomization can delete it from the cluster.
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
+- The repository groups platform-owned Shores Namespace, Ingress and
+  identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
+  They remain part of the same infrastructure Kustomization, separate from
+  the tenant demo manifests. This directory move has not been verified live.
 - The live [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
-  last tracked the app's GitHub `main` branch. A change to use the copied
-  application manifests under `tenants/shores-of-ebaria/k8s` in this
-  repository is staged but not deployed. The GitHub GitRepository remains
-  configured during the transition. On 2026-12-26 the app was switched to a
-  scoped reconciliation ServiceAccount and target namespace, with pruning
-  disabled. Its initial health check failed because that identity could not
+  was switched from the app's GitHub `main` branch to the copied manifests
+  under `tenants/shores-of-ebaria/k8s` in this repository on 2026-12-26.
+  Flux reported Ready, the Deployment and Service retained their UIDs, and
+  three Ingress requests returned HTTP 200. The GitHub GitRepository remains
+  configured but is no longer the app Kustomization's source. Earlier that
+  day the app was switched to a scoped reconciliation ServiceAccount and
+  target namespace, with pruning disabled. Its initial health check failed
+  because that identity could not
   list ReplicaSets in the app namespace. After granting that list-only
   permission, a requested reconciliation reached Ready at its current
   generation and the website returned HTTP 200 in three samples. While
@@ -66,12 +72,12 @@ a pruning Flux Kustomization can delete it from the cluster.
   authorization and admission checks and was denied selected other
   permissions. It depends on infrastructure and the platform Gateway. Its
   source was changed to this repository's `tenants/shores-of-ebaria` directory
-  and verified live while still suspended. Moving the route source to its
-  `routes` subdirectory is staged, not deployed. Pruning is disabled by the
-  operator's choice: removing route YAML from Git does not delete the live
-  HTTPRoute. An administrator must
-  review and remove retired routes. Actual Flux route reconciliation and all
-  effective permissions remain unverified.
+  and verified live while suspended. The repository subsequently changed its
+  path to the `routes` subdirectory, and the reconciler was verified still
+  suspended. Pruning is disabled by the operator's choice: removing route YAML
+  from Git does not delete the live HTTPRoute. An administrator must review
+  and remove retired routes. Actual Flux route reconciliation and all effective
+  permissions remain unverified.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from

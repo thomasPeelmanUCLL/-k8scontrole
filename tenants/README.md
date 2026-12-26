@@ -2,8 +2,8 @@
 
 This directory contains a platform-managed tenant demonstration. Shores
 application and route manifests are in separate subdirectories for their
-respective Flux reconcilers. The source change is staged, and its HTTPRoute
-is not active until the route reconciler is enabled.
+respective Flux reconcilers. The application source change was verified live;
+its HTTPRoute is not active until the route reconciler is enabled.
 
 The existing [Gateway demo](../tests/gateway-demo/) includes HTTP, TCP and UDP
 routes and a cross-namespace ReferenceGrant. The shared Gateway is owned by
