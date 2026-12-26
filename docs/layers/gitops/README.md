@@ -53,9 +53,19 @@ a pruning Flux Kustomization can delete it from the cluster.
   Selected impersonated permission checks and admission dry runs passed on
   2026-12-26. A temporary Secret-bound token authenticated on control-1 and
   passed selected permission and admission checks; its Secret and local files
-  were removed. The Gateway access label is staged but was absent in the
-  latest live check. Attachment, remote access and credential delivery remain
+  were removed. Infrastructure subsequently applied the Gateway access
+  label to the same protected Namespace. A temporary route created while
+  impersonating this identity attached and served HTTP through the Gateway
+  NodePort, then was removed. Remote access and credential delivery remain
   unverified.
+- The repository stages a separate Flux Kustomization for `./routes` in the
+  same app GitRepository, using a distinct ServiceAccount with HTTPRoute-only
+  permissions in `shores-of-ebaria`. It depends on infrastructure and the
+  platform Gateway. It is not yet deployed and is staged suspended so the
+  identity can be checked before activation. The route directory must exist in
+  the app source before activation. Pruning is disabled by the operator's
+  choice: removing route YAML from Git does not delete the live HTTPRoute.
+  An administrator must review and remove retired routes.
 - On 2026-12-26 the app's GitHub `main` branch contained a Namespace manifest
   along with its Deployment, Service and Ingress. Do not remove or transfer
   that Namespace while pruning is enabled without first protecting it from
@@ -68,11 +78,13 @@ a pruning Flux Kustomization can delete it from the cluster.
   ClusterRoleBindings. These checks do not establish all of its permissions
   or make team-controlled workload manifests safe.
 - Shores of Ebaria is intended to be an independent, untrusted tenant. Do not
-  give the team write access to the reconciled manifests until the Flux
+  extend write access to the reconciled manifests until the Flux
   identity is scoped and the workload, Service exposure, Ingress hostname,
   network and namespace-resource boundaries have been designed and verified.
   Preserve the existing Ingress during the transition. These safeguards are
-  not yet established.
+  not yet established. On 2026-12-26 the operator reported that the team
+  could push directly to the app's `main` branch and chose to leave automatic
+  app reconciliation enabled while containment is improved.
 - On 2026-12-26, a server-side dry run of the baseline Pod Security
   enforcement label produced no existing-pod warnings; a restricted-level
   dry run warned that both website pods violated several requirements.
@@ -89,7 +101,7 @@ a pruning Flux Kustomization can delete it from the cluster.
   its inventory contained only the marker Service, while the same Namespace
   remained active and protected for 30 seconds. The operator re-included the
   same Namespace without protection, then excluded it again; it was deleted.
-  The   test Kustomization was suspended and the remaining temporary resources
+  The test Kustomization was suspended and the remaining temporary resources
   were removed afterward. The application Namespace was not involved in
   this isolated experiment.
 - On 2026-12-17, Flux reported Gateway API `v1.6.3` CRDs applied from the

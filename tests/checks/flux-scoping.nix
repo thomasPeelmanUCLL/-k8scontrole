@@ -49,6 +49,25 @@ in
         },
     ]
 
+    routes, = (
+        resource for resource in resources
+        if resource["kind"] == "Kustomization"
+        and resource["apiVersion"] == "kustomize.toolkit.fluxcd.io/v1"
+        and resource["metadata"]["name"] == "shores-of-ebaria-routes"
+    )
+    route_spec = routes["spec"]
+    assert route_spec["sourceRef"] == {
+        "kind": "GitRepository", "name": "shores-of-ebaria"
+    }
+    assert route_spec["path"] == "./routes"
+    assert route_spec["targetNamespace"] == "shores-of-ebaria"
+    assert route_spec["serviceAccountName"] == "shores-of-ebaria-route-reconciler"
+    assert route_spec["prune"] is False
+    assert route_spec["suspend"] is True
+    assert route_spec["dependsOn"] == [
+        {"name": "infrastructure"}, {"name": "platform-gateway"}
+    ]
+
     infrastructure = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../infrastructure}"], text=True
     )))
@@ -164,6 +183,48 @@ in
         if resource["kind"] in {"RoleBinding", "ClusterRoleBinding"}
         and author_subject in resource.get("subjects", [])
     ] == [author_binding]
+
+    route_reconciler = "shores-of-ebaria-route-reconciler"
+    route_account, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "ServiceAccount"
+        and resource["metadata"]["name"] == route_reconciler
+        and resource["metadata"].get("namespace") == "flux-system"
+    )
+    assert route_account["automountServiceAccountToken"] is False
+    route_role, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "Role"
+        and resource["metadata"]["name"] == route_reconciler
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert route_role["rules"] == [{
+        "apiGroups": ["gateway.networking.k8s.io"],
+        "resources": ["httproutes"],
+        "verbs": ["get", "list", "watch", "create", "patch"],
+    }]
+    route_binding, = (
+        resource for resource in infrastructure
+        if resource["kind"] == "RoleBinding"
+        and resource["metadata"]["name"] == route_reconciler
+        and resource["metadata"].get("namespace") == "shores-of-ebaria"
+    )
+    assert route_binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": route_reconciler,
+    }
+    route_subject = {
+        "kind": "ServiceAccount",
+        "name": route_reconciler,
+        "namespace": "flux-system",
+    }
+    assert route_binding["subjects"] == [route_subject]
+    assert [
+        resource for resource in infrastructure
+        if resource["kind"] in {"RoleBinding", "ClusterRoleBinding"}
+        and route_subject in resource.get("subjects", [])
+    ] == [route_binding]
 
     with open("${../../clusters/lab/apps.yaml}") as file:
         apps_parent = yaml.safe_load(file)

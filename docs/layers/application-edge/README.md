@@ -29,11 +29,20 @@ The Shores of Ebaria team identity has HTTPRoute permissions only. On
 A temporary Secret-bound token then authenticated on control-1, passed
 selected permission and admission checks, and was cleaned up. Credential
 delivery and remote access remain unverified.
-In a read-only check, the namespace contained no HTTPRoutes, GRPCRoutes or
-ReferenceGrants, and lacked the Gateway access label. The repository stages
-that label, but attachment has not been enabled or tested live. Recheck the
-resources immediately before enabling attachment; existing routes are not
-retroactively checked by hostname admission.
+Before enabling Gateway access, a read-only check found no HTTPRoutes,
+GRPCRoutes or ReferenceGrants in the namespace. Existing routes are not
+retroactively checked by hostname admission. On 2026-12-26 infrastructure
+reconciled the Gateway access label onto the same protected Namespace. The
+same protected Ingress retained its checked routing fields, and three
+requests returned HTTP 200. No Shores routes or ReferenceGrants were listed
+afterward. A temporary HTTPRoute created while impersonating the route author
+then reported Accepted and ResolvedRefs at its current generation and returned
+HTTP 200 through control-1's IPv4 Gateway NodePort. After deletion, the same
+hostname returned HTTP 404 and the existing Ingress returned HTTP 200.
+The test does not verify DNS, TLS, LoadBalancer access or credential delivery.
+An HTTPRoute for `shores-of-ebaria.tenants.iswleuven.be` is being prepared in
+the app repository alongside the existing Ingress. Its separate Flux
+reconciler and the permanent route are not yet deployed or verified.
 
 The repository configures Cilium's Gateway controller and a shared `shared`
 Gateway in `platform-gateway`. The live HTTP, TCP and UDP listeners last

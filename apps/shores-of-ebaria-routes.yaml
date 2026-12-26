@@ -1,0 +1,18 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: shores-of-ebaria-routes
+  namespace: flux-system
+spec:
+  interval: 5m
+  dependsOn:
+    - name: infrastructure
+    - name: platform-gateway
+  sourceRef:
+    kind: GitRepository
+    name: shores-of-ebaria
+  path: ./routes
+  targetNamespace: shores-of-ebaria
+  serviceAccountName: shores-of-ebaria-route-reconciler
+  prune: false
+  suspend: true

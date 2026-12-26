@@ -4,3 +4,4 @@ resources:
   - headlamp.yaml
   - headlamp-ingress.yaml
   - shores-of-ebaria-source.yaml
+  - shores-of-ebaria-routes.yaml

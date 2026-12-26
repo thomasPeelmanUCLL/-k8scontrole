@@ -117,10 +117,18 @@ change.
    its protected Namespace and Ingress are owned by infrastructure and app
    pruning remains disabled. A temporary token for its separate HTTPRoute
    author authenticated and passed selected permission and admission checks.
-   The Gateway access label is staged but was absent at the latest live
-   check. Attachment and credential delivery remain unverified. Workload,
+   Infrastructure applied the Gateway access label to the same protected
+   Namespace; the existing Ingress returned HTTP 200 in three samples. A
+   temporary Shores HTTPRoute attached, returned HTTP 200 through the Gateway
+   NodePort and was deleted; its hostname then returned HTTP 404. Credential
+   delivery and other Gateway paths remain unverified. A separate route-only
+   Flux identity and HTTPRoute source are staged, not deployed; pruning is
+   disabled, so removed route YAML requires manual cleanup. Workload,
    Service exposure, network and namespace-resource isolation must be designed
    and verified before trusting the team to modify applied app manifests.
+   On 2026-12-26 the operator reported that the team could push directly to
+   the app's `main` branch and accepted the risk of leaving automatic app
+   reconciliation enabled while containment is improved.
    Choose the cert-manager issuer, DNS ownership and
    challenge method, then test issuance and renewal. Design the public TCP/UDP paths
    separately; do not assume Nginx Proxy Manager handles UDP.
