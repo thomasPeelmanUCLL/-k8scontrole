@@ -39,11 +39,20 @@ use elsewhere has not been ruled out.
 An opt-in `bgp-lab-rib-stage-k8s-lb-1` target is prepared to accept only
 that IPv4 prefix into FRR while retaining `-n`, denying all exports and IPv6
 imports, and preserving the API HAProxy and firewall settings. It is not
-deployed or yet runtime-verified. The opt-in resources are in
-[tests/bgp-route-test](../../../tests/bgp-route-test/); the peer patch would
-modify a Flux-managed object and could be reverted by reconciliation. Plan
-and test reconciliation and rollback before any live application. This
-stage cannot demonstrate kernel ECMP or packet forwarding.
+persistently deployed. On 2026-12-29, its Nix build and FRR syntax check
+passed. During a temporary activation all ten BGP sessions were established,
+the test prefix list was present, bgpd retained `-n`, and no BGP routes
+appeared in either kernel routing table. Sampled API and website checks
+passed; the operator restored the baseline and stopped the rollback watchdog.
+No test advertisement was active, so route import was not verified. The
+opt-in resources are in
+[tests/bgp-route-test](../../../tests/bgp-route-test/). The repository
+configures the Flux-managed IPv4 peer to select only advertisements labeled
+`bgp-test=isolated`; live reconciliation of that selector is not yet verified.
+The test Service disables NodePort allocation and passed a separate
+server-side dry run. The test resources are not part of Flux's infrastructure
+Kustomization. Plan and test cleanup before any live application; this stage
+cannot demonstrate kernel ECMP or packet forwarding.
 
 ## Intended change
 

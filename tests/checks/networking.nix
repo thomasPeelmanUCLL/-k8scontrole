@@ -142,6 +142,55 @@
     assert lab.services.haproxy.config == baseline.services.haproxy.config;
     assert lab.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-lab-rib-stage-config" { } "touch $out";
+  bgp-lab-selection =
+    let
+      pkgs = nixpkgs.legacyPackages.${system};
+      python = pkgs.python3.withPackages (packages: [ packages.pyyaml ]);
+    in
+    pkgs.runCommand "bgp-lab-selection" { nativeBuildInputs = [ pkgs.kubectl python ]; } ''
+      python - <<'PY'
+      import subprocess
+      import yaml
+
+      def render(path):
+          return list(yaml.safe_load_all(subprocess.check_output(
+              ["kubectl", "kustomize", path], text=True
+          )))
+
+      cilium = render("${../../infrastructure/cilium}")
+      lab = render("${../bgp-route-test}")
+      peers = {
+          obj["metadata"]["name"]: obj
+          for obj in cilium if obj["kind"] == "CiliumBGPPeerConfig"
+      }
+      resources = {obj["kind"]: obj for obj in lab}
+      selector = {"bgp-test": "isolated"}
+      assert peers["frr-ipv4"]["spec"]["families"] == [{
+          "afi": "ipv4", "safi": "unicast",
+          "advertisements": {"matchLabels": selector},
+      }]
+      assert peers["frr-ipv6"]["spec"]["families"] == [{
+          "afi": "ipv6", "safi": "unicast",
+      }]
+      assert not any(obj["kind"] == "CiliumBGPAdvertisement" for obj in cilium)
+      service = resources["Service"]
+      pool = resources["CiliumLoadBalancerIPPool"]
+      advert = resources["CiliumBGPAdvertisement"]
+      assert service["metadata"]["namespace"] == "gateway-demo-backend"
+      assert service["metadata"]["labels"] == selector
+      assert service["spec"]["allocateLoadBalancerNodePorts"] is False
+      assert service["spec"]["externalTrafficPolicy"] == "Cluster"
+      assert pool["spec"]["blocks"] == [{"cidr": "198.18.0.1/32"}]
+      assert pool["spec"]["serviceSelector"]["matchLabels"] == selector
+      assert advert["metadata"]["labels"] == selector
+      assert advert["spec"]["advertisements"] == [{
+          "advertisementType": "Service",
+          "service": {"addresses": ["LoadBalancerIP"]},
+          "selector": {"matchLabels": selector},
+      }]
+      PY
+      touch "$out"
+    '';
   bgp-router-stage-runtime =
     nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
       name = "bgp-router-stage-runtime";
