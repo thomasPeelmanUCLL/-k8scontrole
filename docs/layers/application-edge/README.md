@@ -74,11 +74,10 @@ observed on 2026-12-26 selected namespaces labeled
 select the `gateway-demo-backend` namespace by name.
 Only platform administrators should be able to apply that label; namespace
 RBAC must enforce this. On 2026-12-17, the Gateway and its three listeners
-were accepted but not programmed while awaiting an address. Traffic remains
-unverified through a LoadBalancer address. TCP and UDP ports `8080` and `5353`
-are initial test ports, not a final allocation.
-The Gateway's LoadBalancer address will remain unavailable until an approved
-pool is configured. The existing ingress path is unchanged.
+were accepted but not programmed while awaiting an address. The Gateway later
+received `198.18.0.1` from the configured pool. TCP and UDP ports `8080` and
+`5353` are initial test ports, not a final allocation. The existing ingress
+path is unchanged.
 
 The optional [Gateway demo](../../../tests/gateway-demo/) is not applied by
 Flux. It includes HTTP, TCP and UDP routes and a ReferenceGrant in the
@@ -90,6 +89,24 @@ it afterward; it exposes test endpoints if the Gateway later becomes reachable.
 The demo requires dual-stack Services and configures nginx to listen on IPv4
 and IPv6. On 2026-12-26, the operator applied this configuration, the web
 Deployment rolled out, and both Services showed IPv4 and IPv6 EndpointSlices.
+
+On 2026-12-29, from the FRR VM, an HTTP request to TCP port `8080` on the
+Gateway IP returned 200 with an nginx response. A DNS query to UDP port `5353`
+on the same IP returned `NOERROR`, with zero answers and two additional
+records. These tests did not uniquely establish backend identity or verify
+external TCP or UDP access.
+An external Windows client also received an nginx HTTP 200 response through
+the public test port using the demo HTTP hostname. The live demo HTTPRoute
+references `gateway-demo-backend/web`, reports Accepted and ResolvedRefs at
+its current generation, and the live ReferenceGrant permits that reference.
+The response did not uniquely establish the backend identity.
+
+The opt-in `bgp-gateway-protocol-test-k8s-lb-1` target prepares temporary
+IPv4 test proxies on the FRR VM: TCP `8080` to Gateway TCP `8080`, and UDP
+`15353` to Gateway UDP `5353`. UDP `5353` on the VM was already occupied by
+systemd-resolved. The target retains the API and existing HTTP test listener,
+but has not been built or activated. It requires separate CloudStack rules
+and a guarded activation; it is not a production UDP proxy.
 
 The demo also configures a test ServiceAccount, `gateway-route-author`, with a
 Role to manage HTTPRoutes, TCPRoutes and UDPRoutes only in `gateway-demo`.

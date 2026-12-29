@@ -1,4 +1,4 @@
-{ config, lib, vars, host, ... }:
+{ config, lib, pkgs, vars, host, ... }:
 let
   iface = host.iface or vars.iface;
   controlPlanes = lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts
@@ -16,6 +16,8 @@ in
     "the staged IPv6 HTTP proxy to the observed Gateway NodePort";
   options.k8scontrole.gatewayVipHttpProxy = lib.mkEnableOption
     "the IPv4 HTTP test proxy to the BGP Gateway address";
+  options.k8scontrole.gatewayVipProtocolTest = lib.mkEnableOption
+    "the IPv4 TCP and UDP test proxies to the BGP Gateway address";
 
   config = {
   services.haproxy = {
@@ -55,7 +57,28 @@ in
 
       backend gateway_vip
         server shared_gateway 198.18.0.1:80 check
+    '' + lib.optionalString config.k8scontrole.gatewayVipProtocolTest ''
+
+      frontend gateway_vip_tcp_test
+        bind ${host.ip4}:8080
+        default_backend gateway_vip_tcp_test_backend
+
+      backend gateway_vip_tcp_test_backend
+        server shared_gateway_tcp 198.18.0.1:8080 check
     '';
+  };
+
+  systemd.services.gateway-vip-udp-test = lib.mkIf config.k8scontrole.gatewayVipProtocolTest {
+    description = "Temporary Gateway UDP test proxy";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    serviceConfig = {
+      DynamicUser = true;
+      ExecStart = "${pkgs.socat}/bin/socat -T 5 UDP4-RECVFROM:15353,bind=${host.ip4},reuseaddr,fork UDP4:198.18.0.1:5353";
+      Restart = "on-failure";
+      NoNewPrivileges = true;
+    };
   };
 
   systemd.network.networks."10-${iface}".linkConfig.RequiredFamilyForOnline = "ipv4";
@@ -81,12 +104,20 @@ in
         || (config.k8scontrole.bgpGatewayRouting or false);
       message = "The Gateway VIP proxy requires BGP Gateway routing.";
     }
+    {
+      assertion = !config.k8scontrole.gatewayVipProtocolTest
+        || (config.k8scontrole.bgpGatewayRouting or false);
+      message = "The Gateway protocol test proxies require BGP Gateway routing.";
+    }
   ];
 
   networking.firewall.allowedTCPPorts =
     lib.optionals config.k8scontrole.gatewayVipHttpProxy [ 18080 ];
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -i ${iface} -s ${vars.apiLoadBalancer.allowedIPv4} -d ${host.ip4} -p tcp --dport ${toString vars.apiEndpoint.port} -j nixos-fw-accept
+  '' + lib.optionalString config.k8scontrole.gatewayVipProtocolTest ''
+    iptables -A nixos-fw -i ${iface} -d ${host.ip4} -p tcp --dport 8080 -j nixos-fw-accept
+    iptables -A nixos-fw -i ${iface} -d ${host.ip4} -p udp --dport 15353 -j nixos-fw-accept
   '';
   };
 }

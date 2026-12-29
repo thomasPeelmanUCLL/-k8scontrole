@@ -183,6 +183,44 @@
       == lib.sort builtins.lessThan (routing.networking.firewall.allowedTCPPorts ++ [ 18080 ]);
     pkgs.runCommand "bgp-gateway-http-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
       "haproxy -c -f ${configFile} && touch $out";
+  bgp-gateway-protocol-test-config =
+    let
+      lib = nixpkgs.lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      baseModules = [
+        ../../modules/router/bgp-router-stage.nix
+        {
+          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+          k8scontrole.bgpGatewayRouting = true;
+          k8scontrole.gatewayVipHttpProxy = true;
+        }
+      ];
+      baseline = ((mkLoadBalancer hardware).extendModules {
+        modules = baseModules;
+      }).config;
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = baseModules ++ [ { k8scontrole.gatewayVipProtocolTest = true; } ];
+      }).config;
+      configFile = pkgs.writeText "gateway-protocol-test-haproxy.cfg" staged.services.haproxy.config;
+      udp = staged.systemd.services.gateway-vip-udp-test;
+    in
+    assert !baseline.k8scontrole.gatewayVipProtocolTest;
+    assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
+    assert lib.hasInfix "bind ${lb.ip4}:8080" staged.services.haproxy.config;
+    assert lib.hasInfix "server shared_gateway_tcp 198.18.0.1:8080 check" staged.services.haproxy.config;
+    assert staged.services.frr.config == baseline.services.frr.config;
+    assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
+    assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
+    assert lib.hasInfix "-i ${vars.iface} -d ${lb.ip4} -p tcp --dport 8080" staged.networking.firewall.extraCommands;
+    assert lib.hasInfix "-i ${vars.iface} -d ${lb.ip4} -p udp --dport 15353" staged.networking.firewall.extraCommands;
+    assert udp.serviceConfig.DynamicUser;
+    assert lib.hasInfix "UDP4-RECVFROM:15353,bind=${lb.ip4},reuseaddr,fork UDP4:198.18.0.1:5353"
+      udp.serviceConfig.ExecStart;
+    pkgs.runCommand "bgp-gateway-protocol-test-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
+      "haproxy -c -f ${configFile} && touch $out";
   bgp-gateway-selection =
     let
       pkgs = nixpkgs.legacyPackages.${system};
