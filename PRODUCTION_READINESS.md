@@ -34,15 +34,18 @@ intended end product.
   the Cilium BGP setting and the operator registered its BGP CRDs after a restart.
   Worker-2's restarted Cilium agent
   initially waited for those CRDs, then recovered. All five agents report
-  healthy with BGP controllers started. The repository prepares an
-  advertisement for the shared Gateway; its deployment and forwarding
-  remain unverified.
+  healthy with BGP controllers started. Flux applied an advertisement for
+  the shared Gateway. The Gateway routing configuration is active and
+  persistent; five kernel next hops were observed and an HTTP request from
+  the router to the Gateway IP returned 200. External forwarding remains
+  unverified.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. The repository configures a Cilium
   shared Gateway and cert-manager. Flux reported their configuration applied,
   but Gateway status and traffic and cert-manager operation are unverified.
-  The repository prepares an IPv4 LoadBalancer pool and BGP advertisement
-  for that Gateway; neither allocation nor traffic through it is verified.
+  The shared Gateway received `198.18.0.1` from its IPv4 pool. One HTTP
+  request from the FRR VM succeeded after persistent activation; public
+  access is unverified.
   cert-manager 1.21's published supported Kubernetes range ends at 1.36; this
   cluster runs 1.37.2 and the operator accepted the compatibility risk.
 - **Planned network:** the operator expects a separate L2 network with
@@ -443,9 +446,12 @@ baseline denies all BGP routes and starts bgpd with `-n`; the BGP tables and
 kernel BGP routes were empty. On 2026-12-29 a temporary test with an allowed
 test prefix showed five BGP multipaths and five kernel next hops despite
 `-n`. The baseline was restored and no IPv4 BGP kernel routes remained.
-Investigate the unexpected kernel installation before permitting routes.
-Approved VIP ranges, CloudStack forwarding and external connectivity remain
-unverified; co-locating FRR with HAProxy also shares their failure domain.
+The cause of that unexpected installation remains unverified. The operator
+subsequently selected `198.18.0.1/32` for the Gateway and persistently
+enabled a route-installing configuration restricted to that prefix. Five
+kernel next hops and an HTTP response from the router were observed.
+CloudStack forwarding and external connectivity remain unverified;
+co-locating FRR with HAProxy also shares their failure domain.
 
 Reverse-path filtering is configured in loose mode to accommodate asymmetric
 Cilium overlay routes. This retains source reachability validation but is less

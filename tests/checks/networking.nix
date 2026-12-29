@@ -143,6 +143,46 @@
     assert routing.services.haproxy.config == baseline.services.haproxy.config;
     assert routing.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-gateway-routing-config" { } "touch $out";
+  bgp-gateway-http-config =
+    let
+      lib = nixpkgs.lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      routing = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          {
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.bgpGatewayRouting = true;
+          }
+        ];
+      }).config;
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          {
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.bgpGatewayRouting = true;
+            k8scontrole.gatewayVipHttpProxy = true;
+          }
+        ];
+      }).config;
+      configFile = pkgs.writeText "bgp-gateway-http-haproxy.cfg" staged.services.haproxy.config;
+    in
+    assert !routing.k8scontrole.gatewayVipHttpProxy;
+    assert staged.k8scontrole.gatewayVipHttpProxy;
+    assert lib.hasPrefix routing.services.haproxy.config staged.services.haproxy.config;
+    assert lib.hasInfix "bind ${lb.ip4}:18080" staged.services.haproxy.config;
+    assert lib.hasInfix "server shared_gateway 198.18.0.1:80 check" staged.services.haproxy.config;
+    assert staged.services.frr.config == routing.services.frr.config;
+    assert staged.services.frr.bgpd.extraOptions == routing.services.frr.bgpd.extraOptions;
+    assert staged.networking.firewall.extraCommands == routing.networking.firewall.extraCommands;
+    assert lib.sort builtins.lessThan staged.networking.firewall.allowedTCPPorts
+      == lib.sort builtins.lessThan (routing.networking.firewall.allowedTCPPorts ++ [ 18080 ]);
+    pkgs.runCommand "bgp-gateway-http-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
+      "haproxy -c -f ${configFile} && touch $out";
   bgp-gateway-selection =
     let
       pkgs = nixpkgs.legacyPackages.${system};

@@ -14,6 +14,8 @@ in
   };
   options.k8scontrole.gatewayHttpProxy = lib.mkEnableOption
     "the staged IPv6 HTTP proxy to the observed Gateway NodePort";
+  options.k8scontrole.gatewayVipHttpProxy = lib.mkEnableOption
+    "the IPv4 HTTP test proxy to the BGP Gateway address";
 
   config = {
   services.haproxy = {
@@ -45,6 +47,14 @@ in
         ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
           (name: node: "server ${name} ${node.ip4}:32284 check")
           gatewayNodes)}
+    '' + lib.optionalString config.k8scontrole.gatewayVipHttpProxy ''
+
+      frontend gateway_vip_http
+        bind ${host.ip4}:18080
+        default_backend gateway_vip
+
+      backend gateway_vip
+        server shared_gateway 198.18.0.1:80 check
     '';
   };
 
@@ -66,8 +76,15 @@ in
       assertion = controlPlanes != { };
       message = "The load balancer requires at least one active control-plane backend.";
     }
+    {
+      assertion = !config.k8scontrole.gatewayVipHttpProxy
+        || (config.k8scontrole.bgpGatewayRouting or false);
+      message = "The Gateway VIP proxy requires BGP Gateway routing.";
+    }
   ];
 
+  networking.firewall.allowedTCPPorts =
+    lib.optionals config.k8scontrole.gatewayVipHttpProxy [ 18080 ];
   networking.firewall.extraCommands = ''
     iptables -A nixos-fw -i ${iface} -s ${vars.apiLoadBalancer.allowedIPv4} -d ${host.ip4} -p tcp --dport ${toString vars.apiEndpoint.port} -j nixos-fw-accept
   '';

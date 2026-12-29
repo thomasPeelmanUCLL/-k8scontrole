@@ -380,11 +380,16 @@ restrictions, HTTPS and cross-namespace references. Cilium 1.20 documents
 support for these route types and ReferenceGrant; the running cluster must
 still demonstrate them.
 
-The Gateway's LoadBalancer IP and path through FRR are not configured. A
-planned OPNsense gateway could forward ports on the single public IPv4 to a
-private Gateway Service IP via FRR. Its WAN attachment, firewall rules and
-TCP/UDP paths are not configured or verified. Nginx Proxy Manager remains the
-current HTTP/HTTPS edge; its future role is undecided. Prove an existing
+The Gateway Service now has `198.18.0.1`; FRR has five kernel next hops and
+an HTTP request from the FRR VM returned 200. This does not verify external
+access. The opt-in `bgp-gateway-http-k8s-lb-1` target prepares an IPv4
+port `18080` HAProxy listener to that address and opens that port on the VM.
+It preserves the API frontend and existing ports 80 and 443. It has not been
+deployed or tested. If CloudStack forwards a public port to it, all eligible
+routes on the shared HTTP listener can be reached, not just Shores.
+
+Nginx Proxy Manager remains the current HTTP/HTTPS edge. External TCP/UDP
+paths and public HTTPS for the Gateway remain unverified. Prove an existing
 Ingress migration has zero downtime with a continuous load test.
 
 See [Ingress NGINX](../../../infrastructure/ingress-nginx/helmrelease.yaml)
