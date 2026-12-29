@@ -105,6 +105,43 @@
     assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
     assert staged.services.haproxy.config == base.services.haproxy.config;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
+  bgp-lab-rib-stage-config =
+    let
+      lib = nixpkgs.lib;
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      baseline = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+        ];
+      }).config;
+      lab = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          {
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.bgpLabImport = true;
+          }
+        ];
+      }).config;
+      validPeer = peer:
+        lib.hasInfix "neighbor ${peer.ip4} route-map BGP-LAB-IN in" lab.services.frr.config
+        && lib.hasInfix "neighbor ${peer.ip4} route-map STAGE-DENY out" lab.services.frr.config
+        && lib.hasInfix "neighbor ${peer.ip6} route-map STAGE-DENY in" lab.services.frr.config
+        && lib.hasInfix "neighbor ${peer.ip6} route-map STAGE-DENY out" lab.services.frr.config;
+    in
+    assert !baseline.k8scontrole.bgpLabImport;
+    assert lab.k8scontrole.bgpLabImport;
+    assert lib.hasInfix "ip prefix-list BGP-LAB-ONLY seq 10 permit 198.18.0.1/32" lab.services.frr.config;
+    assert lib.hasInfix "match ip address prefix-list BGP-LAB-ONLY" lab.services.frr.config;
+    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
+    assert lab.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
+    assert lib.elem "-n" lab.services.frr.bgpd.extraOptions;
+    assert lab.services.haproxy.config == baseline.services.haproxy.config;
+    assert lab.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
+    nixpkgs.legacyPackages.${system}.runCommand "bgp-lab-rib-stage-config" { } "touch $out";
   bgp-router-stage-runtime =
     nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
       name = "bgp-router-stage-runtime";

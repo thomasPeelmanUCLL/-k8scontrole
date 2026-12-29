@@ -29,6 +29,22 @@ with `-n`, preventing it from installing BGP routes into the kernel.
 Established sessions do not prove application forwarding or route filtering
 against actual advertisements.
 
+On 2026-12-29, all ten sessions again showed zero received and sent prefixes;
+the FRR VM reported IPv4 and IPv6 forwarding enabled. A single-address test
+Service, IP pool and advertisement passed Kubernetes server-side dry run,
+as did a proposed IPv4 peer selector. No resources were created by those dry
+runs. The proposed `198.18.0.1/32` address is for an isolated test only; its
+use elsewhere has not been ruled out.
+
+An opt-in `bgp-lab-rib-stage-k8s-lb-1` target is prepared to accept only
+that IPv4 prefix into FRR while retaining `-n`, denying all exports and IPv6
+imports, and preserving the API HAProxy and firewall settings. It is not
+deployed or yet runtime-verified. The opt-in resources are in
+[tests/bgp-route-test](../../../tests/bgp-route-test/); the peer patch would
+modify a Flux-managed object and could be reverted by reconciliation. Plan
+and test reconciliation and rollback before any live application. This
+stage cannot demonstrate kernel ECMP or packet forwarding.
+
 ## Intended change
 
 The planned L2 network and OPNsense gateway could route a separate Service

@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: bgp-route-test
+  namespace: gateway-demo-backend
+  labels:
+    bgp-test: isolated
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: bgp-route-test
+spec:
+  blocks:
+    - cidr: 198.18.0.1/32
+  serviceSelector:
+    matchLabels:
+      bgp-test: isolated
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: bgp-route-test
+  labels:
+    bgp-test: isolated
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchLabels:
+          bgp-test: isolated

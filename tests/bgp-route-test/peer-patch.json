@@ -1,0 +1,1 @@
+{"spec":{"families":[{"afi":"ipv4","safi":"unicast","advertisements":{"matchLabels":{"bgp-test":"isolated"}}}]}}
