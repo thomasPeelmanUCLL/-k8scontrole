@@ -68,9 +68,11 @@ Kubernetes API path is separate from the application Gateway.
 - **Cross-namespace access:** at least one route uses a `ReferenceGrant` in
   the referenced resource's namespace, with the reason documented.
 
-The current FRR stage denies all routes and has kernel installation disabled.
-Changing that is a separate, controlled step after the address ranges and
-traffic path are verified.
+The current FRR baseline denies all routes and starts bgpd with `-n`. A later
+temporary test nonetheless installed a BGP route in the kernel. Do not rely
+on `-n` as a safety barrier until that behavior is understood. Allowing routes
+is a separate, controlled step after the address ranges and traffic path are
+verified.
 
 ## Evidence of completion
 

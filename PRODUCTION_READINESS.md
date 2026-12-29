@@ -28,9 +28,10 @@ intended end product.
   validation.
 - **Router:** FRR is active on the HAProxy VM. All ten IPv4 and IPv6 sessions
   for the five nodes are established; FRR showed zero accepted and sent
-  prefixes and no BGP kernel routes. The staged policy denies all BGP routes
-  and bgpd cannot install BGP routes into the kernel. Flux applied the Cilium
-  BGP setting and the operator registered its BGP CRDs after a restart.
+  prefixes and no BGP kernel routes. The baseline policy denies all BGP routes
+  and starts bgpd with `-n`, but a later temporary test unexpectedly installed
+  a BGP kernel route despite that flag. Its cause is unverified. Flux applied
+  the Cilium BGP setting and the operator registered its BGP CRDs after a restart.
   Worker-2's restarted Cilium agent
   initially waited for those CRDs, then recovered. All five agents report
   healthy with BGP controllers started. No Cilium advertisements are
@@ -436,11 +437,13 @@ HAProxy remained active, the API was ready through HAProxy, and all registered
 nodes were Ready. TCP 179 was previously reachable from control-1 over both
 IP families. After enabling Cilium BGP and applying the peer configuration,
 all ten sessions were established with zero accepted or sent prefixes. The
-stage denies all BGP routes and prevents bgpd from installing kernel routes;
-the BGP tables and kernel BGP routes were empty. Filtering with actual route
-advertisements, approved VIP ranges, CloudStack
-forwarding, ECMP, and external connectivity remain untested; co-locating FRR
-with HAProxy also shares their failure domain.
+baseline denies all BGP routes and starts bgpd with `-n`; the BGP tables and
+kernel BGP routes were empty. On 2026-12-29 a temporary test with an allowed
+test prefix showed five BGP multipaths and five kernel next hops despite
+`-n`. The baseline was restored and no IPv4 BGP kernel routes remained.
+Investigate the unexpected kernel installation before permitting routes.
+Approved VIP ranges, CloudStack forwarding and external connectivity remain
+unverified; co-locating FRR with HAProxy also shares their failure domain.
 
 Reverse-path filtering is configured in loose mode to accommodate asymmetric
 Cilium overlay routes. This retains source reachability validation but is less

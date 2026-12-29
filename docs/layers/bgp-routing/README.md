@@ -24,10 +24,14 @@ The worker-2 agent initially failed to become Ready while waiting for BGP
 CRDs. It recovered after the operator restart registered them. Node Ready
 status alone did not verify pod networking during that interruption.
 
-The staged configuration denies route imports and exports and starts bgpd
-with `-n`, preventing it from installing BGP routes into the kernel.
-Established sessions do not prove application forwarding or route filtering
-against actual advertisements.
+The baseline denies route imports and exports and starts bgpd with `-n`.
+Do not treat `-n` as a sufficient safety barrier: a later test installed a
+BGP route in the kernel despite the running process retaining that option.
+After restoration, the running configuration did not show `bgp no-rib`.
+In [FRR 10.7.1's source](https://github.com/FRRouting/frr/blob/frr-10.7.1/bgpd/bgp_vty.c),
+that line is emitted when its runtime no-FIB flag is set; `-n` sets the
+flag at startup, but the flag can also be changed at runtime. A reload
+changing the flag is a possible explanation, not a confirmed cause.
 
 On 2026-12-29, all ten sessions again showed zero received and sent prefixes;
 the FRR VM reported IPv4 and IPv6 forwarding enabled. A single-address test
@@ -36,32 +40,41 @@ as did a proposed IPv4 peer selector. No resources were created by those dry
 runs. The proposed `198.18.0.1/32` address is for an isolated test only; its
 use elsewhere has not been ruled out.
 
-An opt-in `bgp-lab-rib-stage-k8s-lb-1` target is prepared to accept only
-that IPv4 prefix into FRR while retaining `-n`, denying all exports and IPv6
-imports, and preserving the API HAProxy and firewall settings. It is not
-persistently deployed. On 2026-12-29, its Nix build and FRR syntax check
-passed. During a temporary activation all ten BGP sessions were established,
-the test prefix list was present, bgpd retained `-n`, and no BGP routes
-appeared in either kernel routing table. Sampled API and website checks
-passed; the operator restored the baseline and stopped the rollback watchdog.
-No test advertisement was active, so route import was not verified. The
-opt-in resources are in
-[tests/bgp-route-test](../../../tests/bgp-route-test/). The repository
-configures the Flux-managed IPv4 peer to select only advertisements labeled
-`bgp-test=isolated`; live reconciliation of that selector is not yet verified.
+An opt-in `bgp-lab-rib-stage-k8s-lb-1` target accepted only that prefix
+and retained `-n`. An initial temporary activation with no advertisements
+showed no BGP kernel routes; the baseline was restored. The operator then
+created the test resources against the deny-all baseline. The Service was
+assigned `198.18.0.1` without a NodePort, all five Cilium agents reported
+advertising `198.18.0.1/32`, and the resources were removed.
+
+In a subsequent coordinated test, FRR reported five BGP paths, marked
+multipath, and `ip -4 route show proto bgp` showed the test prefix installed
+with five kernel next hops despite bgpd running with `-n`. This contradicted
+the expected RIB-only behavior. The test resources were removed, the baseline
+was restored, and no IPv4 BGP kernel routes remained. Packet forwarding and
+external reachability were not tested. The unsafe target and its lab import
+option have been removed from the current repository configuration; do not
+activate the previously built candidate or an older revision containing it.
+Investigate the cause before permitting any routes or repeating the test.
+
+The opt-in test resources remain in
+[tests/bgp-route-test](../../../tests/bgp-route-test/). On 2026-12-29 Flux
+reported applying revision `f1eeb18`, and the IPv4 peer showed a selector for
+advertisements labeled `bgp-test=isolated`. The repository now removes that
+test selector, but reconciliation of its removal has not yet been verified.
 The test Service disables NodePort allocation and passed a separate
 server-side dry run. The test resources are not part of Flux's infrastructure
-Kustomization. Plan and test cleanup before any live application; this stage
-cannot demonstrate kernel ECMP or packet forwarding.
+Kustomization. Their earlier tests do not establish end-to-end forwarding.
 
 ## Intended change
 
 The planned L2 network and OPNsense gateway could route a separate Service
 pool to the existing FRR VM. An alternative is FRR on OPNsense, but its BGP,
 ECMP, filtering and failure behavior have not been tested or selected.
-Neither design is deployed. Keep the existing deny-all policy and `-n` until
-the addresses and full traffic path are approved and a controlled test is
-ready. Verify pod connectivity, filtering, ECMP, external access, route
+Neither design is deployed. Keep the existing deny-all policy until the
+unexpected kernel installation is understood, addresses and the full traffic
+path are approved, and a controlled test is ready. Verify pod connectivity,
+filtering, ECMP, external access, route
 withdrawal and return traffic. Do not assume an IPv6 subnet is available for
 service addresses.
 
