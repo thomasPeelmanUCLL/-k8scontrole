@@ -80,6 +80,16 @@
                 { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
               ];
             };
+          bgp-gateway-routing-k8s-lb-1 =
+            (mkLoadBalancer (hw lb.name)).extendModules {
+              modules = [
+                ./modules/router/bgp-router-stage.nix
+                {
+                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+                  k8scontrole.bgpGatewayRouting = true;
+                }
+              ];
+            };
           gateway-http-stage-k8s-lb-1 =
             (mkLoadBalancer (hw lb.name)).extendModules {
               modules = [

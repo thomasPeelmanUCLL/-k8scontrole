@@ -105,12 +105,50 @@
     assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
     assert staged.services.haproxy.config == base.services.haproxy.config;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
-  bgp-lab-isolation =
+  bgp-gateway-routing-config =
+    let
+      lib = nixpkgs.lib;
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      baseline = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+        ];
+      }).config;
+      routing = ((mkLoadBalancer hardware).extendModules {
+        modules = [
+          ../../modules/router/bgp-router-stage.nix
+          {
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.bgpGatewayRouting = true;
+          }
+        ];
+      }).config;
+      validPeer = peer:
+        lib.hasInfix "neighbor ${peer.ip4} route-map GATEWAY-VIP-IN in" routing.services.frr.config
+        && lib.hasInfix "neighbor ${peer.ip4} route-map STAGE-DENY out" routing.services.frr.config
+        && lib.hasInfix "neighbor ${peer.ip6} route-map STAGE-DENY in" routing.services.frr.config
+        && lib.hasInfix "neighbor ${peer.ip6} route-map STAGE-DENY out" routing.services.frr.config;
+    in
+    assert !baseline.k8scontrole.bgpGatewayRouting;
+    assert routing.k8scontrole.bgpGatewayRouting;
+    assert lib.elem "-n" baseline.services.frr.bgpd.extraOptions;
+    assert !(lib.elem "-n" routing.services.frr.bgpd.extraOptions);
+    assert lib.hasInfix "ip prefix-list GATEWAY-VIP seq 10 permit 198.18.0.1/32" routing.services.frr.config;
+    assert lib.hasInfix "match ip address prefix-list GATEWAY-VIP" routing.services.frr.config;
+    assert lib.hasInfix "maximum-paths 5" routing.services.frr.config;
+    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
+    assert routing.services.haproxy.config == baseline.services.haproxy.config;
+    assert routing.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
+    nixpkgs.legacyPackages.${system}.runCommand "bgp-gateway-routing-config" { } "touch $out";
+  bgp-gateway-selection =
     let
       pkgs = nixpkgs.legacyPackages.${system};
       python = pkgs.python3.withPackages (packages: [ packages.pyyaml ]);
     in
-    pkgs.runCommand "bgp-lab-isolation" { nativeBuildInputs = [ pkgs.kubectl python ]; } ''
+    pkgs.runCommand "bgp-gateway-selection" { nativeBuildInputs = [ pkgs.kubectl python ]; } ''
       python - <<'PY'
       import subprocess
       import yaml
@@ -128,13 +166,32 @@
       }
       resources = {obj["kind"]: obj for obj in lab}
       selector = {"bgp-test": "isolated"}
+      gateway_selector = {
+          "io.kubernetes.service.namespace": "platform-gateway",
+          "io.kubernetes.service.name": "cilium-gateway-shared",
+      }
       assert peers["frr-ipv4"]["spec"]["families"] == [{
           "afi": "ipv4", "safi": "unicast",
+          "advertisements": {
+              "matchLabels": {"platform.example.org/bgp-advertisement": "gateway"},
+          },
       }]
       assert peers["frr-ipv6"]["spec"]["families"] == [{
           "afi": "ipv6", "safi": "unicast",
       }]
-      assert not any(obj["kind"] == "CiliumBGPAdvertisement" for obj in cilium)
+      pools = [obj for obj in cilium if obj["kind"] == "CiliumLoadBalancerIPPool"]
+      adverts = [obj for obj in cilium if obj["kind"] == "CiliumBGPAdvertisement"]
+      assert len(pools) == 1 and len(adverts) == 1
+      assert pools[0]["spec"]["blocks"] == [{"cidr": "198.18.0.1/32"}]
+      assert pools[0]["spec"]["serviceSelector"]["matchLabels"] == gateway_selector
+      assert adverts[0]["metadata"]["labels"] == {
+          "platform.example.org/bgp-advertisement": "gateway",
+      }
+      assert adverts[0]["spec"]["advertisements"] == [{
+          "advertisementType": "Service",
+          "service": {"addresses": ["LoadBalancerIP"]},
+          "selector": {"matchLabels": gateway_selector},
+      }]
       service = resources["Service"]
       pool = resources["CiliumLoadBalancerIPPool"]
       advert = resources["CiliumBGPAdvertisement"]

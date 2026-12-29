@@ -18,7 +18,8 @@ prefixes. FRR's BGP tables and kernel BGP routes were empty. Flux applied the
 Cilium BGP setting and, after restarting the
 operator, the five BGP CRDs appeared. All five agents were restarted,
 reported healthy, and logged that their BGP controllers started. Flux applied
-the peering configuration; no Cilium advertisements are configured.
+the peering configuration. After the test cleanup, no advertisement labeled
+`bgp-test=isolated` remained.
 
 The worker-2 agent initially failed to become Ready while waiting for BGP
 CRDs. It recovered after the operator restart registered them. Node Ready
@@ -60,8 +61,8 @@ Investigate the cause before permitting any routes or repeating the test.
 The opt-in test resources remain in
 [tests/bgp-route-test](../../../tests/bgp-route-test/). On 2026-12-29 Flux
 reported applying revision `f1eeb18`, and the IPv4 peer showed a selector for
-advertisements labeled `bgp-test=isolated`. The repository now removes that
-test selector, but reconciliation of its removal has not yet been verified.
+advertisements labeled `bgp-test=isolated`. Flux later applied revision
+`3833104`, and the live IPv4 peer no longer showed that selector.
 The test Service disables NodePort allocation and passed a separate
 server-side dry run. The test resources are not part of Flux's infrastructure
 Kustomization. Their earlier tests do not establish end-to-end forwarding.
@@ -77,6 +78,22 @@ path are approved, and a controlled test is ready. Verify pod connectivity,
 filtering, ECMP, external access, route
 withdrawal and return traffic. Do not assume an IPv6 subnet is available for
 service addresses.
+
+The operator selected `198.18.0.1/32` for an internal Gateway Service
+address. The repository prepares an IPv4 pool and advertisement restricted
+to `platform-gateway/cilium-gateway-shared`, and the opt-in
+`bgp-gateway-routing-k8s-lb-1` target permits only that prefix from the nodes
+and requests five ECMP paths. Unlike the baseline, this target intentionally
+allows kernel route installation and does not start bgpd with `-n`. IPv6
+imports and all BGP exports remain denied; the API HAProxy configuration is
+unchanged. This is a proposed configuration, not verified live behavior.
+Build and validate it before activation, and use a rollback watchdog.
+
+The address is from the benchmarking range, not a public Internet address.
+An external-facing path to the FRR VM, forwarding or proxying for the
+Gateway protocols, return traffic, and failover still require verification.
+Avoid running the old isolated test pool at the same time: it overlaps this
+single-address pool.
 
 See [FRR stage](../../../modules/router/bgp-router-stage.nix) and
 [target architecture](../../TARGET_ARCHITECTURE.md).

@@ -16,25 +16,24 @@ when a traffic-serving node fails, with the interruption measured and reported.
 Internet client
     |
     v
-one public IPv4 -> OPNsense NAT and firewall
+public address or forwarded ports
     |
     v
-private Gateway Service IP -> FRR VM -> Kubernetes nodes
-                                            |
-                                            v
-                                shared Gateway -> applications
+FRR / edge VM -> private Gateway Service IP -> Kubernetes nodes
+                                                    |
+                                                    v
+                                        shared Gateway -> applications
 
-Private test machine -> OPNsense or an explicit route -> FRR VM -> Kubernetes nodes
+Private test machine -> edge VM or an explicit route -> Kubernetes nodes
 
 Kubernetes API clients -> HAProxy on the FRR VM -> control-plane API servers
 ```
 
-These are intended paths, not verified routes. OPNsense and the L2 network
-are planned, not deployed or configured here. Confirm whether the public IPv4
-is assigned directly or forwarded upstream, and design separate TCP and UDP
-rules. Nginx Proxy Manager is the current HTTP/HTTPS edge; its future role
-is undecided. IPv6 addressing and upstream routing are not yet known. The
-Kubernetes API path is separate from the application Gateway.
+These are intended paths, not verified routes. The operator selected the
+existing FRR VM as the edge; public reachability or upstream forwarding to
+it remains unverified. Separate TCP and UDP handling is needed. Nginx Proxy
+Manager is the current HTTP/HTTPS edge and remains in place. The Kubernetes
+API path is separate from the application Gateway.
 
 ## Components
 
@@ -52,12 +51,13 @@ Kubernetes API path is separate from the application Gateway.
 - **Service addresses:** Cilium allocates Kubernetes `LoadBalancer` addresses
   from approved, non-overlapping pools and advertises them over BGP. IPv4
   addresses may be private; IPv6 is also desired where an approved routed range
-  is available. These are service addresses, not the VM's own addresses.
+  is available. `198.18.0.1/32` is selected for internal Gateway use; it is
+  not a public Internet address. These are service addresses, not the VM's
+  own addresses.
 - **Routing:** FRR accepts only intended advertisements and installs
-  equal-cost routes to eligible nodes. OPNsense must route the Service pool
-  to FRR, permit forwarding and provide a working return path; upstream and
-  L2 network policies also apply. Allocation or BGP peering alone does not
-  establish that path.
+  equal-cost routes to eligible nodes. The edge must provide an externally
+  reachable entry point and working return path; CloudStack policies also
+  apply. Allocation or BGP peering alone does not establish that path.
 - **Gateway:** a shared Gateway API implementation runs in a platform-owned
   namespace. Only explicitly allowed application namespaces can attach routes.
   It must support the required HTTP, TCP and UDP routes; choose and validate

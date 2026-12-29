@@ -34,13 +34,15 @@ intended end product.
   the Cilium BGP setting and the operator registered its BGP CRDs after a restart.
   Worker-2's restarted Cilium agent
   initially waited for those CRDs, then recovered. All five agents report
-  healthy with BGP controllers started. No Cilium advertisements are
-  configured.
+  healthy with BGP controllers started. The repository prepares an
+  advertisement for the shared Gateway; its deployment and forwarding
+  remain unverified.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. The repository configures a Cilium
   shared Gateway and cert-manager. Flux reported their configuration applied,
   but Gateway status and traffic and cert-manager operation are unverified.
-  Cilium LoadBalancer address pools and BGP advertisements are not configured.
+  The repository prepares an IPv4 LoadBalancer pool and BGP advertisement
+  for that Gateway; neither allocation nor traffic through it is verified.
   cert-manager 1.21's published supported Kubernetes range ends at 1.36; this
   cluster runs 1.37.2 and the operator accepted the compatibility risk.
 - **Planned network:** the operator expects a separate L2 network with

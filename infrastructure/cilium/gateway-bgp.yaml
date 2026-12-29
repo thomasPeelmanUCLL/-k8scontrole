@@ -1,0 +1,28 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: shared-gateway-ipv4
+spec:
+  blocks:
+    - cidr: 198.18.0.1/32
+  serviceSelector:
+    matchLabels:
+      io.kubernetes.service.namespace: platform-gateway
+      io.kubernetes.service.name: cilium-gateway-shared
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: shared-gateway-ipv4
+  labels:
+    platform.example.org/bgp-advertisement: gateway
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchLabels:
+          io.kubernetes.service.namespace: platform-gateway
+          io.kubernetes.service.name: cilium-gateway-shared
