@@ -61,8 +61,11 @@ Gateways in `platform-gateway` to reference only the production TLS Secret.
 It is not restricted to an individual Gateway within that namespace; its
 live reconciliation was observed at revision `241f95c`. The repository also
 prepares a hostname- and namespace-restricted HTTPS Gateway listener and
-attaches the Shores route. Their live reconciliation and use remain to be
-verified; the FRR VM does not yet expose HTTPS.
+attaches the Shores route. On 2026-12-30 Flux applied revision `a8b0c82`;
+the listener reported Accepted, ResolvedRefs and Programmed, and the route
+reported Accepted and ResolvedRefs for HTTPS. From the FRR VM, an HTTPS
+request to the Gateway IP returned 200 with a verified Let's Encrypt
+certificate for the hostname. The FRR VM does not yet expose HTTPS.
 The solver's
 temporary HTTPRoute is intended to attach through the existing namespace
 selector and hostname policy, without changing either. The staging
@@ -101,6 +104,12 @@ timer was stopped. The operator then added an AAAA record for the VM; both
 1.1.1.1 and 8.8.8.8 returned it, and an external IPv6 HTTP request using DNS
 returned 200. The staging certificate is not publicly trusted or configured
 for Gateway HTTPS.
+
+The opt-in `bgp-gateway-ipv6-https-test-k8s-lb-1` target is configured to
+preserve that HTTP setup and proxy IPv6 port 443 as TCP to the Gateway IP;
+TLS terminates at the Gateway, not on the VM. It opens the VM's IPv6 firewall
+for port 443 and may expose any eligible Gateway HTTPS listener. The target
+and public HTTPS path have not yet been activated or verified.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public
