@@ -6,6 +6,54 @@ let
   policyPython = pkgs.python3.withPackages (packages: [ packages.pyyaml packages.cel-python ]);
 in
 {
+  ingress-gateway-migration-demo = pkgs.runCommand "ingress-gateway-migration-demo" {
+    nativeBuildInputs = [ pkgs.kubectl python ];
+  } ''
+    python - <<'PY'
+    import subprocess
+    import yaml
+
+    def render(path):
+        return list(yaml.safe_load_all(subprocess.check_output(
+            ["kubectl", "kustomize", path], text=True
+        )))
+
+    resources = render("${../ingress-gateway-migration}")
+    assert len(resources) == 4
+    by_kind = {resource["kind"]: resource for resource in resources}
+    assert set(by_kind) == {"Deployment", "Service", "Ingress", "HTTPRoute"}
+    for resource in resources:
+        assert resource["metadata"]["name"] == "shores-migration-demo"
+        assert resource["metadata"]["namespace"] == "shores-of-ebaria"
+    deployment = by_kind["Deployment"]["spec"]
+    service = by_kind["Service"]["spec"]
+    assert service["selector"] == deployment["selector"]["matchLabels"]
+    assert service["selector"] == deployment["template"]["metadata"]["labels"]
+    original, = (
+        resource for resource in render("${../../tenants/shores-of-ebaria/k8s}")
+        if resource["kind"] == "Deployment"
+    )
+    assert deployment["template"]["spec"]["containers"][0]["image"] == \
+        original["spec"]["template"]["spec"]["containers"][0]["image"]
+    hostname = "demo.shores-of-ebaria.tenants.iswleuven.be"
+    ingress = by_kind["Ingress"]["spec"]
+    assert ingress["ingressClassName"] == "nginx"
+    assert ingress["rules"][0]["host"] == hostname
+    assert ingress["rules"][0]["http"]["paths"][0]["backend"]["service"] == {
+        "name": "shores-migration-demo", "port": {"number": 80}
+    }
+    route = by_kind["HTTPRoute"]["spec"]
+    assert route["hostnames"] == [hostname]
+    assert route["parentRefs"] == [{
+        "name": "shared", "namespace": "platform-gateway", "sectionName": "http"
+    }]
+    assert route["rules"][0]["backendRefs"] == [{
+        "name": "shores-migration-demo", "port": 80
+    }]
+    PY
+    python "${../ingress-gateway-migration}/test_load_test.py"
+    touch $out
+  '';
   gateway-demo-delegation = pkgs.runCommand "gateway-demo-delegation" {
     nativeBuildInputs = [ pkgs.kubectl python ];
   } ''

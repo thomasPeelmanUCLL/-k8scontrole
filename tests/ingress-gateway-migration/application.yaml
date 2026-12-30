@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shores-migration-demo
+  namespace: shores-of-ebaria
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shores-migration-demo
+  template:
+    metadata:
+      labels:
+        app: shores-migration-demo
+    spec:
+      containers:
+        - name: website
+          image: ghcr.io/stray-gleb-tanakov/shores-of-ebaria:b785df36fbca5e0f845a8097ede49e482cbbf52e
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shores-migration-demo
+  namespace: shores-of-ebaria
+spec:
+  ipFamilyPolicy: RequireDualStack
+  ipFamilies:
+    - IPv4
+    - IPv6
+  selector:
+    app: shores-migration-demo
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+  type: ClusterIP

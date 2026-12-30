@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shores-migration-demo
+  namespace: shores-of-ebaria
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: demo.shores-of-ebaria.tenants.iswleuven.be
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: shores-migration-demo
+                port:
+                  number: 80

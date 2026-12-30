@@ -22,6 +22,11 @@ in
     "the IPv6 HTTP test proxy to the BGP Gateway address";
   options.k8scontrole.gatewayVipIpv6HttpsTest = lib.mkEnableOption
     "the IPv6 HTTPS passthrough test proxy to the BGP Gateway address";
+  options.k8scontrole.ingressGatewayMigrationDemo = lib.mkOption {
+    type = lib.types.enum [ "disabled" "ingress" "gateway" ];
+    default = "disabled";
+    description = "Route the isolated IPv6 HTTP migration demo through Ingress or Gateway.";
+  };
 
   config = {
   services.haproxy = {
@@ -69,12 +74,35 @@ in
 
       backend gateway_vip_tcp_test_backend
         server shared_gateway_tcp 198.18.0.1:8080 check
-    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpTest ''
+    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpTest (''
 
       frontend gateway_vip_ipv6_http_test
         bind [${host.ip6}]:80 v6only
+    '' + (if config.k8scontrole.ingressGatewayMigrationDemo == "disabled" then ''
         default_backend gateway_vip
-    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpsTest ''
+    '' else ''
+        mode http
+        acl migration_demo hdr(host),lower,field(1,:) -m str demo.shores-of-ebaria.tenants.iswleuven.be
+        use_backend migration_demo_${config.k8scontrole.ingressGatewayMigrationDemo} if migration_demo
+        default_backend migration_gateway_default
+
+      backend migration_gateway_default
+        mode http
+        server shared_gateway_http 198.18.0.1:80 check
+
+      backend migration_demo_ingress
+        mode http
+        balance roundrobin
+        http-response set-header X-Migration-Path ingress
+        ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
+          (name: node: "server ${name} ${node.ip4}:31644 check")
+          gatewayNodes)}
+
+      backend migration_demo_gateway
+        mode http
+        http-response set-header X-Migration-Path gateway
+        server shared_gateway_http 198.18.0.1:80 check
+    '')) + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpsTest ''
 
       frontend gateway_vip_ipv6_https_test
         bind [${host.ip6}]:443 v6only
@@ -135,6 +163,11 @@ in
       assertion = !config.k8scontrole.gatewayVipIpv6HttpsTest
         || config.k8scontrole.gatewayVipIpv6HttpTest;
       message = "The IPv6 Gateway HTTPS test requires the IPv6 Gateway HTTP test proxy.";
+    }
+    {
+      assertion = config.k8scontrole.ingressGatewayMigrationDemo == "disabled"
+        || config.k8scontrole.gatewayVipIpv6HttpTest;
+      message = "The Ingress migration demo requires the IPv6 Gateway HTTP proxy.";
     }
   ];
 

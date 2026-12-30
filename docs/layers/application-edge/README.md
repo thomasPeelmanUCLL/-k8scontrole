@@ -304,6 +304,35 @@ disabled. The live route and extra DNS record require separate removal and
 verification. The reservation is retained to prevent another namespace from
 claiming the name while its DNS record may still exist.
 
+An opt-in [migration demo](../../../tests/ingress-gateway-migration/) prepares
+a separate copy of the Shores application, an Ingress and an HTTPRoute for
+`demo.shores-of-ebaria.tenants.iswleuven.be`. Its manifests are not included
+in Flux and have not been deployed. Two opt-in load-balancer targets prepare
+the same IPv6 port 80 hostname for routing first to ingress-nginx and then to
+the Gateway; no demo target is deployed. The demo is HTTP only, not HTTPS.
+These targets change the existing port 80 frontend from TCP to HTTP mode for
+all hostnames, even though only the demo hostname is diverted. They must be
+built and validated, including non-demo HTTP and the existing HTTPS path,
+before any guarded activation; the existing target remains the rollback.
+The targets retain the configured API, FRR, firewall and HTTPS settings, but
+live behavior and reload safety are unverified.
+Locally, both generated configurations passed HAProxy 2.8 syntax checks and
+isolated mock-backend hostname-routing checks; this is not a NixOS build or a
+test of the deployed HAProxy version.
+
+The demo's IPv6 load test records each response, body fingerprint, latency
+and selected proxy path in a CSV file. It requires successful Ingress samples
+followed by Gateway samples without failures, body changes or a return to
+Ingress. Run it from an IPv6-capable client with
+`python tests/ingress-gateway-migration/load_test.py --duration 300 --output migration-results.csv`.
+It makes sequential requests, so delays and timeouts reduce the sampling rate.
+These proxy headers indicate the selected HAProxy backend; validate each backend
+independently before testing. A successful run only describes the sampled
+client and interval, not all users or all failure conditions.
+DNS, the demo deployment and both paths must be checked before activation.
+Publishing configuration, creating DNS, switching the system profile and
+removing demo resources require separate operator approval.
+
 On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
 using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses
 `gateway-demo.tenants.iswleuven.be`. The operator temporarily added that
