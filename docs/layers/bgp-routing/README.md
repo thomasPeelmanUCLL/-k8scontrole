@@ -118,5 +118,47 @@ FRR subsequently showed the worker's session established with one prefix;
 the kernel route again showed all five next hops. Worker-1 returned to
 Ready, with its Cilium agent and Envoy pods both Running and Ready.
 
+For a future failure experiment, the opt-in
+[route monitor](../../../tests/bgp-route-test/monitor-route.sh) samples the
+kernel route and its next hops every 0.2 seconds. It reports when a change is
+first observed, not the exact withdrawal time. The migration demo's
+`load_test.py --availability` records public HTTP samples on a stable route.
+Both monitors must run before the failure and through recovery, with separate
+timestamped output files. Record when the power-off was requested and, if
+available, when the VM actually stopped; a request time is not the physical
+failure time. Verify clocks and traffic through the selected node, confirm
+recovery access and obtain approval before powering it off. A control-plane
+failure can also affect API and etcd quorum.
+
+For example, on the router, after fetching the approved revision:
+
+```bash
+output="bgp-next-hops-$(date -u +%Y%m%dT%H%M%SZ).csv"
+echo "Recording to $output"
+( set -C; bash tests/bgp-route-test/monitor-route.sh \
+    198.18.0.1/32 10.1.1.237 > "$output" )
+```
+
+In another router terminal, inspect the latest rows with `tail -n 5` and the
+displayed filename. A `target_present` value of 1 means the sampled kernel
+route contains the selected next hop. The script runs until interrupted.
+It does not verify which path a request takes, observe FRR's BGP table, or
+record the power-off itself.
+
+On the Windows IPv6 client, use a new filename and start the traffic monitor:
+
+```powershell
+$file = "failure-results-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv"
+Write-Host "Recording to $file"
+python .\tests\ingress-gateway-migration\load_test.py --availability `
+  --duration 1800 --output $file
+```
+
+Verify successful samples before the experiment. Keep recording through
+recovery; if the monitor is interrupted or its duration ends too early,
+report that explicitly. An interrupted run exits nonzero, but its recorded
+samples remain available. Requests are sequential and do not establish that
+all traffic remained available.
+
 See [FRR stage](../../../modules/router/bgp-router-stage.nix) and
 [target architecture](../../TARGET_ARCHITECTURE.md).

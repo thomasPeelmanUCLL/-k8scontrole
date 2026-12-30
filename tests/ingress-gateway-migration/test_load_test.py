@@ -48,19 +48,28 @@ class Connection:
 
 
 class LoadTestTests(unittest.TestCase):
-    def run_monitor(self, responses):
+    def run_monitor(self, responses, availability=False, interrupted=False):
         Connection.responses = list(responses)
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "results.csv"
             ticks = iter(index / 100 for index in range(1000))
+
+            def monotonic():
+                tick = next(ticks)
+                if interrupted and tick >= 0.1:
+                    raise KeyboardInterrupt
+                return tick
+
             args = [
                 "load_test.py", "--output", str(output),
                 "--duration", "0.3", "--interval", "0.01",
             ]
+            if availability:
+                args.append("--availability")
             with (
                 patch.object(sys, "argv", args),
                 patch.object(load_test, "IPv6Connection", Connection),
-                patch.object(load_test.time, "monotonic", side_effect=lambda: next(ticks)),
+                patch.object(load_test.time, "monotonic", side_effect=monotonic),
                 patch.object(load_test.time, "sleep"),
                 contextlib.redirect_stderr(io.StringIO()),
             ):
@@ -102,6 +111,28 @@ class LoadTestTests(unittest.TestCase):
         ])
         self.assertEqual(result, 1)
         self.assertTrue(any("connection failed" in row["error"] for row in rows))
+
+    def test_availability_accepts_a_stable_gateway_path(self):
+        result, rows = self.run_monitor([Response("gateway")], availability=True)
+        self.assertEqual(result, 0)
+        self.assertTrue(all(row["migration_path"] == "gateway" for row in rows))
+        self.assertTrue(all(not row["error"] for row in rows))
+
+    def test_availability_rejects_failed_or_changed_responses(self):
+        result, rows = self.run_monitor([
+            Response("gateway"), Response("gateway", status=503),
+            Response("gateway", body=b"changed"),
+        ], availability=True)
+        self.assertEqual(result, 1)
+        self.assertTrue(any("Unexpected status" in row["error"] for row in rows))
+        self.assertTrue(any("differs" in row["error"] for row in rows))
+
+    def test_interrupted_availability_run_is_incomplete(self):
+        result, rows = self.run_monitor(
+            [Response("gateway")], availability=True, interrupted=True
+        )
+        self.assertEqual(result, 1)
+        self.assertTrue(rows)
 
 
 if __name__ == "__main__":

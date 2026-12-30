@@ -362,9 +362,9 @@ endpoint-discovery timeout warnings around 22:30:37.25-37.30 UTC. Client and
 node clocks were not compared, and these logs do not establish the 503's
 cause. The run did not demonstrate zero observed failures.
 
-An untested [warmup route](../../../tests/ingress-gateway-migration/routes/warmup/)
-is prepared for a staged repeat. It references the same direct Service on the
-same Gateway under `migration-warmup.shores-of-ebaria.tenants.iswleuven.be`.
+An opt-in [warmup route](../../../tests/ingress-gateway-migration/routes/warmup/)
+references the same direct Service on the same Gateway under
+`migration-warmup.shores-of-ebaria.tenants.iswleuven.be`.
 The hypothesis is that keeping this route in place loads the direct backend
 before switching the demo route; neither backend propagation nor zero failures
 is guaranteed. It is not in the demo's base Kustomization or Flux. Applying it
@@ -372,6 +372,20 @@ modifies the shared Gateway configuration and makes that hostname reachable
 through the public HTTP listener to clients supplying its Host header, even
 without DNS. It is not access-controlled. Approval is required before
 applying it, resetting the demo route, switching again, or deleting resources.
+
+On 2026-12-30 the operator applied the warmup route; it reported Accepted
+and ResolvedRefs at generation 1. One public IPv6 request and requests through
+all five IPv4 Gateway NodePorts returned HTTP 200 with the warmup marker.
+After the demo route was reset to Ingress, a public request returned 200 and
+was independently observed in ingress-nginx logs. During the staged repeat,
+the direct route was applied at 22:53:10 UTC and reported Accepted and
+ResolvedRefs at generation 5. The 600-second public IPv6 run recorded 163
+successful ingress samples, 1,721 successful gateway samples, zero failures
+and one transition; all 1,884 response bodies had the same fingerprint.
+The first request began at 22:52:13 UTC and the last at 23:02:13 UTC.
+This is zero observed failures for one sequential client, not proof of
+uninterrupted service for all users or that warmup caused the improvement.
+The warmup route and namespace-wide grant remained applied after the run.
 
 For the staged repeat:
 

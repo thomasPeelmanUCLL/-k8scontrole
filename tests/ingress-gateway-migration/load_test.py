@@ -44,12 +44,16 @@ def positive_seconds(value):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Record IPv6 HTTP requests across the Ingress-to-Gateway switch."
+        description="Record IPv6 HTTP requests for migration or availability tests."
     )
     parser.add_argument("--duration", type=positive_seconds, default=300)
     parser.add_argument("--interval", type=positive_seconds, default=0.2)
     parser.add_argument("--timeout", type=positive_seconds, default=5)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--availability", action="store_true",
+        help="Monitor a stable route without requiring a migration transition.",
+    )
     args = parser.parse_args()
 
     start = time.monotonic()
@@ -58,6 +62,7 @@ def main():
     transitions = 0
     last_path = None
     expected_body = None
+    interrupted = False
     with args.output.open("x", encoding="utf-8", newline="") as output:
         writer = csv.writer(output)
         writer.writerow(
@@ -83,10 +88,10 @@ def main():
                         error = "Unexpected status or migration path"
                     elif not body:
                         error = "Empty response body"
-                    elif expected_body is None and path != "ingress":
+                    elif expected_body is None and path != "ingress" and not args.availability:
                         error = "No successful Ingress baseline"
                     elif expected_body is not None and body != expected_body:
-                        error = "Response body differs from Ingress baseline"
+                        error = "Response body differs from baseline"
                     else:
                         if expected_body is None:
                             expected_body = body
@@ -107,6 +112,7 @@ def main():
                 if remaining > 0:
                     time.sleep(min(args.interval, remaining))
         except KeyboardInterrupt:
+            interrupted = True
             print("Stopped by operator.", file=sys.stderr)
 
     print(
@@ -114,7 +120,10 @@ def main():
         f"failures={failures} transitions={transitions} last_path={last_path}",
         file=sys.stderr,
     )
-    return 0 if all(counts.values()) and not failures and last_path == "gateway" else 1
+    success = not interrupted and not failures and last_path is not None
+    if not args.availability:
+        success = success and all(counts.values()) and last_path == "gateway"
+    return 0 if success else 1
 
 
 if __name__ == "__main__":
