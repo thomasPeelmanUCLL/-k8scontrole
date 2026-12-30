@@ -290,17 +290,19 @@ Removing the binding disables this admission enforcement but does not restore
 any previously changed routes. Flux tracks this directory, so publishing the
 binding to its configured branch enables enforcement when Flux reconciles.
 
-For the planned IPv6-only website hostname `ebaria.tenants.iswleuven.be`, the
-repository proposes reserving that exact name for `shores-of-ebaria`, including
-against a future namespace named `ebaria`. It does not grant subdomains or
-wildcards. On 2026-12-30 a live inventory showed no namespace named `ebaria`
-and no conflicting HTTPRoutes or GRPCRoutes. Flux applied the reservation at
-revision `1c7cec6`; selected live admission dry runs allowed the new and
-existing names in `shores-of-ebaria` and denied the new name in
-`gateway-demo` and an unreserved subdomain. An HTTP-only route for the new
-name passed a server-side creation dry run using the Flux route identity, but
-has not yet been reconciled or traffic-tested. DNS and HTTPS for it are not
-yet configured. The existing Gateway hostname and Ingress remain unchanged.
+The exact hostname `ebaria.tenants.iswleuven.be` remains reserved for
+`shores-of-ebaria`, including against a future namespace named `ebaria`; this
+does not grant subdomains or wildcards. On 2026-12-30 Flux applied the
+reservation at revision `1c7cec6`, and selected live admission dry runs passed.
+Flux later reconciled an HTTP-only route for that name, which returned HTTP 200
+over IPv6 using a DNS override. Public resolvers returned an AAAA record, while
+one client router returned NXDOMAIN; HTTPS was not configured for this name.
+The operator subsequently selected `shores-of-ebaria.tenants.iswleuven.be`
+as the sole website hostname. Removing the extra route from this repository
+does not delete the live route because its Flux Kustomization has pruning
+disabled. The live route and extra DNS record require separate removal and
+verification. The reservation is retained to prevent another namespace from
+claiming the name while its DNS record may still exist.
 
 On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
 using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses
