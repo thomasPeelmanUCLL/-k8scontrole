@@ -44,10 +44,11 @@ compatibility risk.
 
 The operator initially selected Let's Encrypt with Cloudflare DNS-01 for the
 Shores hostname, then selected HTTP-01 instead. The repository prepares an
-HTTP-01 staging Issuer and Certificate in `shores-of-ebaria` behind a
-suspended Flux Kustomization. On 2026-12-26 the staging manifests passed a
-server-side dry run while the Kustomization remained suspended; neither
-resource was created. The solver's
+HTTP-01 staging Issuer and Certificate in `shores-of-ebaria` behind a Flux
+Kustomization. On 2026-12-26 the staging manifests passed a server-side dry
+run while the Kustomization remained suspended; neither resource was created.
+The repository now enables the Kustomization, but issuance remains unverified.
+The solver's
 temporary HTTPRoute is intended to attach through the existing namespace
 selector and hostname policy, without changing either. The staging
 certificate and its Secret would be in the Shores namespace and are not
@@ -64,18 +65,26 @@ cert-manager to create and delete solver resources in the Shores namespace,
 and a solver-like HTTPRoute passed a server-side admission dry run. This does
 not verify actual solver operation. The operator selected an IPv6 HTTP path
 through the existing load-balancer VM instead of the earlier single-node test.
-An opt-in HAProxy target is prepared but not deployed, and its public firewall
-path is not configured. Verify staging issuance and renewal before configuring
-production issuance and a Gateway HTTPS listener. The public IPv6 HTTP and
-HTTPS paths remain unverified.
+Verify staging issuance and renewal before configuring production issuance and
+a Gateway HTTPS listener. Public IPv6 HTTPS remains unverified.
 
 The opt-in `bgp-gateway-ipv6-http-test-k8s-lb-1` target prepares an IPv6
 port 80 listener on the FRR VM, forwarding to the IPv4 Gateway address while
 retaining the active API, BGP and IPv4 HTTP test configuration. The target
-has not been built or activated. It permits access to eligible shared HTTP
-routes and requires CloudStack IPv6 ingress; public reachability remains
-unverified. Do not activate the older IPv6 stage as a replacement for the
-current Gateway routing configuration.
+permits access to eligible shared HTTP routes. On 2026-12-30 its build and
+configuration check passed. During a temporary activation, an external Windows
+client received HTTP 200 for the Shores hostname over IPv6; the client
+overrode DNS to target the VM, so this did not verify public DNS or HTTPS.
+The previous system was restored, the IPv6 listener and its firewall rule
+were absent, and the existing IPv4 HTTP path and five BGP next hops passed
+checks. Do not activate the older IPv6 stage as a replacement for the current
+Gateway routing configuration. The operator then chose persistent IPv6 HTTP.
+After a guarded persistent switch, both system pointers matched the new
+configuration, HAProxy and FRR were active, all five BGP next hops remained,
+and an external DNS-overridden IPv6 HTTP request returned 200. The rollback
+timer was stopped. The operator then added an AAAA record for the VM; both
+1.1.1.1 and 8.8.8.8 returned it, and an external IPv6 HTTP request using DNS
+returned 200. Certificate issuance is not yet verified.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public

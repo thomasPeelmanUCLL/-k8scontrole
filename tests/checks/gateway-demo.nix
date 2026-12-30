@@ -214,7 +214,7 @@ in
     with open("${../../clusters/lab/gateway-tls.yaml}") as file:
         kustomization = yaml.safe_load(file)
     spec = kustomization["spec"]
-    assert spec["suspend"] is True
+    assert spec["suspend"] is False
     assert spec["prune"] is False
     assert spec["path"] == "./infrastructure/platform-gateway-tls"
     assert spec["sourceRef"] == {"kind": "GitRepository", "name": "flux-system"}
