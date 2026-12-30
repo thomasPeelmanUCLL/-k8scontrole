@@ -321,15 +321,20 @@ persistent profile later matched the original configuration, and port 18081
 was no longer listening or present in the inspected firewall rules. The
 separate NGINX resources remain deployed until explicitly removed.
 
-The current proposed demo uses the existing public IPv6 port 80 and does not
+The current demo uses the existing public IPv6 port 80 and does not
 need the separate NGINX proxy. Its initial route points the Gateway to the
 ingress-nginx controller Service, and its final route points directly to the
 demo Service. The initial route needs a temporary ReferenceGrant in
 `ingress-nginx`: it permits HTTPRoutes from the entire `shores-of-ebaria`
 namespace to reference that Service, not only the demo route. Review this
 additional cross-namespace access before applying it, and remove it only after
-the route no longer needs it. Neither route stage nor the grant has been
-deployed or verified live. The Gateway already fronts both stages, so report
+the route no longer needs it. On 2026-12-30 the operator applied the grant and
+initial route. A public IPv6 request returned HTTP 200 with the ingress marker,
+and ingress-nginx logged that request to the demo backend. Public DNS for the
+demo then pointed to the load balancer's IPv6 address. The operator switched
+the route to the direct Service; its current-generation status reported
+Accepted and ResolvedRefs. The grant remains live and is no longer needed by
+the direct route. The Gateway already fronts both stages, so report
 the experiment as removing Ingress from the backend path, not moving the
 public entry point from Ingress to Gateway.
 
@@ -347,6 +352,80 @@ sampled client and interval, not all users or all failure conditions. DNS,
 the grant, route status and both public paths must be checked before the
 measured switch. Publishing configuration, creating DNS, applying either
 route stage and removing demo resources require separate operator approval.
+
+The 600-second public IPv6 run on 2026-12-30 recorded 445 successful ingress
+samples, 1,427 successful gateway samples and one HTTP 503. The failed request
+started at 22:30:37.044 UTC, lasted 112 ms and carried the gateway marker;
+the next sample succeeded. The switch was started at 22:30:36 UTC and applied
+at 22:30:37 UTC. Envoy logs on the nodes showed cluster updates and initial
+endpoint-discovery timeout warnings around 22:30:37.25-37.30 UTC. Client and
+node clocks were not compared, and these logs do not establish the 503's
+cause. The run did not demonstrate zero observed failures.
+
+An untested [warmup route](../../../tests/ingress-gateway-migration/routes/warmup/)
+is prepared for a staged repeat. It references the same direct Service on the
+same Gateway under `migration-warmup.shores-of-ebaria.tenants.iswleuven.be`.
+The hypothesis is that keeping this route in place loads the direct backend
+before switching the demo route; neither backend propagation nor zero failures
+is guaranteed. It is not in the demo's base Kustomization or Flux. Applying it
+modifies the shared Gateway configuration and makes that hostname reachable
+through the public HTTP listener to clients supplying its Host header, even
+without DNS. It is not access-controlled. Approval is required before
+applying it, resetting the demo route, switching again, or deleting resources.
+
+For the staged repeat:
+
+1. On control-1, review and server-dry-run
+   `kubectl apply --dry-run=server -k tests/ingress-gateway-migration/routes/warmup`.
+   After approval, apply that Kustomization and inspect
+   `kubectl -n shores-of-ebaria describe httproute shores-migration-warmup`.
+   Confirm Accepted and ResolvedRefs are True for its current generation.
+2. From Windows on the IPv6-capable connection, test without creating DNS:
+
+   ```powershell
+   curl.exe --noproxy "*" -6 --fail --show-error --max-time 15 `
+     --resolve "migration-warmup.shores-of-ebaria.tenants.iswleuven.be:80:[2001:6a8:2880:1483:1:ff:fed6:2c]" `
+     -D - -o NUL "http://migration-warmup.shores-of-ebaria.tenants.iswleuven.be/"
+   ```
+
+   Check for HTTP 200 and `X-Migration-Path: warmup`. A single public request
+   does not verify every node. On control-1, retrieve the current Gateway
+   HTTP NodePort:
+
+   ```bash
+   sudo kubectl -n platform-gateway get service cilium-gateway-shared \
+     -o jsonpath='{.spec.ports[?(@.port==80)].nodePort}{"\n"}'
+   ```
+
+   On the load-balancer VM, replace `<port>` with that value and probe every
+   node. Check every response is HTTP 200 with the warmup marker:
+
+   ```bash
+   for node in 10.1.1.237 10.1.1.178 10.1.1.141 10.1.1.71 10.1.1.154; do
+     echo "=== $node ==="
+     curl --noproxy '*' --fail --show-error --max-time 10 \
+       -H 'Host: migration-warmup.shores-of-ebaria.tenants.iswleuven.be' \
+       -D - -o /dev/null "http://$node:<port>/"
+   done
+   ```
+
+   If any check fails, stop. NodePort probes do not prove which Envoy instance
+   served each request or that every Envoy has loaded the backend.
+3. After separate approval, apply the `routes/via-ingress` Kustomization.
+   The namespace-wide ReferenceGrant must still exist. Confirm the demo route
+   is Accepted and ResolvedRefs at its current generation, check public HTTP
+   returns the ingress marker and independently check ingress-nginx logs.
+   Keep the warmup route present.
+4. Start the existing load test on the IPv6 client with a new CSV filename.
+   Once successful ingress samples are being recorded, after separate
+   approval apply `routes/gateway` on control-1 and record UTC start and
+   completion times. Confirm route status and finish the test. Preserve both
+   the original failed run and the new CSV; do not infer an outage duration
+   from the sampling interval or a universal zero-downtime guarantee.
+5. Only after explicit cleanup approval, delete the warmup route and the
+   no-longer-needed grant separately and verify the direct demo route and
+   public response again. Removing files from Git does not delete these
+   manually applied resources.
 
 On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
 using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses

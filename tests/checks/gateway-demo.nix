@@ -92,6 +92,21 @@ in
     ingress_rule["backendRefs"] = route["rules"][0]["backendRefs"]
     ingress_rule["filters"][0]["responseHeaderModifier"]["set"][0]["value"] = "gateway"
     assert ingress_route["spec"] == route
+    warmup, = render(demo + "/routes/warmup")
+    assert warmup["kind"] == "HTTPRoute"
+    assert warmup["metadata"] == {
+        "name": "shores-migration-warmup", "namespace": "shores-of-ebaria",
+    }
+    warmup_spec = warmup["spec"]
+    assert warmup_spec["hostnames"] == [
+        "migration-warmup.shores-of-ebaria.tenants.iswleuven.be"
+    ]
+    assert warmup_spec["rules"][0]["filters"][0]["responseHeaderModifier"]["set"] == [{
+        "name": "X-Migration-Path", "value": "warmup",
+    }]
+    warmup_spec["hostnames"] = route["hostnames"]
+    warmup_spec["rules"][0]["filters"][0]["responseHeaderModifier"]["set"][0]["value"] = "gateway"
+    assert warmup_spec == route
     before = render(demo + "/proxy/base")
     after = render(demo + "/proxy/gateway")
     assert len(before) == len(after) == 4
