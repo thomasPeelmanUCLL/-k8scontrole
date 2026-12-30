@@ -312,34 +312,41 @@ reported Accepted and ResolvedRefs, and requests from the load-balancer VM
 returned HTTP 200 through all five Ingress NodePorts and the Gateway IP.
 These resources are outside Flux. The demo is HTTP only, not HTTPS.
 
-The revised design prepares a separate NGINX Deployment and NodePort Service
-in Kubernetes. Its base configuration points at ingress-nginx, while the
-Gateway overlay switches the Deployment to a separate Gateway configuration.
-The rolling update may serve both paths concurrently while pods are replaced;
-it is not an atomic switch. The NGINX resources have not been deployed or
-tested live. The opt-in `migration-proxy-demo-k8s-lb-1` target forwards IPv6
-port 18081 to NodePort 31881 and adds its firewall rule. It retains the
-existing HTTP and HTTPS frontends, API and FRR settings, but a system switch
-can still reload shared services. The target is not deployed; build it, check
-the ports and live paths, and prepare a verified rollback before activation.
-The earlier port 80 hostname-switch targets were not activated and have been
-removed from the revised configuration.
+The earlier design used a separate NGINX Deployment and NodePort Service;
+the operator manually deployed them and verified the Ingress path through
+all five NodePorts. An opt-in load-balancer configuration temporarily exposed
+port 18081 with an automatic rollback. Local HTTP and existing HTTPS returned
+200, but an external request to port 18081 timed out. The running system and
+persistent profile later matched the original configuration, and port 18081
+was no longer listening or present in the inspected firewall rules. The
+separate NGINX resources remain deployed until explicitly removed.
+
+The current proposed demo uses the existing public IPv6 port 80 and does not
+need the separate NGINX proxy. Its initial route points the Gateway to the
+ingress-nginx controller Service, and its final route points directly to the
+demo Service. The initial route needs a temporary ReferenceGrant in
+`ingress-nginx`: it permits HTTPRoutes from the entire `shores-of-ebaria`
+namespace to reference that Service, not only the demo route. Review this
+additional cross-namespace access before applying it, and remove it only after
+the route no longer needs it. Neither route stage nor the grant has been
+deployed or verified live. The Gateway already fronts both stages, so report
+the experiment as removing Ingress from the backend path, not moving the
+public entry point from Ingress to Gateway.
 
 The demo's IPv6 load test records each response, body fingerprint, latency
 and selected proxy path in a CSV file. It requires successful Ingress and
 Gateway samples, a final Gateway sample and no failures or body changes.
-It reports path transitions, which may include interleaving during the rolling
-update. Run it from an IPv6-capable client with
+It reports path transitions, which may include interleaving while Gateway
+configuration propagates. Run it from an IPv6-capable client with
 `python tests/ingress-gateway-migration/load_test.py --duration 300 --output migration-results.csv`.
 It makes sequential requests, so delays and timeouts reduce the sampling rate.
-The test uses IPv6 port 18081. Proxy headers indicate the selected NGINX
-configuration, not independent proof of the path; validate each backend
-independently before testing. A successful run only describes the sampled
-client and interval, not all users or all failure conditions. DNS, NodePort
-availability, the proxy deployment and both paths must be checked before
-activation. The selected ports are not yet verified free or reachable.
-Publishing configuration, creating DNS, switching the system profile and
-removing demo resources require separate operator approval.
+The test uses public IPv6 port 80. The Gateway response header indicates the
+selected route configuration, not independent proof of the path; verify the
+Ingress and direct backends separately. A successful run only describes the
+sampled client and interval, not all users or all failure conditions. DNS,
+the grant, route status and both public paths must be checked before the
+measured switch. Publishing configuration, creating DNS, applying either
+route stage and removing demo resources require separate operator approval.
 
 On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
 using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses

@@ -18,3 +18,9 @@ spec:
       backendRefs:
         - name: shores-migration-demo
           port: 80
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: X-Migration-Path
+                value: gateway

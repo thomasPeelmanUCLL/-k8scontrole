@@ -1,0 +1,14 @@
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: shores-migration-ingress
+  namespace: ingress-nginx
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: shores-of-ebaria
+  to:
+    - group: ""
+      kind: Service
+      name: ingress-nginx-controller

@@ -50,8 +50,48 @@ in
     assert route["rules"][0]["backendRefs"] == [{
         "name": "shores-migration-demo", "port": 80
     }]
+    assert route["rules"][0]["filters"] == [{
+        "type": "ResponseHeaderModifier",
+        "responseHeaderModifier": {
+            "set": [{"name": "X-Migration-Path", "value": "gateway"}],
+        },
+    }]
 
     demo = "${../ingress-gateway-migration}"
+    route_stages = render(demo + "/routes/via-ingress")
+    assert len(route_stages) == 2
+    stage_by_kind = {item["kind"]: item for item in route_stages}
+    assert set(stage_by_kind) == {"HTTPRoute", "ReferenceGrant"}
+    grant = stage_by_kind["ReferenceGrant"]
+    assert grant["metadata"] == {
+        "name": "shores-migration-ingress", "namespace": "ingress-nginx",
+    }
+    assert grant["spec"] == {
+        "from": [{
+            "group": "gateway.networking.k8s.io",
+            "kind": "HTTPRoute",
+            "namespace": "shores-of-ebaria",
+        }],
+        "to": [{
+            "group": "",
+            "kind": "Service",
+            "name": "ingress-nginx-controller",
+        }],
+    }
+    ingress_route = stage_by_kind["HTTPRoute"]
+    assert ingress_route["metadata"] == by_kind["HTTPRoute"]["metadata"]
+    ingress_rule = ingress_route["spec"]["rules"][0]
+    assert ingress_rule["backendRefs"] == [{
+        "name": "ingress-nginx-controller",
+        "namespace": "ingress-nginx",
+        "port": 80,
+    }]
+    assert ingress_rule["filters"][0]["responseHeaderModifier"]["set"] == [{
+        "name": "X-Migration-Path", "value": "ingress",
+    }]
+    ingress_rule["backendRefs"] = route["rules"][0]["backendRefs"]
+    ingress_rule["filters"][0]["responseHeaderModifier"]["set"][0]["value"] = "gateway"
+    assert ingress_route["spec"] == route
     before = render(demo + "/proxy/base")
     after = render(demo + "/proxy/gateway")
     assert len(before) == len(after) == 4

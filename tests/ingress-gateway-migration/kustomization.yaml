@@ -3,4 +3,4 @@ kind: Kustomization
 resources:
   - application.yaml
   - ingress.yaml
-  - httproute.yaml
+  - routes/gateway

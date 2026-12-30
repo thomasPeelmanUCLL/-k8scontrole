@@ -27,7 +27,7 @@ class Connection:
     responses = []
 
     def __init__(self, host, port, timeout):
-        if host != load_test.HOST or port != 18081 or timeout <= 0:
+        if host != load_test.HOST or port != 80 or timeout <= 0:
             raise AssertionError("Unexpected connection parameters")
 
     def request(self, method, path, headers):

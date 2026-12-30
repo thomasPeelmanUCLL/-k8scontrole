@@ -71,7 +71,7 @@ def main():
                 path = ""
                 body_sha256 = ""
                 error = ""
-                connection = IPv6Connection(HOST, port=18081, timeout=args.timeout)
+                connection = IPv6Connection(HOST, port=80, timeout=args.timeout)
                 try:
                     connection.request("GET", "/", headers={"Cache-Control": "no-cache"})
                     response = connection.getresponse()
