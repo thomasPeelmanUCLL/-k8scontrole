@@ -302,9 +302,10 @@ in
 
     production = render("${../../infrastructure/platform-gateway-tls-production}")
     staging = render("${../../infrastructure/platform-gateway-tls}")
-    assert set(production) == {"Issuer", "Certificate"}
+    assert set(production) == {"Issuer", "Certificate", "ReferenceGrant"}
     issuer = production["Issuer"]
     certificate = production["Certificate"]
+    grant = production["ReferenceGrant"]
     assert issuer["metadata"]["namespace"] == "shores-of-ebaria"
     assert certificate["metadata"]["namespace"] == "shores-of-ebaria"
     assert issuer["spec"]["acme"]["server"] == "https://acme-v02.api.letsencrypt.org/directory"
@@ -318,6 +319,19 @@ in
     assert certificate["spec"]["secretName"] != staging["Certificate"]["spec"]["secretName"]
     assert certificate["spec"]["dnsNames"] == staging["Certificate"]["spec"]["dnsNames"]
     assert certificate["spec"]["privateKey"]["rotationPolicy"] == "Always"
+    assert grant["metadata"]["namespace"] == certificate["metadata"]["namespace"]
+    assert grant["spec"] == {
+        "from": [{
+            "group": "gateway.networking.k8s.io",
+            "kind": "Gateway",
+            "namespace": "platform-gateway",
+        }],
+        "to": [{
+            "group": "",
+            "kind": "Secret",
+            "name": certificate["spec"]["secretName"],
+        }],
+    }
     PY
     touch "$out"
   '';

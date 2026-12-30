@@ -51,8 +51,15 @@ On 2026-12-30 Flux applied revision `ce9bcdf`; the staging Issuer,
 Certificate and CertificateRequest reported Ready, and the ACME Order was
 valid. Certificate renewal has not been tested.
 The repository separately enables a production Issuer and Certificate for
-the same hostname, with distinct account and TLS Secrets; production issuance
-has not yet been verified. Neither certificate is attached to HTTPS.
+the same hostname, with distinct account and TLS Secrets. On 2026-12-30
+Flux applied revision `be7cf65`; the production Certificate and
+CertificateRequest were Ready and the ACME Order was valid. Its certificate
+had the expected DNS name and a Let's Encrypt production issuer. Neither
+certificate is attached to HTTPS, and renewal has not been tested.
+The repository prepares a ReferenceGrant in `shores-of-ebaria` allowing
+Gateways in `platform-gateway` to reference only the production TLS Secret.
+It is not restricted to an individual Gateway within that namespace; its
+live reconciliation and use remain to be verified.
 The solver's
 temporary HTTPRoute is intended to attach through the existing namespace
 selector and hostname policy, without changing either. The staging
