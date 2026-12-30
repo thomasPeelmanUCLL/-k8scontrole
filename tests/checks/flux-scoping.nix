@@ -73,7 +73,9 @@ in
     tenant_resources = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../tenants/shores-of-ebaria/routes}"], text=True
     )))
-    assert tenant_resources == [{
+    assert len(tenant_resources) == 2
+    tenant_routes = {resource["metadata"]["name"]: resource for resource in tenant_resources}
+    assert tenant_routes["shores-of-ebaria-website"] == {
         "apiVersion": "gateway.networking.k8s.io/v1",
         "kind": "HTTPRoute",
         "metadata": {
@@ -99,7 +101,28 @@ in
                 }],
             }],
         },
-    }]
+    }
+    assert tenant_routes["ebaria-website"] == {
+        "apiVersion": "gateway.networking.k8s.io/v1",
+        "kind": "HTTPRoute",
+        "metadata": {
+            "name": "ebaria-website",
+            "namespace": "shores-of-ebaria",
+        },
+        "spec": {
+            "parentRefs": [{
+                "name": "shared", "namespace": "platform-gateway",
+                "sectionName": "http",
+            }],
+            "hostnames": ["ebaria.tenants.iswleuven.be"],
+            "rules": [{
+                "matches": [{"path": {"type": "PathPrefix", "value": "/"}}],
+                "backendRefs": [{
+                    "name": "shores-of-ebaria-website", "port": 80,
+                }],
+            }],
+        },
+    }
 
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory)

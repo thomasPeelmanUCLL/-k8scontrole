@@ -258,7 +258,10 @@ in
         "group": "cert-manager.io",
     }
     assert certificate["spec"]["privateKey"]["rotationPolicy"] == "Always"
-    route, = render("${../../tenants/shores-of-ebaria/routes}")
+    route, = (
+        resource for resource in render("${../../tenants/shores-of-ebaria/routes}")
+        if resource["metadata"]["name"] == "shores-of-ebaria-website"
+    )
     assert certificate["spec"]["dnsNames"] == route["spec"]["hostnames"]
     gateway, = (
         resource for resource in render("${../../infrastructure/platform-gateway}")
@@ -303,9 +306,12 @@ in
         {"name": "infrastructure"}, {"name": "platform-gateway"}
     ]
 
-    def render(path):
+    def render_all(path):
         output = subprocess.check_output(["kubectl", "kustomize", path], text=True)
-        return {resource["kind"]: resource for resource in yaml.safe_load_all(output)}
+        return list(yaml.safe_load_all(output))
+
+    def render(path):
+        return {resource["kind"]: resource for resource in render_all(path)}
 
     production = render("${../../infrastructure/platform-gateway-tls-production}")
     staging = render("${../../infrastructure/platform-gateway-tls}")
@@ -360,7 +366,10 @@ in
             "kubernetes.io/metadata.name": certificate["metadata"]["namespace"],
         }},
     }
-    route = render("${../../tenants/shores-of-ebaria/routes}")["HTTPRoute"]
+    route, = (
+        resource for resource in render_all("${../../tenants/shores-of-ebaria/routes}")
+        if resource["metadata"]["name"] == "shores-of-ebaria-website"
+    )
     assert {
         "name": gateway["metadata"]["name"],
         "namespace": gateway["metadata"]["namespace"],
