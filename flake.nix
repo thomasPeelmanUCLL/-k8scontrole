@@ -113,6 +113,18 @@
                 }
               ];
             };
+          bgp-gateway-ipv6-http-test-k8s-lb-1 =
+            (mkLoadBalancer (hw lb.name)).extendModules {
+              modules = [
+                ./modules/router/bgp-router-stage.nix
+                {
+                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+                  k8scontrole.bgpGatewayRouting = true;
+                  k8scontrole.gatewayVipHttpProxy = true;
+                  k8scontrole.gatewayVipIpv6HttpTest = true;
+                }
+              ];
+            };
           gateway-http-stage-k8s-lb-1 =
             (mkLoadBalancer (hw lb.name)).extendModules {
               modules = [

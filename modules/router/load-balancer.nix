@@ -18,6 +18,8 @@ in
     "the IPv4 HTTP test proxy to the BGP Gateway address";
   options.k8scontrole.gatewayVipProtocolTest = lib.mkEnableOption
     "the IPv4 TCP and UDP test proxies to the BGP Gateway address";
+  options.k8scontrole.gatewayVipIpv6HttpTest = lib.mkEnableOption
+    "the IPv6 HTTP test proxy to the BGP Gateway address";
 
   config = {
   services.haproxy = {
@@ -65,6 +67,11 @@ in
 
       backend gateway_vip_tcp_test_backend
         server shared_gateway_tcp 198.18.0.1:8080 check
+    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpTest ''
+
+      frontend gateway_vip_ipv6_http_test
+        bind [${host.ip6}]:80 v6only
+        default_backend gateway_vip
     '';
   };
 
@@ -109,6 +116,11 @@ in
         || (config.k8scontrole.bgpGatewayRouting or false);
       message = "The Gateway protocol test proxies require BGP Gateway routing.";
     }
+    {
+      assertion = !config.k8scontrole.gatewayVipIpv6HttpTest
+        || config.k8scontrole.gatewayVipHttpProxy;
+      message = "The IPv6 Gateway HTTP test requires the Gateway VIP HTTP proxy.";
+    }
   ];
 
   networking.firewall.allowedTCPPorts =
@@ -118,6 +130,8 @@ in
   '' + lib.optionalString config.k8scontrole.gatewayVipProtocolTest ''
     iptables -A nixos-fw -i ${iface} -d ${host.ip4} -p tcp --dport 8080 -j nixos-fw-accept
     iptables -A nixos-fw -i ${iface} -d ${host.ip4} -p udp --dport 15353 -j nixos-fw-accept
+  '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpTest ''
+    ip6tables -A nixos-fw -i ${iface} -d ${host.ip6} -p tcp --dport 80 -j nixos-fw-accept
   '';
   };
 }

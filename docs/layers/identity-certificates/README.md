@@ -69,6 +69,14 @@ path is not configured. Verify staging issuance and renewal before configuring
 production issuance and a Gateway HTTPS listener. The public IPv6 HTTP and
 HTTPS paths remain unverified.
 
+The opt-in `bgp-gateway-ipv6-http-test-k8s-lb-1` target prepares an IPv6
+port 80 listener on the FRR VM, forwarding to the IPv4 Gateway address while
+retaining the active API, BGP and IPv4 HTTP test configuration. The target
+has not been built or activated. It permits access to eligible shared HTTP
+routes and requires CloudStack IPv6 ingress; public reachability remains
+unverified. Do not activate the older IPv6 stage as a replacement for the
+current Gateway routing configuration.
+
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public
 port forwarding alone does not configure or renew application certificates.
