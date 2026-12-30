@@ -32,6 +32,59 @@ preflight pod was still terminating afterward. Cilium remained at 1.20.5,
 with its agents and operator ready. Investigate storage and the intermittent
 API failure before retrying.
 
+After cleanup, the 1.20.6 preflight was repeated: all five DaemonSet pods
+and the validation Deployment became Ready. Its resources were deleted; a
+worker-2 pod initially remained terminating but subsequently disappeared.
+During the preflight, a Cilium operator lost its leader-election lease after
+an API request timed out. Five subsequent readiness requests to each direct
+API endpoint and the load-balanced endpoint succeeded. The timeout's cause
+remains unverified; these samples do not establish long-term stability.
+The 1.20.6 HelmRelease change was then pushed and Flux started the live
+upgrade. During the rollout both new operators restarted after lease
+timeouts. Helm recorded the upgrade as failed when the agent rollout exceeded
+its five-minute timeout, but the DaemonSet subsequently reached 5/5 Ready
+and Envoy 5/5 Ready. The HelmRelease remained failed; the API and a local
+Gateway HTTP check passed. Full networking and release recovery are unverified.
+
+At 23:18 UTC, a Cilium agent reported an API readiness failure involving etcd.
+At 23:22, all three direct APIs and the load-balanced endpoint passed
+readiness checks and all nodes reported Ready. Subsequent etcd logs showed
+slow reads on all three controls and a 13.47-second disk sync on control-2
+at 23:28, alongside leader-change errors. I/O pressure was high while the
+Nix cleanup service was inactive on the controls. Control-2 had free disk
+space and inodes, with no matching kernel storage errors in the checked
+window. All 44 direct and load-balanced API readiness samples passed from
+23:35 to 23:40, but etcd logs showed another leader loss at 23:41 and slow
+disk syncs on control-2 and control-3. The cause of the intermittent
+instability remains unknown. Do not treat the passing samples as proof of
+sustained health; at that point, HelmRelease recovery and the pre-release
+upgrade remained unverified.
+
+After the operator chose to proceed toward 1.21.0-pre.5 despite these risks,
+the required preflight reached 5/5 DaemonSet pods and a 1/1 validation
+Deployment. BTF was readable on all five nodes. The temporary preflight
+resources were deleted and their pods subsequently disappeared. The preflight
+does not establish that the upgrade or rollback will work. On 2026-12-24,
+control-1's timer-triggered cleanup started at 00:08 UTC and completed
+successfully; the other timer-triggered runs remain unverified.
+
+Flux then upgraded Cilium to `1.21.0-pre.5`: Helm revision 11 reported
+success, all five agents reported Ready with the pre-release image and
+`cilium-dbg status --brief` returned OK on each. Envoy was 5/5, operators
+2/2, and the existing Gateway HTTP route returned 200. A demo pod resolved
+the Kubernetes Service through CoreDNS. These checks do not prove complete
+network or tenant isolation behavior. An agent reported another API etcd
+readiness failure during the rollout. Flux's infrastructure Kustomization
+timed out its ten-minute health check before the longer Helm action
+completed. At 00:40 UTC, infrastructure, platform-gateway and apps all
+reported Ready on revision `98dbb6f`, and the HelmRelease remained Ready.
+An HTTPRoute label-removal test on the pre-release returned HTTP 404 by the
+10-second sample without a route annotation and remained rejected through
+90 seconds; the existing Gateway HTTP control returned 200 throughout, and
+the temporary namespace was no longer present at the subsequent check.
+Control-1's etcd log recorded another leader loss at 00:38 and slow disk
+syncs at 00:39; the underlying instability remains unresolved.
+
 During that investigation, both CoreDNS pods and all four Flux controller
 pods were observed on worker-2; the Flux pods reported not Ready. Worker-2's
 checkout was updated from `5d54cce` to the cluster's applied `bfe15fb`
@@ -64,7 +117,8 @@ from worker-2 returned HTTP 200. This does not verify other traffic. The node
 reported Cilium OK and both BGP peers established, and was then uncordoned.
 Generations 1-11 were deleted, retaining 12-14; GRUB was refreshed and Nix
 garbage collection reported 3.0 GiB freed. I/O pressure rose substantially
-during collection and later fell. Other machines have not yet been cleaned.
+during collection and later fell. At that point, the other machines had not
+yet been cleaned.
 
 The repository configures daily Nix garbage collection for the six named
 machines. On 2026-12-23, worker-2's timer was enabled, and a manual service
@@ -74,11 +128,19 @@ while generation 29 was current. After deploying the revised guard, a manual
 run succeeded, retaining generations 22 and 28-30 and freeing 2.1 GiB.
 Control-1's timer was enabled, but its manual run refused cleanup because
 its booted system did not match any remaining system generation. Nix's root
-query listed `/run/booted-system` as a root; the deployed guard still requires
-a matching generation. A subsequent repository change accepts that runtime
-root only when Nix confirms it directly; this change is not yet deployed.
-Deployment on the other three machines and an automatic timer-triggered run
-remain unverified.
+query listed `/run/booted-system` as a root. After deploying a guard that
+verifies that root directly, a manual run succeeded, retaining generations
+37-39 and freeing 1.5 GiB; the booted system remained a root.
+Control-2's timer was enabled and a manual run started, but it encountered
+long I/O waits and an SSH disconnect. It finished after 26 minutes, freeing
+1.4 GiB and retaining the booted generation 1 and generations 12-14.
+Control-3's manual run succeeded, freeing 1.2 GiB and retaining the booted
+generation 1 and generations 12-14. The staged load-balancer target was
+switched and its manual cleanup succeeded, freeing 2.0 GiB and retaining the
+booted generation 1 and generations 5-7. Worker-1 and worker-2 were then
+switched to the latest runtime-root guard. All six timers were observed
+active; control-1's later timer-triggered run is noted above. The final
+worker switches created new generations after their manual cleanups.
 The timers are staggered hourly from 00:00 through 05:00 local time, with up
 to ten minutes of random delay; missed runs are not caught up. Staggering and
 idle I/O priority do not guarantee that collection will not overlap or affect

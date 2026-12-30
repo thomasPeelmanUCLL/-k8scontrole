@@ -37,15 +37,31 @@ intended end product.
   healthy with BGP controllers started. Flux applied an advertisement for
   the shared Gateway. The Gateway routing configuration is active and
   persistent; five kernel next hops were observed and an HTTP request from
-  the router to the Gateway IP returned 200. External forwarding remains
-  unverified.
+  the router to the Gateway IP returned 200. A Windows client received HTTP
+  200 through the public IPv4 test port; its CloudStack forwarding rule was
+  not independently inspected. From the router, TCP port 8080 returned an
+  nginx HTTP 200 response and UDP port 5353 returned a DNS `NOERROR` response
+  via the Gateway IP; the backend identities were not independently verified.
+- **Cilium operator stability:** on 2026-12-29 both operator replicas were
+  running but had 69 and 74 restarts. The worker-2 replica's previous log
+  showed API requests to the load balancer timing out, followed by loss of
+  its leader lease. The underlying cause is not yet known.
+- **Failover:** worker-1's next hop disappeared while the other four
+  remained; its BGP session and kernel next hop later returned, and the
+  node, Cilium agent and Envoy became Ready. A Windows HTTP monitor observed
+  one timeout in 594 requests; the monitor ended before BGP recovery and
+  did not establish the timeout's cause or exact withdrawal time.
 - **Application traffic:** the existing HTTP/HTTPS path uses Nginx Proxy
   Manager and ingress-nginx NodePorts. The repository configures a Cilium
-  shared Gateway and cert-manager. Flux reported their configuration applied,
-  but Gateway status and traffic and cert-manager operation are unverified.
+  shared Gateway and cert-manager. Flux reported their configuration applied;
+  cert-manager operation remains unverified.
   The shared Gateway received `198.18.0.1` from its IPv4 pool. One HTTP
-  request from the FRR VM succeeded after persistent activation; public
-  access is unverified.
+  request from the FRR VM succeeded after persistent activation. A Windows
+  client received HTTP 200 on the public IPv4 HTTP test port. During a
+  separate temporary activation it also received HTTP 200 through the TCP
+  test proxy and DNS `NOERROR` through the UDP test proxy. The temporary VM
+  configuration was rolled back, and the operator reported removing the
+  CloudStack rules. Public HTTPS remains unverified.
   cert-manager 1.21's published supported Kubernetes range ends at 1.36; this
   cluster runs 1.37.2 and the operator accepted the compatibility risk.
 - **Planned network:** the operator expects a separate L2 network with

@@ -33,8 +33,14 @@ API endpoints. End-to-end API failover remains unverified.
 
 An opt-in `gateway-http-stage-k8s-lb-1` target retains those API backends and
 FRR while preparing a separate IPv6 HTTP frontend. It does not open the
-firewall and has not been deployed. Validate the built configuration and
-prepare API rollback before any switch on the shared VM.
+firewall and has not been persistently deployed. A temporary test failed to
+connect to port 80 and was rolled back to the baseline on 2026-12-26; one
+load-balanced API readiness sample reported an etcd failure during the test.
+The relationship is unverified. On 2026-12-27 three readiness samples passed
+against each API and the load-balanced address; etcd was active on control-1.
+These checks do not prove sustained health or determine the prior failure.
+A later temporary retry served six local HTTP 200 responses and restored the
+baseline; a concurrent load-balanced API monitor passed 90 samples.
 
 ## Configuration
 

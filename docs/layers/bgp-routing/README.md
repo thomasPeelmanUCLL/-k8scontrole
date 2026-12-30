@@ -88,7 +88,7 @@ paths and Linux installed five next hops for the Gateway IP. An HTTP request
 from the router to that IP, using the Shores Gateway hostname, returned 200.
 The baseline was restored and the watchdog stopped. A subsequent persistent
 activation verified the same five kernel next hops and an HTTP 200 response;
-the rollback watchdog was stopped. This does not verify external clients,
+the rollback watchdog was stopped. That test did not verify external clients,
 TCP or UDP forwarding, or node-failure recovery.
 
 ## Intended change
@@ -98,10 +98,25 @@ Public reachability, forwarding or proxying for each required protocol,
 return traffic and node-failure recovery still need verification. Do not
 assume an IPv6 subnet is available for Service addresses.
 
-The opt-in `bgp-gateway-http-k8s-lb-1` target prepares an HTTP test listener
+The `bgp-gateway-http-k8s-lb-1` target enables an HTTP test listener
 on the VM's IPv4 port 18080, proxying to the Gateway Service address. It
-opens that port on the VM but does not configure CloudStack. It has not
-been activated or tested.
+opens that port on the VM but does not configure CloudStack. It is active
+persistently; an HTTP request from the VM returned 200. A Windows client
+also received HTTP 200 via the public IPv4 address and port 18080, and an
+unmatched hostname returned 404. The CloudStack forwarding rule was not
+independently inspected.
+
+On 2026-12-29, worker-1 was powered off and restarted for a failover test.
+At 14:38:16 UTC the router monitor first observed both a failed ping and
+the withdrawal of its `10.1.1.71` next hop; four next hops remained. The
+exact power-off and withdrawal times were not measured. A Windows client
+made 594 HTTP requests via the public test port: 593 returned 200 and one
+timed out at 14:37:36 UTC; the following request succeeded. The timeout's
+relationship to the shutdown is unknown. HTTP monitoring ended before the
+worker's BGP session returned, so it does not cover the full recovery.
+FRR subsequently showed the worker's session established with one prefix;
+the kernel route again showed all five next hops. Worker-1 returned to
+Ready, with its Cilium agent and Envoy pods both Running and Ready.
 
 See [FRR stage](../../../modules/router/bgp-router-stage.nix) and
 [target architecture](../../TARGET_ARCHITECTURE.md).

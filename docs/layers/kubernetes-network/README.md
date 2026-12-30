@@ -8,6 +8,14 @@ internal ClusterIP is different from a node's CloudStack address.
 
 ## Current setup
 
+- The repository configures Cilium `1.21.0-pre.5` with a 20-minute
+  Helm upgrade timeout. Inline HelmRelease values retain iptables
+  masquerading, leave Kubernetes ClusterNetworkPolicy support disabled, and
+  disable the new HostPort conflict check rather than adopting the
+  pre-release chart's defaults. An agent was observed using iptables
+  masquerading before the upgrade. Helm reported the upgrade successful and
+  all five pre-release agents reported OK, but comprehensive networking
+  validation remains outstanding.
 - Cilium uses a VXLAN overlay on UDP `8473` and allocates pod addresses from
   `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
 - [Cilium's firewall requirements](https://docs.cilium.io/en/v1.20/operations/system_requirements/#firewall-rules)
@@ -29,9 +37,10 @@ internal ClusterIP is different from a node's CloudStack address.
   protocol, address or transparent-socket match; if the check fails, traffic
   continues to the normal mark-aware filter. Unlike the prior pod-interface
   exceptions, they require a successful mark-free source-route check. The
-  replacement was tested temporarily as described below, but has not been
-  deployed as the persistent NixOS configuration. UDP proxy-marked traffic
-  remains unverified; stage rollout with a rollback and validate workloads.
+  replacement was tested temporarily as described below and deployed
+  persistently on all five Kubernetes nodes. On control-1, control-2, and
+  control-3, the rules were present after activation and local Gateway HTTP
+  requests returned 200. UDP proxy-marked traffic remains unverified.
 - The NixOS firewall uses loose reverse-path filtering. On 2026-12-17,
   Cilium Gateway HTTP replies on control-1 were dropped by that filter after
   Cilium marked them for its transparent proxy. A temporary exception for
@@ -219,6 +228,12 @@ Basic dual-stack pod connectivity was tested; full policy, MTU and application
 connectivity are not yet proven.
 
 ## Intended change
+
+The Cilium HelmRelease is configured for 1.20.6 as the first stage of a
+planned upgrade to 1.21.0-pre.5. This change has not yet been verified on the
+live cluster. Check networking and BGP after the stable upgrade before
+proceeding to the pre-release; the Gateway namespace-label revocation issue
+remains unresolved.
 
 Validate version compatibility and replacement on the remaining nodes
 without the per-node override. Cilium will later allocate LoadBalancer

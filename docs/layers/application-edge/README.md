@@ -62,7 +62,29 @@ reachability or the CloudStack firewall.
 The opt-in `gateway-http-stage-k8s-lb-1` NixOS target prepares an IPv6 port 80
 HAProxy frontend to those five NodePorts while preserving the API frontend
 and staged FRR configuration. It does not open the firewall and has not been
-deployed or tested live. Its backend checks only TCP connectivity. NodePort
+persistently deployed. On 2026-12-26 it was activated temporarily with a
+rollback watchdog; the firewall was unchanged, but an immediate local
+connection to port 80 failed. The baseline was restored and HAProxy was
+active. During the test one load-balanced API readiness sample reported an
+etcd failure; the cause and any relationship to the test remain unknown.
+HAProxy's journal subsequently showed the new worker loaded successfully
+after the reload and the `gateway_http` proxy stopped during rollback. The
+immediate failure may have been a reload-readiness race; this is unverified.
+On 2026-12-27 a second temporary activation returned HTTP 200 on its first
+probe and five subsequent samples through the load-balancer's local IPv6
+address. The firewall was unchanged and the baseline was restored. A concurrent
+load-balanced API monitor passed 90 samples; external reachability remains
+unverified.
+In a subsequent temporary public port 80 test, an external WSL client reported
+`Network is unreachable` before connecting. The operator reported that the
+baseline was restored and the temporary firewall rule removed; the concurrent
+load-balanced API monitor passed 120 samples. This does not establish whether
+the load balancer is reachable from an IPv6-capable external client. A second
+temporary test timed out twice from a Windows client while an HTTPS request to
+Cloudflare succeeded over IPv6. The operator reported the baseline and firewall
+rule restored and 120 passing concurrent API samples. The timeout's location
+and cause remain unverified; an IPv6 traceroute received no replies.
+Its backend checks only TCP connectivity. NodePort
 `32284` was observed live but is not pinned in the Gateway Service definition;
 verify it before activation and after Service recreation. Public exposure
 would make all routes on the shared HTTP listener reachable, not just Shores.
@@ -94,7 +116,7 @@ On 2026-12-29, from the FRR VM, an HTTP request to TCP port `8080` on the
 Gateway IP returned 200 with an nginx response. A DNS query to UDP port `5353`
 on the same IP returned `NOERROR`, with zero answers and two additional
 records. These tests did not uniquely establish backend identity or verify
-external TCP or UDP access.
+external TCP or UDP access at that time.
 An external Windows client also received an nginx HTTP 200 response through
 the public test port using the demo HTTP hostname. The live demo HTTPRoute
 references `gateway-demo-backend/web`, reports Accepted and ResolvedRefs at
@@ -105,8 +127,17 @@ The opt-in `bgp-gateway-protocol-test-k8s-lb-1` target prepares temporary
 IPv4 test proxies on the FRR VM: TCP `8080` to Gateway TCP `8080`, and UDP
 `15353` to Gateway UDP `5353`. UDP `5353` on the VM was already occupied by
 systemd-resolved. The target retains the API and existing HTTP test listener,
-but has not been built or activated. It requires separate CloudStack rules
-and a guarded activation; it is not a production UDP proxy.
+and is not a production UDP proxy. On 2026-12-29 its Nix build and
+configuration check passed. A guarded temporary activation passed local TCP
+and UDP checks. After the operator reported adding CloudStack forwarding
+rules, a Windows client received an nginx HTTP 200 response on public TCP
+`8080` and a DNS `NOERROR` response on public UDP `15353`. The response
+content did not independently establish backend identity. The CloudStack
+rules were not independently inspected. The previous system was restored;
+the test service and listeners were absent, the test firewall rules were
+absent, the existing HTTP listener returned 200, and all five BGP next hops
+remained. The operator reported removing the temporary CloudStack rules;
+their removal was not independently inspected.
 
 The demo also configures a test ServiceAccount, `gateway-route-author`, with a
 Role to manage HTTPRoutes, TCPRoutes and UDPRoutes only in `gateway-demo`.
@@ -401,9 +432,15 @@ The Gateway Service now has `198.18.0.1`; FRR has five kernel next hops and
 an HTTP request from the FRR VM returned 200. This does not verify external
 access. The opt-in `bgp-gateway-http-k8s-lb-1` target prepares an IPv4
 port `18080` HAProxy listener to that address and opens that port on the VM.
-It preserves the API frontend and existing ports 80 and 443. It has not been
-deployed or tested. If CloudStack forwards a public port to it, all eligible
-routes on the shared HTTP listener can be reached, not just Shores.
+It preserves the API frontend and existing ports 80 and 443. A temporary
+activation returned HTTP 200 and was rolled back; a subsequent persistent
+activation also returned HTTP 200 from the LB VM. On 2026-12-29 a Windows
+client received HTTP 200 with the Shores Gateway hostname over public IPv4
+port 18080; an unmatched hostname returned 404. The client received an
+Envoy response, but the CloudStack forwarding rule was not independently
+inspected.
+If CloudStack forwards a public port to it, all eligible routes on the shared
+HTTP listener can be reached, not just Shores.
 
 Nginx Proxy Manager remains the current HTTP/HTTPS edge. External TCP/UDP
 paths and public HTTPS for the Gateway remain unverified. Prove an existing

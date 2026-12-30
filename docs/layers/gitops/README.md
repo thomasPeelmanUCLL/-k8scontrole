@@ -13,8 +13,11 @@ a pruning Flux Kustomization can delete it from the cluster.
   running hosts rather than assuming every default target is safe.
 - The opt-in `gateway-http-stage-k8s-lb-1` target builds on the deployed
   three-backend API and FRR stage, adding an IPv6 HTTP proxy configuration
-  without opening the firewall. It is not deployed; verify its observed
-  Gateway NodePort and API rollback before switching.
+  without opening the firewall. It is not persistently deployed. A temporary
+  activation was rolled back after an immediate local connection failure;
+  a later temporary retry returned HTTP 200 locally and restored the baseline.
+  Its concurrent API monitor passed 90 samples; the earlier API readiness
+  failure remains unexplained.
 - Flux's [cluster entry](../../../clusters/lab/flux-system/gotk-sync.yaml)
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
