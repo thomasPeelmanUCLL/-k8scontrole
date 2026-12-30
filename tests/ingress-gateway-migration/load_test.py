@@ -55,7 +55,8 @@ def main():
     start = time.monotonic()
     counts = {"ingress": 0, "gateway": 0}
     failures = 0
-    reversed_switch = False
+    transitions = 0
+    last_path = None
     expected_body = None
     with args.output.open("x", encoding="utf-8", newline="") as output:
         writer = csv.writer(output)
@@ -70,7 +71,7 @@ def main():
                 path = ""
                 body_sha256 = ""
                 error = ""
-                connection = IPv6Connection(HOST, timeout=args.timeout)
+                connection = IPv6Connection(HOST, port=18081, timeout=args.timeout)
                 try:
                     connection.request("GET", "/", headers={"Cache-Control": "no-cache"})
                     response = connection.getresponse()
@@ -89,8 +90,9 @@ def main():
                     else:
                         if expected_body is None:
                             expected_body = body
-                        if path == "ingress" and counts["gateway"]:
-                            reversed_switch = True
+                        if last_path is not None and path != last_path:
+                            transitions += 1
+                        last_path = path
                         counts[path] += 1
                 except (OSError, http.client.HTTPException) as exc:
                     error = f"{type(exc).__name__}: {exc}"
@@ -109,10 +111,10 @@ def main():
 
     print(
         f"ingress={counts['ingress']} gateway={counts['gateway']} "
-        f"failures={failures} reversed_switch={reversed_switch}",
+        f"failures={failures} transitions={transitions} last_path={last_path}",
         file=sys.stderr,
     )
-    return 0 if all(counts.values()) and not failures and not reversed_switch else 1
+    return 0 if all(counts.values()) and not failures and last_path == "gateway" else 1
 
 
 if __name__ == "__main__":

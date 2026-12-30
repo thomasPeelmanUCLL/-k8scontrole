@@ -304,32 +304,40 @@ disabled. The live route and extra DNS record require separate removal and
 verification. The reservation is retained to prevent another namespace from
 claiming the name while its DNS record may still exist.
 
-An opt-in [migration demo](../../../tests/ingress-gateway-migration/) prepares
+An opt-in [migration demo](../../../tests/ingress-gateway-migration/) uses
 a separate copy of the Shores application, an Ingress and an HTTPRoute for
-`demo.shores-of-ebaria.tenants.iswleuven.be`. Its manifests are not included
-in Flux and have not been deployed. Two opt-in load-balancer targets prepare
-the same IPv6 port 80 hostname for routing first to ingress-nginx and then to
-the Gateway; no demo target is deployed. The demo is HTTP only, not HTTPS.
-These targets change the existing port 80 frontend from TCP to HTTP mode for
-all hostnames, even though only the demo hostname is diverted. They must be
-built and validated, including non-demo HTTP and the existing HTTPS path,
-before any guarded activation; the existing target remains the rollback.
-The targets retain the configured API, FRR, firewall and HTTPS settings, but
-live behavior and reload safety are unverified.
-Locally, both generated configurations passed HAProxy 2.8 syntax checks and
-isolated mock-backend hostname-routing checks; this is not a NixOS build or a
-test of the deployed HAProxy version.
+`demo.shores-of-ebaria.tenants.iswleuven.be`. On 2026-12-30 the operator
+manually applied these resources, the Deployment rolled out, the HTTPRoute
+reported Accepted and ResolvedRefs, and requests from the load-balancer VM
+returned HTTP 200 through all five Ingress NodePorts and the Gateway IP.
+These resources are outside Flux. The demo is HTTP only, not HTTPS.
+
+The revised design prepares a separate NGINX Deployment and NodePort Service
+in Kubernetes. Its base configuration points at ingress-nginx, while the
+Gateway overlay switches the Deployment to a separate Gateway configuration.
+The rolling update may serve both paths concurrently while pods are replaced;
+it is not an atomic switch. The NGINX resources have not been deployed or
+tested live. The opt-in `migration-proxy-demo-k8s-lb-1` target forwards IPv6
+port 18081 to NodePort 31881 and adds its firewall rule. It retains the
+existing HTTP and HTTPS frontends, API and FRR settings, but a system switch
+can still reload shared services. The target is not deployed; build it, check
+the ports and live paths, and prepare a verified rollback before activation.
+The earlier port 80 hostname-switch targets were not activated and have been
+removed from the revised configuration.
 
 The demo's IPv6 load test records each response, body fingerprint, latency
-and selected proxy path in a CSV file. It requires successful Ingress samples
-followed by Gateway samples without failures, body changes or a return to
-Ingress. Run it from an IPv6-capable client with
+and selected proxy path in a CSV file. It requires successful Ingress and
+Gateway samples, a final Gateway sample and no failures or body changes.
+It reports path transitions, which may include interleaving during the rolling
+update. Run it from an IPv6-capable client with
 `python tests/ingress-gateway-migration/load_test.py --duration 300 --output migration-results.csv`.
 It makes sequential requests, so delays and timeouts reduce the sampling rate.
-These proxy headers indicate the selected HAProxy backend; validate each backend
+The test uses IPv6 port 18081. Proxy headers indicate the selected NGINX
+configuration, not independent proof of the path; validate each backend
 independently before testing. A successful run only describes the sampled
-client and interval, not all users or all failure conditions.
-DNS, the demo deployment and both paths must be checked before activation.
+client and interval, not all users or all failure conditions. DNS, NodePort
+availability, the proxy deployment and both paths must be checked before
+activation. The selected ports are not yet verified free or reachable.
 Publishing configuration, creating DNS, switching the system profile and
 removing demo resources require separate operator approval.
 

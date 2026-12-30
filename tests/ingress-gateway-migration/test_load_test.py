@@ -26,8 +26,8 @@ class Response:
 class Connection:
     responses = []
 
-    def __init__(self, host, timeout):
-        if host != load_test.HOST or timeout <= 0:
+    def __init__(self, host, port, timeout):
+        if host != load_test.HOST or port != 18081 or timeout <= 0:
             raise AssertionError("Unexpected connection parameters")
 
     def request(self, method, path, headers):
@@ -55,7 +55,7 @@ class LoadTestTests(unittest.TestCase):
             ticks = iter(index / 100 for index in range(1000))
             args = [
                 "load_test.py", "--output", str(output),
-                "--duration", "0.12", "--interval", "0.01",
+                "--duration", "0.3", "--interval", "0.01",
             ]
             with (
                 patch.object(sys, "argv", args),
@@ -84,7 +84,13 @@ class LoadTestTests(unittest.TestCase):
         self.assertTrue(any("differs" in row["error"] for row in rows))
         self.assertTrue(any("Unexpected status" in row["error"] for row in rows))
 
-    def test_rejects_switch_back_to_ingress(self):
+    def test_allows_interleaving_during_rollout_if_gateway_finishes(self):
+        result, _ = self.run_monitor([
+            Response("ingress"), Response("gateway"), Response("ingress"), Response("gateway")
+        ])
+        self.assertEqual(result, 0)
+
+    def test_rejects_run_ending_on_ingress(self):
         result, _ = self.run_monitor([
             Response("ingress"), Response("gateway"), Response("ingress")
         ])

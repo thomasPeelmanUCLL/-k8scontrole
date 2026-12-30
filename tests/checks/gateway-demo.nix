@@ -50,6 +50,46 @@ in
     assert route["rules"][0]["backendRefs"] == [{
         "name": "shores-migration-demo", "port": 80
     }]
+
+    demo = "${../ingress-gateway-migration}"
+    before = render(demo + "/proxy/base")
+    after = render(demo + "/proxy/gateway")
+    assert len(before) == len(after) == 4
+    keyed = lambda items: {
+        (item["kind"], item["metadata"]["name"]): item for item in items
+    }
+    initial, final = keyed(before), keyed(after)
+    assert set(initial) == set(final) == {
+        ("ConfigMap", "migration-proxy-ingress"),
+        ("ConfigMap", "migration-proxy-gateway"),
+        ("Deployment", "migration-proxy"),
+        ("Service", "migration-proxy"),
+    }
+    for item in before:
+        assert item["metadata"]["namespace"] == "shores-of-ebaria"
+    for phase, upstream in (
+        ("ingress", "ingress-nginx-controller.ingress-nginx.svc.cluster.local:80"),
+        ("gateway", "198.18.0.1:80"),
+    ):
+        config = initial[("ConfigMap", "migration-proxy-" + phase)]["data"]["default.conf"]
+        assert "proxy_pass http://" + upstream + ";" in config
+        assert "add_header X-Migration-Path " + phase + " always;" in config
+        assert "proxy_hide_header X-Migration-Path;" in config
+        assert "server_name " + hostname + ";" in config
+        assert "listen 8080 default_server;" in config and "return 404;" in config
+    proxy = initial[("Deployment", "migration-proxy")]["spec"]
+    assert proxy["replicas"] == 2
+    assert proxy["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
+    assert proxy["template"]["spec"]["volumes"][0]["configMap"]["name"] == "migration-proxy-ingress"
+    proxy_service = initial[("Service", "migration-proxy")]["spec"]
+    assert proxy_service["selector"] == proxy["selector"]["matchLabels"]
+    assert proxy_service["type"] == "NodePort"
+    assert proxy_service["ports"][0]["nodePort"] == 31881
+    assert proxy_service["ports"][0]["targetPort"] == 8080
+    final_proxy = final[("Deployment", "migration-proxy")]["spec"]
+    assert final_proxy["template"]["spec"]["volumes"][0]["configMap"]["name"] == "migration-proxy-gateway"
+    final_proxy["template"]["spec"]["volumes"][0]["configMap"]["name"] = "migration-proxy-ingress"
+    assert final == initial
     PY
     python "${../ingress-gateway-migration}/test_load_test.py"
     touch $out

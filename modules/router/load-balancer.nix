@@ -22,11 +22,8 @@ in
     "the IPv6 HTTP test proxy to the BGP Gateway address";
   options.k8scontrole.gatewayVipIpv6HttpsTest = lib.mkEnableOption
     "the IPv6 HTTPS passthrough test proxy to the BGP Gateway address";
-  options.k8scontrole.ingressGatewayMigrationDemo = lib.mkOption {
-    type = lib.types.enum [ "disabled" "ingress" "gateway" ];
-    default = "disabled";
-    description = "Route the isolated IPv6 HTTP migration demo through Ingress or Gateway.";
-  };
+  options.k8scontrole.ingressGatewayMigrationDemo = lib.mkEnableOption
+    "the separate IPv6 TCP entry for the Kubernetes migration demo proxy";
 
   config = {
   services.haproxy = {
@@ -74,35 +71,12 @@ in
 
       backend gateway_vip_tcp_test_backend
         server shared_gateway_tcp 198.18.0.1:8080 check
-    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpTest (''
+    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpTest ''
 
       frontend gateway_vip_ipv6_http_test
         bind [${host.ip6}]:80 v6only
-    '' + (if config.k8scontrole.ingressGatewayMigrationDemo == "disabled" then ''
         default_backend gateway_vip
-    '' else ''
-        mode http
-        acl migration_demo hdr(host),lower,field(1,:) -m str demo.shores-of-ebaria.tenants.iswleuven.be
-        use_backend migration_demo_${config.k8scontrole.ingressGatewayMigrationDemo} if migration_demo
-        default_backend migration_gateway_default
-
-      backend migration_gateway_default
-        mode http
-        server shared_gateway_http 198.18.0.1:80 check
-
-      backend migration_demo_ingress
-        mode http
-        balance roundrobin
-        http-response set-header X-Migration-Path ingress
-        ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
-          (name: node: "server ${name} ${node.ip4}:31644 check")
-          gatewayNodes)}
-
-      backend migration_demo_gateway
-        mode http
-        http-response set-header X-Migration-Path gateway
-        server shared_gateway_http 198.18.0.1:80 check
-    '')) + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpsTest ''
+    '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpsTest ''
 
       frontend gateway_vip_ipv6_https_test
         bind [${host.ip6}]:443 v6only
@@ -110,6 +84,17 @@ in
 
       backend gateway_vip_https
         server shared_gateway_https 198.18.0.1:443 check
+    '' + lib.optionalString config.k8scontrole.ingressGatewayMigrationDemo ''
+
+      frontend ingress_gateway_migration_demo
+        bind [${host.ip6}]:18081 v6only
+        default_backend ingress_gateway_migration_proxy
+
+      backend ingress_gateway_migration_proxy
+        balance roundrobin
+        ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
+          (name: node: "server ${name} ${node.ip4}:31881 check")
+          gatewayNodes)}
     '';
   };
 
@@ -165,9 +150,9 @@ in
       message = "The IPv6 Gateway HTTPS test requires the IPv6 Gateway HTTP test proxy.";
     }
     {
-      assertion = config.k8scontrole.ingressGatewayMigrationDemo == "disabled"
-        || config.k8scontrole.gatewayVipIpv6HttpTest;
-      message = "The Ingress migration demo requires the IPv6 Gateway HTTP proxy.";
+      assertion = !config.k8scontrole.ingressGatewayMigrationDemo
+        || config.k8scontrole.gatewayVipIpv6HttpsTest;
+      message = "The migration demo must preserve the IPv6 Gateway HTTP and HTTPS proxies.";
     }
   ];
 
@@ -182,6 +167,8 @@ in
     ip6tables -A nixos-fw -i ${iface} -d ${host.ip6} -p tcp --dport 80 -j nixos-fw-accept
   '' + lib.optionalString config.k8scontrole.gatewayVipIpv6HttpsTest ''
     ip6tables -A nixos-fw -i ${iface} -d ${host.ip6} -p tcp --dport 443 -j nixos-fw-accept
+  '' + lib.optionalString config.k8scontrole.ingressGatewayMigrationDemo ''
+    ip6tables -A nixos-fw -i ${iface} -d ${host.ip6} -p tcp --dport 18081 -j nixos-fw-accept
   '';
   };
 }

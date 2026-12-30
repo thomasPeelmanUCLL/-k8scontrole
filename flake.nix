@@ -138,7 +138,7 @@
                 }
               ];
             };
-          ingress-migration-demo-k8s-lb-1 =
+          migration-proxy-demo-k8s-lb-1 =
             (mkLoadBalancer (hw lb.name)).extendModules {
               modules = [
                 ./modules/router/bgp-router-stage.nix
@@ -148,21 +148,7 @@
                   k8scontrole.gatewayVipHttpProxy = true;
                   k8scontrole.gatewayVipIpv6HttpTest = true;
                   k8scontrole.gatewayVipIpv6HttpsTest = true;
-                  k8scontrole.ingressGatewayMigrationDemo = "ingress";
-                }
-              ];
-            };
-          gateway-migration-demo-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                  k8scontrole.gatewayVipIpv6HttpTest = true;
-                  k8scontrole.gatewayVipIpv6HttpsTest = true;
-                  k8scontrole.ingressGatewayMigrationDemo = "gateway";
+                  k8scontrole.ingressGatewayMigrationDemo = true;
                 }
               ];
             };

@@ -311,42 +311,30 @@
           k8scontrole.gatewayVipIpv6HttpsTest = true;
         }
       ];
-      mkStage = phase: ((mkLoadBalancer hardware).extendModules {
-        modules = baseModules ++ [ { k8scontrole.ingressGatewayMigrationDemo = phase; } ];
+      mkStage = enabled: ((mkLoadBalancer hardware).extendModules {
+        modules = baseModules ++ [ { k8scontrole.ingressGatewayMigrationDemo = enabled; } ];
       }).config;
-      baseline = mkStage "disabled";
-      ingress = mkStage "ingress";
-      gateway = mkStage "gateway";
-      ingressFile = pkgs.writeText "migration-ingress-haproxy.cfg" ingress.services.haproxy.config;
-      gatewayFile = pkgs.writeText "migration-gateway-haproxy.cfg" gateway.services.haproxy.config;
+      baseline = mkStage false;
+      staged = mkStage true;
+      configFile = pkgs.writeText "migration-proxy-haproxy.cfg" staged.services.haproxy.config;
       nodes = vars.hosts // vars.plannedControlPlanes;
-      validStage = cfg:
-        lib.hasInfix "acl migration_demo hdr(host),lower,field(1,:) -m str demo.shores-of-ebaria.tenants.iswleuven.be"
-          cfg.services.haproxy.config
-        && lib.hasInfix "default_backend migration_gateway_default" cfg.services.haproxy.config
-        && lib.hasInfix "server shared_gateway_https 198.18.0.1:443 check" cfg.services.haproxy.config
-        && lib.all (name: lib.hasInfix "server ${name} ${nodes.${name}.ip4}:31644 check"
-          cfg.services.haproxy.config) (builtins.attrNames nodes)
-        && cfg.services.frr.config == baseline.services.frr.config
-        && cfg.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions
-        && cfg.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands
-        && cfg.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts
-        && cfg.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
     in
-    assert baseline.k8scontrole.ingressGatewayMigrationDemo == "disabled";
-    assert !(lib.hasInfix "migration_demo_ingress" baseline.services.haproxy.config);
-    assert validStage ingress && validStage gateway;
-    assert lib.hasInfix "use_backend migration_demo_ingress if migration_demo" ingress.services.haproxy.config;
-    assert lib.hasInfix "use_backend migration_demo_gateway if migration_demo" gateway.services.haproxy.config;
-    assert lib.hasInfix "http-response set-header X-Migration-Path ingress" ingress.services.haproxy.config;
-    assert lib.hasInfix "http-response set-header X-Migration-Path gateway" gateway.services.haproxy.config;
-    assert lib.replaceStrings
-      [ "use_backend migration_demo_ingress if migration_demo" ]
-      [ "use_backend migration_demo_gateway if migration_demo" ]
-      ingress.services.haproxy.config == gateway.services.haproxy.config;
+    assert !baseline.k8scontrole.ingressGatewayMigrationDemo;
+    assert staged.k8scontrole.ingressGatewayMigrationDemo;
+    assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
+    assert lib.hasInfix "bind [${lb.ip6}]:18081 v6only" staged.services.haproxy.config;
+    assert lib.hasInfix "default_backend ingress_gateway_migration_proxy" staged.services.haproxy.config;
+    assert lib.all (name: lib.hasInfix "server ${name} ${nodes.${name}.ip4}:31881 check"
+      staged.services.haproxy.config) (builtins.attrNames nodes);
+    assert staged.services.frr.config == baseline.services.frr.config;
+    assert staged.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
+    assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
+    assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
+    assert lib.hasPrefix baseline.networking.firewall.extraCommands staged.networking.firewall.extraCommands;
+    assert lib.hasInfix "ip6tables -A nixos-fw -i ${vars.iface} -d ${lb.ip6} -p tcp --dport 18081 -j nixos-fw-accept"
+      staged.networking.firewall.extraCommands;
     pkgs.runCommand "ingress-gateway-migration-config" { nativeBuildInputs = [ pkgs.haproxy ]; } ''
-      haproxy -c -f ${ingressFile}
-      haproxy -c -f ${gatewayFile}
+      haproxy -c -f ${configFile}
       touch $out
     '';
   bgp-gateway-selection =
