@@ -357,4 +357,40 @@ in
     PY
     touch "$out"
   '';
+  headlamp-crd-access = pkgs.runCommand "headlamp-crd-access" {
+    nativeBuildInputs = [ pkgs.kubectl python ];
+  } ''
+    python - <<'PY'
+    import subprocess
+    import yaml
+
+    resources = list(yaml.safe_load_all(subprocess.check_output(
+        ["kubectl", "kustomize", "${../../apps}"], text=True
+    )))
+    role, = (
+        item for item in resources
+        if item["kind"] == "ClusterRole"
+        and item["metadata"]["name"] == "headlamp-crd-reader"
+    )
+    assert role["rules"] == [{
+        "apiGroups": ["apiextensions.k8s.io"],
+        "resources": ["customresourcedefinitions"],
+        "verbs": ["get", "list", "watch"],
+    }]
+    binding, = (
+        item for item in resources
+        if item["kind"] == "ClusterRoleBinding"
+        and item["metadata"]["name"] == "headlamp-crd-reader"
+    )
+    assert binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "headlamp-crd-reader",
+    }
+    assert binding["subjects"] == [{
+        "kind": "ServiceAccount", "name": "headlamp", "namespace": "headlamp",
+    }]
+    PY
+    touch "$out"
+  '';
 }

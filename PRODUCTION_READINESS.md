@@ -593,6 +593,15 @@ publish an unauthenticated administrative UI. To turn off the temporary route,
 remove the NPM proxy host and `apps/headlamp-ingress.yaml`, then push; Flux
 pruning removes the Ingress.
 
+On 2026-12-30 the operator reported the shipped Prometheus plugin 0.9.1 as
+loaded and a forbidden error when Headlamp listed CRDs as
+`system:serviceaccount:headlamp:headlamp`. The repository prepares a
+ClusterRole and binding granting that account `get`, `list`, and `watch`
+on cluster-wide CRD definitions, including their schemas. It does not grant
+CRD writes or install Prometheus. At preparation time it had not been applied
+or verified live; Flux's apps reconciliation can apply it after a push, so its
+status and effective access must then be checked.
+
 **Benefit:** convenient cluster inspection and operations.
 **Tradeoff:** a reachable dashboard expands the attack surface; service-account
 permissions and ingress/authentication must be designed before exposing it.
