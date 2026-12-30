@@ -23,10 +23,12 @@ spec:
         ) ||
         (has(object.spec.hostnames) && size(object.spec.hostnames) > 0 &&
           object.spec.hostnames.all(hostname,
-            hostname == request.namespace + '.tenants.iswleuven.be' ||
-            hostname.endsWith('.' + request.namespace + '.tenants.iswleuven.be')
+            hostname == 'ebaria.tenants.iswleuven.be'
+              ? request.namespace == 'shores-of-ebaria'
+              : (hostname == request.namespace + '.tenants.iswleuven.be' ||
+                hostname.endsWith('.' + request.namespace + '.tenants.iswleuven.be'))
           ))
-      message: "Routes attached to platform-gateway/shared must specify only hostnames in their namespace's tenants.iswleuven.be suffix."
+      message: "Routes attached to platform-gateway/shared must use their namespace's hostname suffix or an explicitly reserved hostname."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

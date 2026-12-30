@@ -290,6 +290,15 @@ Removing the binding disables this admission enforcement but does not restore
 any previously changed routes. Flux tracks this directory, so publishing the
 binding to its configured branch enables enforcement when Flux reconciles.
 
+For the planned IPv6-only website hostname `ebaria.tenants.iswleuven.be`, the
+repository proposes reserving that exact name for `shores-of-ebaria`, including
+against a future namespace named `ebaria`. It does not grant subdomains or
+wildcards. On 2026-12-30 a live inventory showed no namespace named `ebaria`
+and no conflicting HTTPRoutes or GRPCRoutes. The policy change has not been
+applied or tested live; Kubernetes accepted a server-side creation dry run.
+DNS and HTTPS for the new name are not yet configured. The existing Gateway
+hostname and Ingress remain unchanged.
+
 On 2026-12-26 the live inventory showed one HTTPRoute, `gateway-demo/web`,
 using `gateway-demo.invalid`, and no GRPCRoutes. The demo manifest now uses
 `gateway-demo.tenants.iswleuven.be`. The operator temporarily added that
