@@ -81,10 +81,16 @@ in
             "namespace": "shores-of-ebaria",
         },
         "spec": {
-            "parentRefs": [{
-                "name": "shared", "namespace": "platform-gateway",
-                "sectionName": "http",
-            }],
+            "parentRefs": [
+                {
+                    "name": "shared", "namespace": "platform-gateway",
+                    "sectionName": "http",
+                },
+                {
+                    "name": "shared", "namespace": "platform-gateway",
+                    "sectionName": "https-shores",
+                },
+            ],
             "hostnames": ["shores-of-ebaria.tenants.iswleuven.be"],
             "rules": [{
                 "matches": [{"path": {"type": "PathPrefix", "value": "/"}}],

@@ -8,6 +8,9 @@ spec:
     - name: shared
       namespace: platform-gateway
       sectionName: http
+    - name: shared
+      namespace: platform-gateway
+      sectionName: https-shores
   hostnames:
     - shores-of-ebaria.tenants.iswleuven.be
   rules:

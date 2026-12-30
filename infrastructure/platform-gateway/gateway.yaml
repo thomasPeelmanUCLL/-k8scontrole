@@ -15,6 +15,23 @@ spec:
           selector:
             matchLabels:
               platform.example.org/gateway-access: "allowed"
+    - name: https-shores
+      protocol: HTTPS
+      port: 443
+      hostname: shores-of-ebaria.tenants.iswleuven.be
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: shores-of-ebaria-production-tls
+            namespace: shores-of-ebaria
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              platform.example.org/gateway-access: "allowed"
+              kubernetes.io/metadata.name: shores-of-ebaria
     - name: tcp
       protocol: TCP
       port: 8080

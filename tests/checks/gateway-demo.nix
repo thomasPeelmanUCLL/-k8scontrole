@@ -274,7 +274,7 @@ in
         for key, value in namespaces["selector"]["matchLabels"].items()
     )
     assert {listener["protocol"] for listener in gateway["spec"]["listeners"]} == {
-        "HTTP", "TCP", "UDP"
+        "HTTP", "HTTPS", "TCP", "UDP"
     }
     PY
     touch "$out"
@@ -332,6 +332,33 @@ in
             "name": certificate["spec"]["secretName"],
         }],
     }
+    gateway = render("${../../infrastructure/platform-gateway}")["Gateway"]
+    listener, = (
+        item for item in gateway["spec"]["listeners"] if item["name"] == "https-shores"
+    )
+    assert listener["protocol"] == "HTTPS" and listener["port"] == 443
+    assert listener["hostname"] in certificate["spec"]["dnsNames"]
+    assert listener["tls"] == {
+        "mode": "Terminate",
+        "certificateRefs": [{
+            "kind": "Secret",
+            "name": certificate["spec"]["secretName"],
+            "namespace": certificate["metadata"]["namespace"],
+        }],
+    }
+    assert listener["allowedRoutes"]["namespaces"] == {
+        "from": "Selector",
+        "selector": {"matchLabels": {
+            "platform.example.org/gateway-access": "allowed",
+            "kubernetes.io/metadata.name": certificate["metadata"]["namespace"],
+        }},
+    }
+    route = render("${../../tenants/shores-of-ebaria/routes}")["HTTPRoute"]
+    assert {
+        "name": gateway["metadata"]["name"],
+        "namespace": gateway["metadata"]["namespace"],
+        "sectionName": listener["name"],
+    } in route["spec"]["parentRefs"]
     PY
     touch "$out"
   '';
