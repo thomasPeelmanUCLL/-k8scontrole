@@ -47,7 +47,12 @@ Shores hostname, then selected HTTP-01 instead. The repository prepares an
 HTTP-01 staging Issuer and Certificate in `shores-of-ebaria` behind a Flux
 Kustomization. On 2026-12-26 the staging manifests passed a server-side dry
 run while the Kustomization remained suspended; neither resource was created.
-The repository now enables the Kustomization, but issuance remains unverified.
+On 2026-12-30 Flux applied revision `ce9bcdf`; the staging Issuer,
+Certificate and CertificateRequest reported Ready, and the ACME Order was
+valid. Certificate renewal has not been tested.
+The repository separately enables a production Issuer and Certificate for
+the same hostname, with distinct account and TLS Secrets; production issuance
+has not yet been verified. Neither certificate is attached to HTTPS.
 The solver's
 temporary HTTPRoute is intended to attach through the existing namespace
 selector and hostname policy, without changing either. The staging
@@ -84,7 +89,8 @@ configuration, HAProxy and FRR were active, all five BGP next hops remained,
 and an external DNS-overridden IPv6 HTTP request returned 200. The rollback
 timer was stopped. The operator then added an AAAA record for the VM; both
 1.1.1.1 and 8.8.8.8 returned it, and an external IPv6 HTTP request using DNS
-returned 200. Certificate issuance is not yet verified.
+returned 200. The staging certificate is not publicly trusted or configured
+for Gateway HTTPS.
 
 If the planned network migration changes control-plane or issuer addresses,
 review certificate SANs and issuance paths before switching. OPNsense public

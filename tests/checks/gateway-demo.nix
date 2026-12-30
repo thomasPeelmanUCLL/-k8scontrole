@@ -279,4 +279,46 @@ in
     PY
     touch "$out"
   '';
+  gateway-tls-production = pkgs.runCommand "gateway-tls-production" {
+    nativeBuildInputs = [ pkgs.kubectl python ];
+  } ''
+    python - <<'PY'
+    import subprocess
+    import yaml
+
+    with open("${../../clusters/lab/gateway-tls-production.yaml}") as file:
+        spec = yaml.safe_load(file)["spec"]
+    assert spec["suspend"] is False
+    assert spec["prune"] is False
+    assert spec["path"] == "./infrastructure/platform-gateway-tls-production"
+    assert spec["sourceRef"] == {"kind": "GitRepository", "name": "flux-system"}
+    assert spec["dependsOn"] == [
+        {"name": "infrastructure"}, {"name": "platform-gateway"}
+    ]
+
+    def render(path):
+        output = subprocess.check_output(["kubectl", "kustomize", path], text=True)
+        return {resource["kind"]: resource for resource in yaml.safe_load_all(output)}
+
+    production = render("${../../infrastructure/platform-gateway-tls-production}")
+    staging = render("${../../infrastructure/platform-gateway-tls}")
+    assert set(production) == {"Issuer", "Certificate"}
+    issuer = production["Issuer"]
+    certificate = production["Certificate"]
+    assert issuer["metadata"]["namespace"] == "shores-of-ebaria"
+    assert certificate["metadata"]["namespace"] == "shores-of-ebaria"
+    assert issuer["spec"]["acme"]["server"] == "https://acme-v02.api.letsencrypt.org/directory"
+    assert issuer["spec"]["acme"]["solvers"] == staging["Issuer"]["spec"]["acme"]["solvers"]
+    assert issuer["spec"]["acme"]["privateKeySecretRef"] != staging["Issuer"]["spec"]["acme"]["privateKeySecretRef"]
+    assert certificate["spec"]["issuerRef"] == {
+        "name": issuer["metadata"]["name"],
+        "kind": "Issuer",
+        "group": "cert-manager.io",
+    }
+    assert certificate["spec"]["secretName"] != staging["Certificate"]["spec"]["secretName"]
+    assert certificate["spec"]["dnsNames"] == staging["Certificate"]["spec"]["dnsNames"]
+    assert certificate["spec"]["privateKey"]["rotationPolicy"] == "Always"
+    PY
+    touch "$out"
+  '';
 }
