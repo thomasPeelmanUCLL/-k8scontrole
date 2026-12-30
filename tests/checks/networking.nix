@@ -330,9 +330,11 @@
     assert staged.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
     assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
     assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
-    assert lib.hasPrefix baseline.networking.firewall.extraCommands staged.networking.firewall.extraCommands;
     assert lib.hasInfix "ip6tables -A nixos-fw -i ${vars.iface} -d ${lb.ip6} -p tcp --dport 18081 -j nixos-fw-accept"
       staged.networking.firewall.extraCommands;
+    assert lib.replaceStrings
+      [ "ip6tables -A nixos-fw -i ${vars.iface} -d ${lb.ip6} -p tcp --dport 18081 -j nixos-fw-accept\n" ]
+      [ "" ] staged.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
     pkgs.runCommand "ingress-gateway-migration-config" { nativeBuildInputs = [ pkgs.haproxy ]; } ''
       haproxy -c -f ${configFile}
       touch $out
