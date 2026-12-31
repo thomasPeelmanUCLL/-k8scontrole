@@ -48,11 +48,13 @@ recovery remain to be established.
 
 An opt-in [local-volume test fixture](../../../tests/prometheus-local-volume.yaml)
 uses a separate `pv-safety-test` path on worker-1, a dedicated namespace and a
-retained local PV. It is not included in Flux reconciliation and has not been
-run. The planned test checks that an absent path prevents a pod from mounting,
-then creates the test directory only after verifying the mounted disk UUID and
-checks that the pod writes a marker. This simulates a missing path; it does not
-test real disk loss, boot-time recovery, or safety after a mount disappears.
+retained local PV. It is not included in Flux reconciliation. On 2026-12-31,
+kubelet reported a failed mount while the test path was absent. After the
+operator verified the disk UUID and created the test directory, the pod
+became Ready and its marker was read from the expected ext4 disk. The operator
+then removed the test pod, PVC, PV, namespace, marker and directory. This
+simulates a missing path; it does not test real disk loss, boot-time recovery,
+or safety after a mount disappears.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
