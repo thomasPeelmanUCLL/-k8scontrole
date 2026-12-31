@@ -1,6 +1,26 @@
 { self, nixpkgs, system, vars, flakeHosts, lb, mkHost, mkActiveHost, mkLoadBalancer }:
 
 {
+  storage-bootstrap-config =
+    let
+      cfg = self.nixosConfigurations.k8s-storage-1.config;
+      control = self.nixosConfigurations.k8s-control-1.config;
+      lib = nixpkgs.lib;
+      rule = source: "iptables -A nixos-fw -i ens3 -s ${source} -p tcp --dport 22 -j nixos-fw-accept";
+    in
+    assert cfg.networking.hostName == "k8s-storage-1";
+    assert !cfg.networking.enableIPv6;
+    assert cfg.networking.firewall.enable;
+    assert cfg.networking.firewall.backend == "iptables";
+    assert !(lib.elem 22 cfg.networking.firewall.allowedTCPPorts);
+    assert lib.hasInfix (rule vars.hosts.k8s-control-1.ip4) cfg.networking.firewall.extraCommands;
+    assert lib.hasInfix (rule vars.apiLoadBalancer.ip4) cfg.networking.firewall.extraCommands;
+    assert cfg.services.openssh.enable && !cfg.services.openssh.openFirewall;
+    assert !cfg.services.openssh.settings.PasswordAuthentication;
+    assert cfg.services.openssh.settings.PermitRootLogin == "no";
+    assert cfg.users.users.tom.openssh.authorizedKeys.keys == control.users.users.tom.openssh.authorizedKeys.keys;
+    assert !cfg.services.nfs.server.enable;
+    nixpkgs.legacyPackages.${system}.runCommand "storage-bootstrap-config" { } "touch $out";
   load-balancer-config =
     let
       cfg = (mkLoadBalancer {

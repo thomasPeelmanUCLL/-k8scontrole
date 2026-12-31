@@ -35,9 +35,7 @@ in
   users.users.tom = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKwIqtxiBKnQ5Vz8UVnA9go4eF2++FzX3Upnm/p+EitH eddsa-key-20261031"
-    ];
+    openssh.authorizedKeys.keys = [ (import ./tom-ssh-key.nix) ];
   };
   # Key-only login, so sudo has no password to ask for.
   security.sudo.wheelNeedsPassword = false;

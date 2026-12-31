@@ -67,6 +67,16 @@
               }
             else mkHost name host)
           flakeHosts)
+        // {
+          k8s-storage-1 = nixpkgs.lib.nixosSystem {
+            inherit system;
+            specialArgs = { inherit vars; };
+            modules = [
+              ./hosts/k8s-storage-1/hardware-configuration.nix
+              ./modules/storage/bootstrap.nix
+            ];
+          };
+        }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
           bgp-router-stage-k8s-lb-1 =
