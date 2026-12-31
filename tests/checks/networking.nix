@@ -76,7 +76,9 @@
         machine.succeed(r"systemctl stop 'srv-k8s\x2dshared.mount'")
         machine.wait_until_succeeds("! systemctl is-active --quiet nfs-server.service")
         machine.fail("mountpoint -q /srv/k8s-shared")
-        machine.fail("systemctl start nfs-server.service")
+        machine.succeed("systemctl start nfs-server.service")
+        machine.wait_for_unit("nfs-server.service")
+        machine.succeed("mountpoint -q /srv/k8s-shared")
       '';
     };
   load-balancer-config =
