@@ -8,10 +8,6 @@ in
   services.nfs.server = {
     enable = true;
     hostName = "10.1.1.123";
-    extraNfsdConfig = ''
-      vers3 = n
-      vers4 = y
-    '';
     exports."/srv/k8s-shared" = lib.genAttrs workers (_: [
       "rw"
       "sync"
@@ -20,6 +16,11 @@ in
       "fsid=0"
       "mountpoint"
     ]);
+  };
+
+  services.nfs.settings.nfsd = {
+    vers3 = "n";
+    vers4 = "y";
   };
 
   systemd.services.nfs-server = {

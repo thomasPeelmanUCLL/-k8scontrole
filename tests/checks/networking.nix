@@ -38,8 +38,8 @@
     in
     assert cfg.services.nfs.server.enable;
     assert cfg.services.nfs.server.hostName == "10.1.1.123";
-    assert lib.hasInfix "vers3 = n" cfg.services.nfs.server.extraNfsdConfig;
-    assert lib.hasInfix "vers4 = y" cfg.services.nfs.server.extraNfsdConfig;
+    assert cfg.services.nfs.settings.nfsd.vers3 == "n";
+    assert cfg.services.nfs.settings.nfsd.vers4 == "y";
     assert lib.all (source: lib.hasInfix "${source}(${exportOptions})" cfg.services.nfs.server.exports) workers;
     assert lib.elem "srv-k8s\\x2dshared.mount" cfg.systemd.services.nfs-server.bindsTo;
     assert lib.elem "srv-k8s\\x2dshared.mount" cfg.systemd.services.nfs-server.after;
