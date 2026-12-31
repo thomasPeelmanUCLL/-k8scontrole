@@ -5,4 +5,5 @@ resources:
   - cert-manager
   - coredns.yaml
   - ingress-nginx
+  - monitoring.yaml
   - tenants/shores-of-ebaria

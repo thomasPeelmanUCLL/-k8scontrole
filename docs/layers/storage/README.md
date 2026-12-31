@@ -57,17 +57,19 @@ then removed the test pod, PVC, PV, namespace, marker and directory. This
 simulates a missing path; it does not test real disk loss, boot-time recovery,
 or safety after a mount disappears.
 
-The unreferenced [monitoring infrastructure](../../../infrastructure/monitoring.yaml)
-and suspended [Helm release](../../../apps/monitoring.yaml) stage a local PV
-and kube-prometheus-stack 97.3.1. They are not included in Flux's active roots
-and have not been deployed. The PV is reserved for a single Prometheus claim
-on worker-1 and uses `Retain`; the chart uses ephemeral Grafana storage and an
-existing administrator Secret that must be provisioned separately. No Discord
-or other alert delivery is configured. ClusterIP services are not a network
-isolation boundary for other cluster workloads. Node-exporter mounts host
-filesystems read-only; its exposure and the chart's compatibility require
-live verification before use. The 15-day and 16 GiB retention settings are
-starting limits, not guarantees of disk usage: WAL and compaction need headroom.
+The [monitoring infrastructure](../../../infrastructure/monitoring.yaml)
+stages a namespace, Helm repository and local PV in the infrastructure Flux
+root. Their live reconciliation has not yet been verified. The suspended
+[Helm release](../../../apps/monitoring.yaml) stages kube-prometheus-stack
+97.3.1 but is excluded from the applications Flux root and is not deployed.
+The PV is reserved for a single Prometheus claim on worker-1 and uses `Retain`;
+the chart uses ephemeral Grafana storage and an existing administrator Secret
+that must be provisioned separately. No Discord or other alert delivery is
+configured. ClusterIP services are not a network isolation boundary for other
+cluster workloads. Node-exporter mounts host filesystems read-only; its
+exposure and the chart's compatibility require live verification before use.
+The 15-day and 16 GiB retention settings are starting limits, not guarantees
+of disk usage: WAL and compaction need headroom.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
