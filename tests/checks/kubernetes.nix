@@ -21,6 +21,21 @@
     in
     assert lib.all validNode [ "k8s-worker-1" "k8s-worker-2" ];
     pkgs.runCommand "nfs-client-stage-workers" { } "touch $out";
+  prometheus-storage-stage-worker =
+    let
+      lib = nixpkgs.lib;
+      baseline = self.nixosConfigurations.nfs-client-stage-k8s-worker-1.config;
+      target = self.nixosConfigurations.prometheus-storage-stage-k8s-worker-1.config;
+      disk = target.fileSystems."/srv/prometheus";
+    in
+    assert !(builtins.hasAttr "/srv/prometheus" baseline.fileSystems);
+    assert disk.device == "/dev/disk/by-uuid/9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac";
+    assert disk.fsType == "ext4";
+    assert lib.elem "nofail" disk.options;
+    assert disk.device != target.fileSystems."/".device;
+    assert target.boot.supportedFilesystems.nfs;
+    assert target.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp;
+    nixpkgs.legacyPackages.${system}.runCommand "prometheus-storage-stage-worker" { } "touch $out";
   kube-proxy-free-workers =
     let
       lib = nixpkgs.lib;

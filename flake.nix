@@ -85,6 +85,16 @@
             };
           nfs-client-stage-k8s-worker-1 = mkNfsWorker "k8s-worker-1";
           nfs-client-stage-k8s-worker-2 = mkNfsWorker "k8s-worker-2";
+          prometheus-storage-stage-k8s-worker-1 =
+            self.nixosConfigurations.nfs-client-stage-k8s-worker-1.extendModules {
+              modules = [ {
+                fileSystems."/srv/prometheus" = {
+                  device = "/dev/disk/by-uuid/9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac";
+                  fsType = "ext4";
+                  options = [ "nofail" ];
+                };
+              } ];
+            };
         }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
