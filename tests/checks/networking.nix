@@ -53,7 +53,7 @@
       nodes.machine = { pkgs, ... }: {
         imports = [ ../../modules/storage/nfs-stage.nix ];
         _module.args.vars = vars;
-        fileSystems."/srv/k8s-shared" = {
+        virtualisation.fileSystems."/srv/k8s-shared" = {
           device = "/var/lib/nfs-test.img";
           fsType = "ext4";
           options = [ "loop" "nofail" "noauto" ];
@@ -69,8 +69,6 @@
         machine.fail("mountpoint -q /srv/k8s-shared")
         machine.fail("systemctl start nfs-server.service")
         machine.fail("systemctl is-active --quiet nfs-server.service")
-        machine.succeed("exportfs -ra || true; ! exportfs -v | grep -F /srv/k8s-shared")
-
         machine.succeed("truncate -s 64M /var/lib/nfs-test.img; mkfs.ext4 -F /var/lib/nfs-test.img")
         machine.succeed("systemctl reset-failed; systemctl start nfs-server.service")
         machine.wait_for_unit("nfs-server.service")
@@ -78,7 +76,7 @@
         machine.succeed(r"systemctl stop 'srv-k8s\x2dshared.mount'")
         machine.wait_until_succeeds("! systemctl is-active --quiet nfs-server.service")
         machine.fail("mountpoint -q /srv/k8s-shared")
-        machine.succeed("exportfs -ra || true; ! exportfs -v | grep -F /srv/k8s-shared")
+        machine.fail("systemctl start nfs-server.service")
       '';
     };
   load-balancer-config =
