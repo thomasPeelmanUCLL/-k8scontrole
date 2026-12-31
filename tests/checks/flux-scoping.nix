@@ -390,6 +390,19 @@ in
     assert binding["subjects"] == [{
         "kind": "ServiceAccount", "name": "headlamp", "namespace": "headlamp",
     }]
+    admin_binding, = (
+        item for item in resources
+        if item["kind"] == "ClusterRoleBinding"
+        and item["metadata"]["name"] == "headlamp-cluster-admin"
+    )
+    assert admin_binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "cluster-admin",
+    }
+    assert admin_binding["subjects"] == [{
+        "kind": "ServiceAccount", "name": "headlamp", "namespace": "headlamp",
+    }]
     PY
     touch "$out"
   '';

@@ -22,6 +22,13 @@ a pruning Flux Kustomization can delete it from the cluster.
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
+- The [Headlamp configuration](../../../apps/headlamp.yaml) prepares a
+  `cluster-admin` binding for the shared `headlamp` ServiceAccount at the
+  operator's request. It has not yet been verified live. Anyone with a valid
+  token for that account can administer the entire cluster, including reading
+  Secrets. The binding is separate from the existing read-only grants so it
+  can be removed later; removing it requires Flux reconciliation. Review
+  Headlamp's existing access paths and restrict this elevated access.
 - The repository groups platform-owned Shores Namespace, Ingress and
   identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
   They remain part of the same infrastructure Kustomization, separate from
