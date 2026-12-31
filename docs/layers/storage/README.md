@@ -47,7 +47,10 @@ missing simulated disk, stopping the mount, and restarting with the simulated
 disk available. It did not test real disk loss, export reloads or client I/O.
 The test logged repeated `nfsdcld` broken-pipe messages and the restarted
 server fell back to legacy client tracking. A subsequent change links the
-tracking daemon's lifecycle to the server; this change has not been tested.
+tracking daemon's lifecycle to the server. With that change the VM test
+passed and reported `nfsdcld` tracking on both starts. It also logged
+`nfsdctl: Error: Invalid argument`; the service started, but the cause is
+unverified. Real client I/O and recovery remain untested.
 After the disk returns, server recovery may require an operator restart. NFS
 client utilities, access, ownership and writable application directories are
 not yet configured or tested. Source addresses and `root_squash` do not
