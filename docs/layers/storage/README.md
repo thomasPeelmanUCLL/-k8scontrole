@@ -65,13 +65,15 @@ Prometheus claim on worker-1 and uses `Retain`. The operator separately created
 the Grafana administrator Secret; its required keys were observed, without
 recording their values in Git. Its backup and recovery remain to be established.
 The [Helm release](../../../apps/monitoring.yaml) stages kube-prometheus-stack
-97.3.1 in the applications Flux root but remains suspended and is not deployed.
-The chart uses ephemeral Grafana storage. No Discord or other alert delivery is
-configured. ClusterIP services are not a network isolation boundary for other
-cluster workloads. Node-exporter mounts host filesystems read-only; its
-exposure and the chart's compatibility require live verification before use.
-The 15-day and 16 GiB retention settings are starting limits, not guarantees
-of disk usage: WAL and compaction need headroom.
+97.3.1 in the applications Flux root. On 2026-12-31 Flux reported revision
+`ac33b4c` Ready; the release was suspended and no monitoring pods were
+present. Its activation is prepared but not yet verified. The chart uses
+ephemeral Grafana storage. No Discord or other alert delivery is configured.
+ClusterIP services are not a network isolation boundary for other cluster
+workloads. Node-exporter mounts host filesystems read-only; its exposure and the
+chart's compatibility require live verification before use. The 15-day and
+16 GiB retention settings are starting limits, not guarantees of disk usage:
+WAL and compaction need headroom.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
