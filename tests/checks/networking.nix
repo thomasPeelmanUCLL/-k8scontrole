@@ -336,7 +336,7 @@
         haproxy -c -f ${configFile}
         mkdir "$TMPDIR/bin"
         cat > "$TMPDIR/bin/ip6tables" <<'EOF'
-        #!/usr/bin/env bash
+        #!${pkgs.bash}/bin/bash
         if [ "''${API_TEST_FAIL:-0}" = 1 ]; then exit 1; fi
         printf '%s\n' "$@" > "$API_TEST_CAPTURE"
         EOF
