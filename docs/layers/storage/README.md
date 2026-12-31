@@ -29,12 +29,25 @@ The operator selected a dedicated manually attached block volume for
 Prometheus on worker-1 and a separate shared-storage VM for compatible
 workloads. On 2026-12-31 the operator attached and formatted a new ext4
 volume on the storage VM. The repository prepares a UUID-based mount at
-`/srv/k8s-shared`; the mount is not yet deployed or verified. The Prometheus
-volume and NFS are not configured. The mount is configured `nofail` so the
-VM can boot without the disk. Before enabling NFS, its service must require
+`/srv/k8s-shared`. The operator applied it and observed the expected UUID
+mounted as ext4. The Prometheus volume and NFS are not configured. The mount
+is configured `nofail` so the VM can boot without the disk; that failure
+scenario has not been tested. Before enabling NFS, its service must require
 the mount to prevent exporting the unmounted boot-disk directory. Prometheus
 local TSDB storage must not use NFS; disk sizing, backups, access controls and
 recovery remain to be established.
+
+An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
+addresses, with `root_squash`, synchronous writes and a source-restricted
+TCP 2049 firewall rule. It has not been built or deployed. Its export uses
+the NFS `mountpoint` option and its server service is bound to the data mount;
+these safeguards and the missing-disk, unmount and reload behavior still need
+runtime testing. After the disk returns, server recovery may require an
+operator restart. NFS client utilities, access, ownership and writable
+application directories are not yet configured or tested. Source addresses
+and `root_squash` do not isolate untrusted workloads: clients can assert
+non-root UIDs, and NFS is not encrypted by this configuration. The single
+storage VM is a failure point, not a backup.
 
 ## Still to verify
 

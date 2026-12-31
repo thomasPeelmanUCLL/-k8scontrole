@@ -28,6 +28,25 @@
       cfg.users.users.tom.openssh.authorizedKeys.keys;
     assert !cfg.services.nfs.server.enable;
     nixpkgs.legacyPackages.${system}.runCommand "storage-bootstrap-config" { } "touch $out";
+  storage-nfs-stage-config =
+    let
+      cfg = self.nixosConfigurations.nfs-stage-k8s-storage-1.config;
+      lib = nixpkgs.lib;
+      workers = [ vars.hosts.k8s-worker-1.ip4 vars.hosts.k8s-worker-2.ip4 ];
+      exportOptions = "rw,sync,root_squash,no_subtree_check,fsid=0,mountpoint";
+      rule = source: "iptables -A nixos-fw -i ens3 -s ${source} -p tcp --dport 2049 -j nixos-fw-accept";
+    in
+    assert cfg.services.nfs.server.enable;
+    assert cfg.services.nfs.server.hostName == "10.1.1.123";
+    assert lib.hasInfix "vers3 = n" cfg.services.nfs.server.extraNfsdConfig;
+    assert lib.hasInfix "vers4 = y" cfg.services.nfs.server.extraNfsdConfig;
+    assert lib.all (source: lib.hasInfix "${source}(${exportOptions})" cfg.services.nfs.server.exports) workers;
+    assert lib.elem "srv-k8s\\x2dshared.mount" cfg.systemd.services.nfs-server.bindsTo;
+    assert lib.elem "srv-k8s\\x2dshared.mount" cfg.systemd.services.nfs-server.after;
+    assert cfg.systemd.services.nfs-server.unitConfig.RequiresMountsFor == "/srv/k8s-shared";
+    assert !(lib.elem 2049 cfg.networking.firewall.allowedTCPPorts);
+    assert lib.all (source: lib.hasInfix (rule source) cfg.networking.firewall.extraCommands) workers;
+    nixpkgs.legacyPackages.${system}.runCommand "storage-nfs-stage-config" { } "touch $out";
   load-balancer-config =
     let
       cfg = (mkLoadBalancer {

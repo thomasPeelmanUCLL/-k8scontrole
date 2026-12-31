@@ -76,6 +76,10 @@
               ./modules/storage/bootstrap.nix
             ];
           };
+          nfs-stage-k8s-storage-1 =
+            self.nixosConfigurations.k8s-storage-1.extendModules {
+              modules = [ ./modules/storage/nfs-stage.nix ];
+            };
         }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);
