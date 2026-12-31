@@ -44,6 +44,7 @@
     assert lib.elem "srv-k8s\\x2dshared.mount" cfg.systemd.services.nfs-server.bindsTo;
     assert lib.elem "srv-k8s\\x2dshared.mount" cfg.systemd.services.nfs-server.after;
     assert cfg.systemd.services.nfs-server.unitConfig.RequiresMountsFor == "/srv/k8s-shared";
+    assert lib.elem "nfs-server.service" cfg.systemd.services.nfsdcld.partOf;
     assert !(lib.elem 2049 cfg.networking.firewall.allowedTCPPorts);
     assert lib.all (source: lib.hasInfix (rule source) cfg.networking.firewall.extraCommands) workers;
     nixpkgs.legacyPackages.${system}.runCommand "storage-nfs-stage-config" { } "touch $out";
@@ -75,10 +76,13 @@
         machine.succeed("mountpoint -q /srv/k8s-shared; exportfs -v | grep -F /srv/k8s-shared")
         machine.succeed(r"systemctl stop 'srv-k8s\x2dshared.mount'")
         machine.wait_until_succeeds("! systemctl is-active --quiet nfs-server.service")
+        machine.wait_until_succeeds("! systemctl is-active --quiet nfsdcld.service")
         machine.fail("mountpoint -q /srv/k8s-shared")
         machine.succeed("systemctl start nfs-server.service")
         machine.wait_for_unit("nfs-server.service")
+        machine.wait_for_unit("nfsdcld.service")
         machine.succeed("mountpoint -q /srv/k8s-shared")
+        machine.wait_until_succeeds("test \"$(journalctl -k -o cat | grep -c 'Using nfsdcld client tracking operations')\" -ge 2")
       '';
     };
   load-balancer-config =

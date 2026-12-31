@@ -40,14 +40,18 @@ recovery remain to be established.
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
 TCP 2049 firewall rule. Its configuration checks and system build passed on
-control-1; it has not been deployed. Its export uses
-the NFS `mountpoint` option and its server service is bound to the data mount;
-these safeguards and the missing-disk, unmount and reload behavior still need
-runtime testing. An isolated VM test is prepared for the missing-mount and
-stop paths but has not yet been run. After the disk returns, server recovery
-may require an operator restart. NFS client utilities, access, ownership and writable
-application directories are not yet configured or tested. Source addresses
-and `root_squash` do not isolate untrusted workloads: clients can assert
+control-1; it has not been deployed. Its export uses the NFS `mountpoint`
+option and its server service is bound to the data mount. On 2026-12-31, an
+isolated VM test of the initial configuration passed for startup with a
+missing simulated disk, stopping the mount, and restarting with the simulated
+disk available. It did not test real disk loss, export reloads or client I/O.
+The test logged repeated `nfsdcld` broken-pipe messages and the restarted
+server fell back to legacy client tracking. A subsequent change links the
+tracking daemon's lifecycle to the server; this change has not been tested.
+After the disk returns, server recovery may require an operator restart. NFS
+client utilities, access, ownership and writable application directories are
+not yet configured or tested. Source addresses and `root_squash` do not
+isolate untrusted workloads: clients can assert
 non-root UIDs, and NFS is not encrypted by this configuration. The single
 storage VM is a failure point, not a backup.
 

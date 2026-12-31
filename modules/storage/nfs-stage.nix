@@ -28,6 +28,7 @@ in
     after = [ mountUnit ];
     unitConfig.RequiresMountsFor = "/srv/k8s-shared";
   };
+  systemd.services.nfsdcld.partOf = [ "nfs-server.service" ];
 
   networking.firewall.extraCommands = lib.mkAfter (lib.concatMapStringsSep "\n" (source: ''
     iptables -A nixos-fw -i ens3 -s ${source} -p tcp --dport 2049 -j nixos-fw-accept
