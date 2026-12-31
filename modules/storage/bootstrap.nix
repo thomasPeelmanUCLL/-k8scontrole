@@ -19,7 +19,10 @@
   users.users.tom = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = [ (import ../system/tom-ssh-key.nix) ];
+    openssh.authorizedKeys.keys = [
+      (import ../system/tom-ssh-key.nix)
+      (import ./control1-ssh-key.nix)
+    ];
   };
   security.sudo.wheelNeedsPassword = false;
 

@@ -18,7 +18,10 @@
     assert cfg.services.openssh.enable && !cfg.services.openssh.openFirewall;
     assert !cfg.services.openssh.settings.PasswordAuthentication;
     assert cfg.services.openssh.settings.PermitRootLogin == "no";
-    assert cfg.users.users.tom.openssh.authorizedKeys.keys == control.users.users.tom.openssh.authorizedKeys.keys;
+    assert lib.all (key: lib.elem key cfg.users.users.tom.openssh.authorizedKeys.keys)
+      control.users.users.tom.openssh.authorizedKeys.keys;
+    assert lib.elem (import ../../modules/storage/control1-ssh-key.nix)
+      cfg.users.users.tom.openssh.authorizedKeys.keys;
     assert !cfg.services.nfs.server.enable;
     nixpkgs.legacyPackages.${system}.runCommand "storage-bootstrap-config" { } "touch $out";
   load-balancer-config =
