@@ -320,10 +320,12 @@
         (lib.splitString "\n" baseline.networking.firewall.extraCommands);
       configFile = pkgs.writeText "api-ipv6-stage-haproxy.cfg" staged.services.haproxy.config;
     in
+    assert vars.apiEndpoint.port == 6443;
     assert !baseline.k8scontrole.apiIpv6Proxy;
     assert staged.k8scontrole.apiIpv6Proxy;
     assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
-    assert lib.hasInfix "bind [${lb.ip6}]:31644 v6only\n  default_backend control_planes"
+    assert lib.hasInfix "bind ${lb.ip4}:6443" baseline.services.haproxy.config;
+    assert lib.hasInfix "bind [${lb.ip6}]:${toString vars.apiEndpoint.port} v6only\n  default_backend control_planes"
       staged.services.haproxy.config;
     assert staged.services.frr.config == baseline.services.frr.config;
     assert staged.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
@@ -345,18 +347,18 @@
         export API_TEST_CAPTURE="$TMPDIR/captured"
         sourceFile="$TMPDIR/source"
         script=${../../modules/router/api-ipv6-firewall.sh}
-        if bash "$script" ens3 2001:db8::2 "$sourceFile"; then exit 1; fi
+        if bash "$script" ens3 2001:db8::2 ${toString vars.apiEndpoint.port} "$sourceFile"; then exit 1; fi
         test ! -e "$API_TEST_CAPTURE"
         printf '%s\n' '::/0' > "$sourceFile"
-        if bash "$script" ens3 2001:db8::2 "$sourceFile"; then exit 1; fi
+        if bash "$script" ens3 2001:db8::2 ${toString vars.apiEndpoint.port} "$sourceFile"; then exit 1; fi
         test ! -e "$API_TEST_CAPTURE"
         printf '%s\n' '2001:db8::1' > "$sourceFile"
-        bash "$script" ens3 2001:db8::2 "$sourceFile"
+        bash "$script" ens3 2001:db8::2 ${toString vars.apiEndpoint.port} "$sourceFile"
         printf '%s\n' -A nixos-fw -i ens3 -s 2001:db8::1/128 \
-          -d 2001:db8::2 -p tcp --dport 31644 -j nixos-fw-accept > "$TMPDIR/expected"
+          -d 2001:db8::2 -p tcp --dport ${toString vars.apiEndpoint.port} -j nixos-fw-accept > "$TMPDIR/expected"
         cmp "$TMPDIR/expected" "$API_TEST_CAPTURE"
         export API_TEST_FAIL=1
-        if bash "$script" ens3 2001:db8::2 "$sourceFile"; then exit 1; fi
+        if bash "$script" ens3 2001:db8::2 ${toString vars.apiEndpoint.port} "$sourceFile"; then exit 1; fi
         touch "$out"
       '';
   ingress-gateway-migration-config =

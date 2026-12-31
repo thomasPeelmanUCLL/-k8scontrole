@@ -100,7 +100,7 @@ in
     '' + lib.optionalString config.k8scontrole.apiIpv6Proxy ''
 
       frontend kubernetes_api_ipv6
-        bind [${host.ip6}]:31644 v6only
+        bind [${host.ip6}]:${toString vars.apiEndpoint.port} v6only
         default_backend control_planes
     '';
   };
@@ -179,6 +179,7 @@ in
   '' + lib.optionalString config.k8scontrole.apiIpv6Proxy ''
     ${pkgs.bash}/bin/bash ${./api-ipv6-firewall.sh} \
       ${lib.escapeShellArg iface} ${lib.escapeShellArg host.ip6} \
+      ${toString vars.apiEndpoint.port} \
       /var/lib/k8scontrole/api-ipv6-source || \
       echo "Failed to add the source-restricted IPv6 API firewall rule" >&2
   '';

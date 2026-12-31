@@ -43,7 +43,8 @@ A later temporary retry served six local HTTP 200 responses and restored the
 baseline; a concurrent load-balanced API monitor passed 90 samples.
 
 An opt-in `api-ipv6-stage-k8s-lb-1` target prepares an IPv6 TCP frontend on
-the load balancer's port 31644, forwarding to the existing API backends. It
+the load balancer's port 6443, forwarding to the existing API backends. It
+binds IPv6 only, alongside the existing IPv4 API frontend on port 6443, and
 retains the configured BGP and IPv6 Gateway HTTP/HTTPS frontends. Its host
 firewall rule reads one IPv6 address from the root-managed local file
 `/var/lib/k8scontrole/api-ipv6-source` and allows only that address as a
