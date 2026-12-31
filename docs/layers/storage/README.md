@@ -33,16 +33,18 @@ volume on the storage VM. The repository prepares a UUID-based mount at
 mounted as ext4. The mount is configured `nofail` so the VM can boot without
 the disk; that failure scenario has not been tested. The operator also
 formatted a separate 20 GiB ext4 disk on worker-1 for Prometheus, with UUID
-`9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac`. Its persistent mount and Kubernetes
-volume are not yet deployed. An opt-in
+`9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac`. The operator activated its mount
+temporarily and then persistently; the running system and boot profile
+matched, and the expected ext4 UUID was mounted at `/srv/prometheus`.
+Kubernetes volume configuration is not yet deployed. An opt-in
 `prometheus-storage-stage-k8s-worker-1` target prepares a `nofail` mount at
-`/srv/prometheus` while retaining the worker's NFS client stage; it has not
-been built or activated. A future local PV should use a data directory created
-only on the mounted disk, not the mount point itself, so a missing disk does
-not silently redirect writes to the boot filesystem. This protection and
-missing-disk behavior must be tested. Prometheus local TSDB storage must not
-use NFS; disk sizing, backups, access controls and recovery remain to be
-established.
+`/srv/prometheus` while retaining the worker's NFS client stage; its focused
+checks and system build passed on control-1. A future local PV should use a
+data directory created only on the mounted disk, not the mount point itself,
+to help prevent writes being redirected to the boot filesystem if the disk is
+missing. This protection and missing-disk behavior must be tested. Prometheus
+local TSDB storage must not use NFS; disk sizing, backups, access controls and
+recovery remain to be established.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
@@ -70,8 +72,7 @@ both the firewall and export access list. Both real workers subsequently
 mounted the share read-only using a temporarily fetched NFS utility and
 unmounted it afterward. In a separate test, each worker wrote a marker and
 read the other worker's marker after remounting. The operator removed the
-test markers and directories. The utilities are not yet configured
-persistently for kubelet. Opt-in `nfs-client-stage-k8s-worker-1` and
+test markers and directories. Opt-in `nfs-client-stage-k8s-worker-1` and
 `nfs-client-stage-k8s-worker-2` targets prepare NixOS NFS client support
 without changing the existing worker targets. Their system builds and focused
 configuration checks passed on control-1. The operator temporarily activated
