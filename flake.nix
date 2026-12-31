@@ -36,6 +36,9 @@
         specialArgs = { inherit vars; name = lb.name; host = lb; };
         modules = [ ./modules/system/base.nix ./modules/router/load-balancer.nix hardware ];
       };
+      mkNfsWorker = name: self.nixosConfigurations.${name}.extendModules {
+        modules = [ { boot.supportedFilesystems = [ "nfs" ]; } ];
+      };
       mkActiveHost = name: host:
         (mkHost name host).extendModules {
           modules = [
@@ -80,6 +83,8 @@
             self.nixosConfigurations.k8s-storage-1.extendModules {
               modules = [ ./modules/storage/nfs-stage.nix ];
             };
+          nfs-client-stage-k8s-worker-1 = mkNfsWorker "k8s-worker-1";
+          nfs-client-stage-k8s-worker-2 = mkNfsWorker "k8s-worker-2";
         }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = mkLoadBalancer (hw lb.name);

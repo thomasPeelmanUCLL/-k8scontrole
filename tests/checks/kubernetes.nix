@@ -1,6 +1,26 @@
 { self, nixpkgs, system, vars, flakeHosts, lb, mkHost, mkActiveHost, mkLoadBalancer }:
 
 {
+  nfs-client-stage-workers =
+    let
+      lib = nixpkgs.lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+      validNode = name:
+        let
+          baseline = self.nixosConfigurations.${name}.config;
+          target = self.nixosConfigurations."nfs-client-stage-${name}".config;
+        in
+        !(baseline.boot.supportedFilesystems.nfs or false)
+        && (target.boot.supportedFilesystems.nfs or false)
+        && lib.any (package: package.name == pkgs.nfs-utils.name) target.system.fsPackages
+        && target.services.kubernetes.kubelet.nodeIp == baseline.services.kubernetes.kubelet.nodeIp
+        && target.services.kubernetes.kubelet.kubeconfig.server == baseline.services.kubernetes.kubelet.kubeconfig.server
+        && target.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands
+        && target.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts
+        && target.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
+    in
+    assert lib.all validNode [ "k8s-worker-1" "k8s-worker-2" ];
+    pkgs.runCommand "nfs-client-stage-workers" { } "touch $out";
   kube-proxy-free-workers =
     let
       lib = nixpkgs.lib;

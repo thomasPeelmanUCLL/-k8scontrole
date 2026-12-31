@@ -40,8 +40,13 @@ recovery remain to be established.
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
 TCP 2049 firewall rule. Its configuration checks and system build passed on
-control-1; it has not been deployed. Its export uses the NFS `mountpoint`
-option and its server service is bound to the data mount. On 2026-12-31, an
+control-1. On 2026-12-31 the operator temporarily activated the target; this
+did not change the boot generation. The server was active with the expected
+disk mounted, NFSv3 disabled and NFSv4.1 and 4.2 enabled. Its export and host
+firewall listed the two worker addresses; a TCP connection attempt from
+control-1 timed out. These checks do not prove complete access isolation.
+The export uses the NFS `mountpoint` option and its server service is bound
+to the data mount. On 2026-12-31, an
 isolated VM test of the initial configuration passed for startup with a
 missing simulated disk, stopping the mount, and restarting with the simulated
 disk available. It did not test real disk loss, export reloads or client I/O.
@@ -50,7 +55,20 @@ server fell back to legacy client tracking. A subsequent change links the
 tracking daemon's lifecycle to the server. With that change the VM test
 passed and reported `nfsdcld` tracking on both starts. It also logged
 `nfsdctl: Error: Invalid argument`; the service started, but the cause is
-unverified. Real client I/O and recovery remain untested.
+unverified. The same warning appeared on the storage VM. An extended isolated
+test passed NFSv4 writes from simulated
+worker addresses, root squashing, and denial of a simulated non-worker by
+both the firewall and export access list. Both real workers subsequently
+mounted the share read-only using a temporarily fetched NFS utility and
+unmounted it afterward. In a separate test, each worker wrote a marker and
+read the other worker's marker after remounting. The operator removed the
+test markers and directories. The utilities are not yet configured
+persistently for kubelet. Opt-in `nfs-client-stage-k8s-worker-1` and
+`nfs-client-stage-k8s-worker-2` targets prepare NixOS NFS client support
+without changing the existing worker targets; these stages have not been
+built or deployed. NixOS NFS support also enables `rpcbind`; the existing
+host firewall remains in place. Persistence across reboot, disk loss and
+recovery remain untested.
 After the disk returns, server recovery may require an operator restart. NFS
 client utilities, access, ownership and writable application directories are
 not yet configured or tested. Source addresses and `root_squash` do not
