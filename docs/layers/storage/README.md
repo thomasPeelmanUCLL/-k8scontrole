@@ -39,12 +39,13 @@ matched, and the expected ext4 UUID was mounted at `/srv/prometheus`.
 Kubernetes volume configuration is not yet deployed. An opt-in
 `prometheus-storage-stage-k8s-worker-1` target prepares a `nofail` mount at
 `/srv/prometheus` while retaining the worker's NFS client stage; its focused
-checks and system build passed on control-1. A future local PV should use a
-data directory created only on the mounted disk, not the mount point itself,
-to help prevent writes being redirected to the boot filesystem if the disk is
-missing. This protection and missing-disk behavior must be tested. Prometheus
-local TSDB storage must not use NFS; disk sizing, backups, access controls and
-recovery remain to be established.
+checks and system build passed on control-1. The operator verified the mounted
+UUID and created `/srv/prometheus/data` on the disk for a future local PV.
+Using a directory created only on the mounted disk, rather than the mount
+point itself, can help prevent writes being redirected to the boot filesystem
+if the disk is missing. Real disk-loss and recovery behavior remains untested.
+Prometheus local TSDB storage must not use NFS; disk sizing, backups, access
+controls and recovery remain to be established.
 
 An opt-in [local-volume test fixture](../../../tests/prometheus-local-volume.yaml)
 uses a separate `pv-safety-test` path on worker-1, a dedicated namespace and a
@@ -55,6 +56,18 @@ became Ready and its marker was read from the expected ext4 disk. The operator
 then removed the test pod, PVC, PV, namespace, marker and directory. This
 simulates a missing path; it does not test real disk loss, boot-time recovery,
 or safety after a mount disappears.
+
+The unreferenced [monitoring infrastructure](../../../infrastructure/monitoring.yaml)
+and suspended [Helm release](../../../apps/monitoring.yaml) stage a local PV
+and kube-prometheus-stack 97.3.1. They are not included in Flux's active roots
+and have not been deployed. The PV is reserved for a single Prometheus claim
+on worker-1 and uses `Retain`; the chart uses ephemeral Grafana storage and an
+existing administrator Secret that must be provisioned separately. No Discord
+or other alert delivery is configured. ClusterIP services are not a network
+isolation boundary for other cluster workloads. Node-exporter mounts host
+filesystems read-only; its exposure and the chart's compatibility require
+live verification before use. The 15-day and 16 GiB retention settings are
+starting limits, not guarantees of disk usage: WAL and compaction need headroom.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
