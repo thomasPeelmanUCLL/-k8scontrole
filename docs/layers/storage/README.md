@@ -58,13 +58,15 @@ simulates a missing path; it does not test real disk loss, boot-time recovery,
 or safety after a mount disappears.
 
 The [monitoring infrastructure](../../../infrastructure/monitoring.yaml)
-stages a namespace, Helm repository and local PV in the infrastructure Flux
-root. Their live reconciliation has not yet been verified. The suspended
-[Helm release](../../../apps/monitoring.yaml) stages kube-prometheus-stack
-97.3.1 but is excluded from the applications Flux root and is not deployed.
-The PV is reserved for a single Prometheus claim on worker-1 and uses `Retain`;
-the chart uses ephemeral Grafana storage and an existing administrator Secret
-that must be provisioned separately. No Discord or other alert delivery is
+defines a namespace, Helm repository and local PV in the infrastructure Flux
+root. On 2026-12-31 Flux reported revision `d90089f` Ready, and the namespace,
+repository and available PV were observed. The PV is reserved for a single
+Prometheus claim on worker-1 and uses `Retain`. The operator separately created
+the Grafana administrator Secret; its required keys were observed, without
+recording their values in Git. Its backup and recovery remain to be established.
+The [Helm release](../../../apps/monitoring.yaml) stages kube-prometheus-stack
+97.3.1 in the applications Flux root but remains suspended and is not deployed.
+The chart uses ephemeral Grafana storage. No Discord or other alert delivery is
 configured. ClusterIP services are not a network isolation boundary for other
 cluster workloads. Node-exporter mounts host filesystems read-only; its
 exposure and the chart's compatibility require live verification before use.
