@@ -10,6 +10,10 @@
     in
     assert cfg.networking.hostName == "k8s-storage-1";
     assert !cfg.networking.enableIPv6;
+    assert cfg.fileSystems."/srv/k8s-shared".device == "/dev/disk/by-uuid/ec7a36e8-8399-4b33-8366-d24a7da2b41f";
+    assert cfg.fileSystems."/srv/k8s-shared".fsType == "ext4";
+    assert cfg.fileSystems."/srv/k8s-shared".device != cfg.fileSystems."/".device;
+    assert lib.elem "nofail" cfg.fileSystems."/srv/k8s-shared".options;
     assert cfg.networking.firewall.enable;
     assert cfg.networking.firewall.backend == "iptables";
     assert !(lib.elem 22 cfg.networking.firewall.allowedTCPPorts);

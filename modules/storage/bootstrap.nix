@@ -16,6 +16,12 @@
     device = "/dev/sda";
   };
 
+  fileSystems."/srv/k8s-shared" = {
+    device = "/dev/disk/by-uuid/ec7a36e8-8399-4b33-8366-d24a7da2b41f";
+    fsType = "ext4";
+    options = [ "nofail" ];
+  };
+
   users.users.tom = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];

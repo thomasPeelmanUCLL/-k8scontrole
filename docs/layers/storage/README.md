@@ -20,16 +20,21 @@ target configures DHCP on `ens3`, key-only SSH from control-1 and the load
 balancer over IPv4, and no IPv6 or NFS service. Its check and system build
 passed on control-1. The operator installed it and observed after reboot that
 the VM used `10.1.1.123`, mounted its ext4 root, and had SSH, firewall and
-networkd active with the intended source-specific SSH rules. SSH login has
-not yet been verified. The operator reported reserving the IPv4 address in
-CloudStack. The repository also prepares a dedicated control-1 public key
-for storage access; it has not yet been deployed or verified.
+networkd active with the intended source-specific SSH rules. After deploying
+the dedicated control-1 public key, the operator connected as `tom` from
+control-1 and verified passwordless sudo. The operator reported reserving
+the IPv4 address in CloudStack.
 
 The operator selected a dedicated manually attached block volume for
 Prometheus on worker-1 and a separate shared-storage VM for compatible
-workloads. Neither data volume nor NFS is configured. Prometheus local TSDB
-storage must not use NFS; disk sizing, backups, access controls and recovery
-remain to be established.
+workloads. On 2026-12-31 the operator attached and formatted a new ext4
+volume on the storage VM. The repository prepares a UUID-based mount at
+`/srv/k8s-shared`; the mount is not yet deployed or verified. The Prometheus
+volume and NFS are not configured. The mount is configured `nofail` so the
+VM can boot without the disk. Before enabling NFS, its service must require
+the mount to prevent exporting the unmounted boot-disk directory. Prometheus
+local TSDB storage must not use NFS; disk sizing, backups, access controls and
+recovery remain to be established.
 
 ## Still to verify
 
