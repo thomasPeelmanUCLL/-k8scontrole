@@ -46,6 +46,14 @@ missing. This protection and missing-disk behavior must be tested. Prometheus
 local TSDB storage must not use NFS; disk sizing, backups, access controls and
 recovery remain to be established.
 
+An opt-in [local-volume test fixture](../../../tests/prometheus-local-volume.yaml)
+uses a separate `pv-safety-test` path on worker-1, a dedicated namespace and a
+retained local PV. It is not included in Flux reconciliation and has not been
+run. The planned test checks that an absent path prevents a pod from mounting,
+then creates the test directory only after verifying the mounted disk UUID and
+checks that the pod writes a marker. This simulates a missing path; it does not
+test real disk loss, boot-time recovery, or safety after a mount disappears.
+
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
 TCP 2049 firewall rule. Its configuration checks and system build passed on
