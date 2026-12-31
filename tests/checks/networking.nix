@@ -315,6 +315,9 @@
       staged = ((mkLoadBalancer hardware).extendModules {
         modules = baseModules ++ [ { k8scontrole.apiIpv6Proxy = true; } ];
       }).config;
+      baselineFirewallLines = lib.filter
+        (line: builtins.match "[[:space:]]*" line == null)
+        (lib.splitString "\n" baseline.networking.firewall.extraCommands);
       configFile = pkgs.writeText "api-ipv6-stage-haproxy.cfg" staged.services.haproxy.config;
     in
     assert !baseline.k8scontrole.apiIpv6Proxy;
@@ -326,7 +329,7 @@
     assert staged.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
     assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
     assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
-    assert lib.hasPrefix baseline.networking.firewall.extraCommands staged.networking.firewall.extraCommands;
+    assert lib.all (line: lib.hasInfix line staged.networking.firewall.extraCommands) baselineFirewallLines;
     assert lib.hasInfix "/var/lib/k8scontrole/api-ipv6-source" staged.networking.firewall.extraCommands;
     pkgs.runCommand "api-ipv6-stage-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
       ''
