@@ -294,6 +294,68 @@
       staged.networking.firewall.extraCommands;
     pkgs.runCommand "bgp-gateway-ipv6-https-test-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
       "haproxy -c -f ${configFile} && touch $out";
+  api-ipv6-stage-config =
+    let
+      lib = nixpkgs.lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+      hardware = {
+        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
+      };
+      baseModules = [
+        ../../modules/router/bgp-router-stage.nix
+        {
+          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+          k8scontrole.bgpGatewayRouting = true;
+          k8scontrole.gatewayVipHttpProxy = true;
+          k8scontrole.gatewayVipIpv6HttpTest = true;
+          k8scontrole.gatewayVipIpv6HttpsTest = true;
+        }
+      ];
+      baseline = ((mkLoadBalancer hardware).extendModules { modules = baseModules; }).config;
+      staged = ((mkLoadBalancer hardware).extendModules {
+        modules = baseModules ++ [ { k8scontrole.apiIpv6Proxy = true; } ];
+      }).config;
+      configFile = pkgs.writeText "api-ipv6-stage-haproxy.cfg" staged.services.haproxy.config;
+    in
+    assert !baseline.k8scontrole.apiIpv6Proxy;
+    assert staged.k8scontrole.apiIpv6Proxy;
+    assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
+    assert lib.hasInfix "bind [${lb.ip6}]:31644 v6only\n  default_backend control_planes"
+      staged.services.haproxy.config;
+    assert staged.services.frr.config == baseline.services.frr.config;
+    assert staged.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
+    assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
+    assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
+    assert lib.hasPrefix baseline.networking.firewall.extraCommands staged.networking.firewall.extraCommands;
+    assert lib.hasInfix "/var/lib/k8scontrole/api-ipv6-source" staged.networking.firewall.extraCommands;
+    pkgs.runCommand "api-ipv6-stage-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
+      ''
+        haproxy -c -f ${configFile}
+        mkdir "$TMPDIR/bin"
+        cat > "$TMPDIR/bin/ip6tables" <<'EOF'
+        #!/usr/bin/env bash
+        if [ "''${API_TEST_FAIL:-0}" = 1 ]; then exit 1; fi
+        printf '%s\n' "$@" > "$API_TEST_CAPTURE"
+        EOF
+        chmod +x "$TMPDIR/bin/ip6tables"
+        export PATH="$TMPDIR/bin:$PATH"
+        export API_TEST_CAPTURE="$TMPDIR/captured"
+        sourceFile="$TMPDIR/source"
+        script=${../../modules/router/api-ipv6-firewall.sh}
+        if bash "$script" ens3 2001:db8::2 "$sourceFile"; then exit 1; fi
+        test ! -e "$API_TEST_CAPTURE"
+        printf '%s\n' '::/0' > "$sourceFile"
+        if bash "$script" ens3 2001:db8::2 "$sourceFile"; then exit 1; fi
+        test ! -e "$API_TEST_CAPTURE"
+        printf '%s\n' '2001:db8::1' > "$sourceFile"
+        bash "$script" ens3 2001:db8::2 "$sourceFile"
+        printf '%s\n' -A nixos-fw -i ens3 -s 2001:db8::1/128 \
+          -d 2001:db8::2 -p tcp --dport 31644 -j nixos-fw-accept > "$TMPDIR/expected"
+        cmp "$TMPDIR/expected" "$API_TEST_CAPTURE"
+        export API_TEST_FAIL=1
+        if bash "$script" ens3 2001:db8::2 "$sourceFile"; then exit 1; fi
+        touch "$out"
+      '';
   ingress-gateway-migration-config =
     let
       lib = nixpkgs.lib;

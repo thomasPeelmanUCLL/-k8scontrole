@@ -42,6 +42,33 @@ These checks do not prove sustained health or determine the prior failure.
 A later temporary retry served six local HTTP 200 responses and restored the
 baseline; a concurrent load-balanced API monitor passed 90 samples.
 
+An opt-in `api-ipv6-stage-k8s-lb-1` target prepares an IPv6 TCP frontend on
+the load balancer's port 31644, forwarding to the existing API backends. It
+retains the configured BGP and IPv6 Gateway HTTP/HTTPS frontends. Its host
+firewall rule reads one IPv6 address from the root-managed local file
+`/var/lib/k8scontrole/api-ipv6-source` and allows only that address as a
+`/128`; a missing or invalid file produces an error and adds no rule. This is
+separate from ingress-nginx's HTTP NodePort 31644 on the Kubernetes nodes.
+The target is not deployed or validated live; existing firewall rules must
+also be checked rather than assumed to block it.
+
+Before any activation, verify the live HAProxy configuration and firewall,
+confirm CloudStack's IPv6 source restriction, and arrange an independent
+denied-source test. The operator reported
+that CloudStack supports such a rule, but enforcement has not been tested.
+Create the source file locally in a root-owned, non-world-writable directory;
+it must contain the actual client IPv6 address without a prefix and must not
+be committed. Changing the file requires reloading the firewall to replace
+the old rule; verify the effective rule and client source address afterward.
+Check the API servers' live certificates and maintain CA and hostname
+verification in the desktop kubeconfig; the load balancer's IPv6 address is
+not among the configured common API certificate SANs. On 2026-12-31 the
+operator observed that all three API certificates include `10.1.1.248` as an
+IP SAN; certificate trust and the proposed desktop connection remain
+unverified. Use an appropriately scoped identity, not an administrator
+kubeconfig. Recheck all frontends and prepare rollback before any NixOS
+switch.
+
 ## Configuration
 
 The planned OPNsense L2 network is not yet reflected in these configurations.

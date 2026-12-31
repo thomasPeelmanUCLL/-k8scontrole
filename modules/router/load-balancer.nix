@@ -24,6 +24,8 @@ in
     "the IPv6 HTTPS passthrough test proxy to the BGP Gateway address";
   options.k8scontrole.ingressGatewayMigrationDemo = lib.mkEnableOption
     "the separate IPv6 TCP entry for the Kubernetes migration demo proxy";
+  options.k8scontrole.apiIpv6Proxy = lib.mkEnableOption
+    "the staged IPv6 Kubernetes API proxy with a locally configured source address";
 
   config = {
   services.haproxy = {
@@ -95,6 +97,11 @@ in
         ${lib.concatStringsSep "\n  " (lib.mapAttrsToList
           (name: node: "server ${name} ${node.ip4}:31881 check")
           gatewayNodes)}
+    '' + lib.optionalString config.k8scontrole.apiIpv6Proxy ''
+
+      frontend kubernetes_api_ipv6
+        bind [${host.ip6}]:31644 v6only
+        default_backend control_planes
     '';
   };
 
@@ -169,6 +176,11 @@ in
     ip6tables -A nixos-fw -i ${iface} -d ${host.ip6} -p tcp --dport 443 -j nixos-fw-accept
   '' + lib.optionalString config.k8scontrole.ingressGatewayMigrationDemo ''
     ip6tables -A nixos-fw -i ${iface} -d ${host.ip6} -p tcp --dport 18081 -j nixos-fw-accept
+  '' + lib.optionalString config.k8scontrole.apiIpv6Proxy ''
+    ${pkgs.bash}/bin/bash ${./api-ipv6-firewall.sh} \
+      ${lib.escapeShellArg iface} ${lib.escapeShellArg host.ip6} \
+      /var/lib/k8scontrole/api-ipv6-source || \
+      echo "Failed to add the source-restricted IPv6 API firewall rule" >&2
   '';
   };
 }
