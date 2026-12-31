@@ -47,6 +47,40 @@
     assert !(lib.elem 2049 cfg.networking.firewall.allowedTCPPorts);
     assert lib.all (source: lib.hasInfix (rule source) cfg.networking.firewall.extraCommands) workers;
     nixpkgs.legacyPackages.${system}.runCommand "storage-nfs-stage-config" { } "touch $out";
+  storage-nfs-mount-runtime =
+    nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
+      name = "storage-nfs-mount-runtime";
+      nodes.machine = { pkgs, ... }: {
+        imports = [ ../../modules/storage/nfs-stage.nix ];
+        _module.args.vars = vars;
+        fileSystems."/srv/k8s-shared" = {
+          device = "/var/lib/nfs-test.img";
+          fsType = "ext4";
+          options = [ "loop" "nofail" "noauto" ];
+        };
+        networking.firewall.backend = "iptables";
+        environment.systemPackages = [ pkgs.e2fsprogs pkgs.nfs-utils pkgs.iproute2 ];
+        virtualisation.memorySize = 768;
+      };
+      testScript = ''
+        machine.start()
+        machine.wait_for_unit("multi-user.target")
+        machine.succeed("ip address add 10.1.1.123/32 dev lo")
+        machine.fail("mountpoint -q /srv/k8s-shared")
+        machine.fail("systemctl start nfs-server.service")
+        machine.fail("systemctl is-active --quiet nfs-server.service")
+        machine.succeed("exportfs -ra || true; ! exportfs -v | grep -F /srv/k8s-shared")
+
+        machine.succeed("truncate -s 64M /var/lib/nfs-test.img; mkfs.ext4 -F /var/lib/nfs-test.img")
+        machine.succeed("systemctl reset-failed; systemctl start nfs-server.service")
+        machine.wait_for_unit("nfs-server.service")
+        machine.succeed("mountpoint -q /srv/k8s-shared; exportfs -v | grep -F /srv/k8s-shared")
+        machine.succeed(r"systemctl stop 'srv-k8s\x2dshared.mount'")
+        machine.wait_until_succeeds("! systemctl is-active --quiet nfs-server.service")
+        machine.fail("mountpoint -q /srv/k8s-shared")
+        machine.succeed("exportfs -ra || true; ! exportfs -v | grep -F /srv/k8s-shared")
+      '';
+    };
   load-balancer-config =
     let
       cfg = (mkLoadBalancer {

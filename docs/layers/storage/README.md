@@ -39,11 +39,13 @@ recovery remain to be established.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
-TCP 2049 firewall rule. It has not been built or deployed. Its export uses
+TCP 2049 firewall rule. Its configuration checks and system build passed on
+control-1; it has not been deployed. Its export uses
 the NFS `mountpoint` option and its server service is bound to the data mount;
 these safeguards and the missing-disk, unmount and reload behavior still need
-runtime testing. After the disk returns, server recovery may require an
-operator restart. NFS client utilities, access, ownership and writable
+runtime testing. An isolated VM test is prepared for the missing-mount and
+stop paths but has not yet been run. After the disk returns, server recovery
+may require an operator restart. NFS client utilities, access, ownership and writable
 application directories are not yet configured or tested. Source addresses
 and `root_squash` do not isolate untrusted workloads: clients can assert
 non-root UIDs, and NFS is not encrypted by this configuration. The single
