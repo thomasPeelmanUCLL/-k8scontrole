@@ -85,9 +85,20 @@ firewall is a likely blocker but has not been changed. The chart's default
 kubelet scrape configuration skips TLS server verification and sends a bearer
 token. Control-1's serving certificate verified against the cluster CA by DNS
 name but not by IP; one unauthenticated metrics request returned HTTP 401.
-The repository prepares disabling kubelet scrapes until verified TLS and
-connectivity are configured; that change is not yet verified live. Kubelet
-and container metrics will be unavailable while these scrapes are disabled.
+On 2026-12-31 the first upgrade to disable kubelet scrapes failed during an
+etcd timeout. API readiness reported failing etcd checks; etcd logs showed
+multi-second read and apply delays and a slow disk sync. Control-1 reported
+high recent I/O pressure, but the cause of the stalls remains unverified.
+API readiness subsequently recovered without an etcd restart. After an
+approved reset and retry, Helm reported upgrade success, the kubelet
+ServiceMonitor was absent and Prometheus reported zero active kubelet targets
+and 15 of 15 remaining targets healthy. Kubelet and container metrics remain
+unavailable until verified TLS and connectivity are configured.
+Grafana's health endpoint reported its database healthy. On worker-1 the
+expected ext4 UUID remained mounted at `/srv/prometheus`, and the data
+directory contained `prometheus-db/wal` and `prometheus-db/chunks_head`,
+using 44 MiB at inspection. Persistence across pod replacement or reboot
+and restoration from backup remain untested.
 
 An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
