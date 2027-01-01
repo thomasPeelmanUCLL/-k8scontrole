@@ -7,7 +7,7 @@ spec:
   interval: 10m
   dependsOn:
     - name: gateway-api-crds
-  path: ./infrastructure
+  path: ./platform/reconciliation/infrastructure
   prune: true
   wait: true
   timeout: 10m

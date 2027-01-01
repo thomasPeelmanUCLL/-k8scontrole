@@ -287,7 +287,7 @@ in
     with open("${../../clusters/lab/infrastructure.yaml}") as file:
         infrastructure_parent = yaml.safe_load(file)
     assert apps_parent["spec"]["dependsOn"] == [{"name": "infrastructure"}]
-    assert infrastructure_parent["spec"]["path"] == "./infrastructure"
+    assert infrastructure_parent["spec"]["path"] == "./platform/reconciliation/infrastructure"
     assert infrastructure_parent["spec"]["prune"] is True
     assert infrastructure_parent["spec"]["sourceRef"] == {
         "kind": "GitRepository", "name": "flux-system"

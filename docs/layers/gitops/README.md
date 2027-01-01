@@ -22,12 +22,15 @@ a pruning Flux Kustomization can delete it from the cluster.
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
-- A component-oriented [platform](../../../platform/) layout and a parallel
-  [clusters/flux](../../../clusters/flux/) entry are prepared for migration.
-  Flux still uses the existing paths. The copies must render identically and
-  remain synchronized until separately approved path switches are verified.
-  Preserve each Flux Kustomization's identity, dependency order and inventory;
-  do not remove the old paths before the live switches and rollback checks.
+- On 2027-01-01 Flux applied revision `c42ef85` with a parallel
+  component-oriented [platform](../../../platform/) layout and
+  [clusters/flux](../../../clusters/flux/) entry; the live paths remained
+  unchanged. Local render comparisons found the five proposed resource sets
+  identical to their existing counterparts. A switch of the infrastructure
+  path alone is now prepared but not yet deployed. Keep the existing paths
+  available for rollback and verify Flux health and inventory before changing
+  any other path. The parallel copies must stay synchronized until the
+  separately approved path switches are verified.
 - The [Headlamp configuration](../../../apps/headlamp.yaml) grants
   `cluster-admin` to the shared `headlamp` ServiceAccount at the operator's
   request. On 2026-12-31 Flux applied revision `69364ba`, an impersonated
