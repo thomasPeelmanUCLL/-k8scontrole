@@ -248,6 +248,6 @@ the pod pools or CloudStack VM addresses. The planned
 OPNsense LAN and Service pools must not overlap each other or the existing
 node, pod or ClusterIP networks. Addressing and routing are not selected yet.
 
-See [Cilium values](../../../infrastructure/cilium/values.yaml),
+See [Cilium values](../../../platform/cilium/values.yaml),
 [cluster addresses](../../../cluster-vars.nix) and
-[CoreDNS](../../../infrastructure/coredns.yaml).
+[CoreDNS](../../../platform/coredns/coredns.yaml).

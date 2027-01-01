@@ -18,7 +18,7 @@ a pruning Flux Kustomization can delete it from the cluster.
   a later temporary retry returned HTTP 200 locally and restored the baseline.
   Its concurrent API monitor passed 90 samples; the earlier API readiness
   failure remains unexplained.
-- Flux's [cluster entry](../../../clusters/lab/flux-system/gotk-sync.yaml)
+- Flux's [cluster entry](../../../clusters/flux/flux-system/gotk-sync.yaml)
   points to the GitLab repository and the `feat/cilium-migration` branch.
 - Flux reconciles [infrastructure](../../../platform/reconciliation/infrastructure/kustomization.yaml)
   and then [applications](../../../platform/reconciliation/apps/kustomization.yaml).
@@ -41,16 +41,14 @@ a pruning Flux Kustomization can delete it from the cluster.
   switch `a77c840`; its three-item inventory fingerprint, Issuer,
   Certificate, Secret and ReferenceGrant UIDs, and certificate revision
   matched their baselines. Both Issuer and Certificate were Ready and
-  external IPv6 HTTPS returned HTTP 200. A Flux bootstrap path switch is
-  prepared but not yet deployed; the live entry remains `clusters/lab`.
-  Keep the existing paths available for rollback, and verify Flux health
-  and inventory after each switch. The parallel copies must stay synchronized
-  until the separately approved switches are verified.
-  For bootstrap rollback, restore the old path in both sync manifests and
-  wait until the Git source has fetched that revision. If Flux cannot build
-  the new entry path, an authorized operator may then need to restore the
-  live `flux-system` Kustomization path to `./clusters/lab` manually.
-- The [Headlamp configuration](../../../apps/headlamp.yaml) grants
+  external IPv6 HTTPS returned HTTP 200. Flux applied bootstrap switch
+  `01273eb`; its UID and 41-item inventory fingerprint were unchanged,
+  and its observed generation matched. All nine Kustomizations reported
+  Ready, and the five platform paths and bootstrap path were verified live.
+  Removal of the old parallel folders is prepared but not yet deployed.
+  After their removal, rolling back to an old path requires restoring the
+  corresponding files from Git before changing the live Kustomization path.
+- The [Headlamp configuration](../../../platform/headlamp/headlamp.yaml) grants
   `cluster-admin` to the shared `headlamp` ServiceAccount at the operator's
   request. On 2026-12-31 Flux applied revision `69364ba`, an impersonated
   port-forward authorization check succeeded, and the operator reported
@@ -92,12 +90,12 @@ a pruning Flux Kustomization can delete it from the cluster.
   been tested; it may recreate an empty OIDC Secret. Confirm the account UID,
   bindings, Helm health, Desktop access and web route after any rollback.
 - The repository groups platform-owned Shores Namespace, Ingress and
-  identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
+  identities under [platform/tenant-access/shores-of-ebaria](../../../platform/tenant-access/shores-of-ebaria/).
   They remain part of the same infrastructure Kustomization, separate from
   the tenant demo manifests. On 2026-12-26 Flux reconciled the directory move;
   the platform resources remained in its inventory, the Namespace, Ingress,
   Deployment and Service retained their UIDs, and the website returned HTTP 200.
-- The live [Shores of Ebaria Flux Kustomization](../../../apps/shores-of-ebaria-source.yaml)
+- The live [Shores of Ebaria Flux Kustomization](../../../platform/tenant-reconciliation/shores-of-ebaria/shores-of-ebaria-source.yaml)
   was switched from the app's GitHub `main` branch to the copied manifests
   under `tenants/shores-of-ebaria/k8s` in this repository on 2026-12-26.
   Flux reported Ready, the Deployment and Service retained their UIDs, and
@@ -111,7 +109,7 @@ a pruning Flux Kustomization can delete it from the cluster.
   generation and the website returned HTTP 200 in three samples. While
   pruning is disabled, resources removed from the app source remain in the
   cluster and need review before pruning is restored. The repository's
-  [Flux installation](../../../clusters/lab/flux-system/gotk-components.yaml)
+  [Flux installation](../../../clusters/flux/flux-system/gotk-components.yaml)
   binds `kustomize-controller` to `cluster-admin`; Kustomizations without a
   restricted reconciliation identity can therefore have cluster-wide effects.
   On 2026-12-26, selected live authorization checks confirmed that the

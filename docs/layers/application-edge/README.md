@@ -660,5 +660,5 @@ Nginx Proxy Manager remains the current HTTP/HTTPS edge. External TCP/UDP
 paths and public HTTPS for the Gateway remain unverified. Prove an existing
 Ingress migration has zero downtime with a continuous load test.
 
-See [Ingress NGINX](../../../infrastructure/ingress-nginx/helmrelease.yaml)
-and [application resources](../../../apps/kustomization.yaml).
+See [Ingress NGINX](../../../platform/ingress-nginx/helmrelease.yaml)
+and [application resources](../../../platform/reconciliation/apps/kustomization.yaml).

@@ -259,7 +259,7 @@ in
         output = subprocess.check_output(["kubectl", "kustomize", path], text=True)
         return list(yaml.safe_load_all(output))
 
-    resources = render("${../../infrastructure/platform-gateway}")
+    resources = render("${../../platform/gateway/configuration}")
     policy, = (r for r in resources if r["kind"] == "ValidatingAdmissionPolicy")
     binding, = (r for r in resources if r["kind"] == "ValidatingAdmissionPolicyBinding")
     assert policy["spec"]["failurePolicy"] == "Fail"
@@ -361,7 +361,7 @@ in
     import subprocess
     import yaml
 
-    with open("${../../clusters/lab/gateway-tls.yaml}") as file:
+    with open("${../../clusters/flux/gateway-tls.yaml}") as file:
         kustomization = yaml.safe_load(file)
     spec = kustomization["spec"]
     assert spec["suspend"] is False
@@ -376,7 +376,7 @@ in
         output = subprocess.check_output(["kubectl", "kustomize", path], text=True)
         return list(yaml.safe_load_all(output))
 
-    resources = render("${../../infrastructure/platform-gateway-tls}")
+    resources = render("${../../platform/gateway/tls-staging}")
     assert {resource["kind"] for resource in resources} == {"Issuer", "Certificate"}
     issuer, = (resource for resource in resources if resource["kind"] == "Issuer")
     certificate, = (
@@ -407,7 +407,7 @@ in
     )
     assert certificate["spec"]["dnsNames"] == route["spec"]["hostnames"]
     gateway, = (
-        resource for resource in render("${../../infrastructure/platform-gateway}")
+        resource for resource in render("${../../platform/gateway/configuration}")
         if resource["kind"] == "Gateway"
     )
     listener, = (
@@ -417,7 +417,7 @@ in
     namespaces = listener["allowedRoutes"]["namespaces"]
     assert namespaces["from"] == "Selector"
     tenant_namespace, = (
-        resource for resource in render("${../../infrastructure}")
+        resource for resource in render("${../../platform}/reconciliation/infrastructure")
         if resource["kind"] == "Namespace"
         and resource["metadata"]["name"] == certificate["metadata"]["namespace"]
     )
@@ -439,7 +439,7 @@ in
     import subprocess
     import yaml
 
-    with open("${../../clusters/lab/gateway-tls-production.yaml}") as file:
+    with open("${../../clusters/flux/gateway-tls-production.yaml}") as file:
         spec = yaml.safe_load(file)["spec"]
     assert spec["suspend"] is False
     assert spec["prune"] is False
@@ -456,8 +456,8 @@ in
     def render(path):
         return {resource["kind"]: resource for resource in render_all(path)}
 
-    production = render("${../../infrastructure/platform-gateway-tls-production}")
-    staging = render("${../../infrastructure/platform-gateway-tls}")
+    production = render("${../../platform/gateway/tls-production}")
+    staging = render("${../../platform/gateway/tls-staging}")
     assert set(production) == {"Issuer", "Certificate", "ReferenceGrant"}
     issuer = production["Issuer"]
     certificate = production["Certificate"]
@@ -488,7 +488,7 @@ in
             "name": certificate["spec"]["secretName"],
         }],
     }
-    gateway = render("${../../infrastructure/platform-gateway}")["Gateway"]
+    gateway = render("${../../platform/gateway/configuration}")["Gateway"]
     listener, = (
         item for item in gateway["spec"]["listeners"] if item["name"] == "https-shores"
     )

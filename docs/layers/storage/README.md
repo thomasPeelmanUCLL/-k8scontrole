@@ -57,14 +57,14 @@ then removed the test pod, PVC, PV, namespace, marker and directory. This
 simulates a missing path; it does not test real disk loss, boot-time recovery,
 or safety after a mount disappears.
 
-The [monitoring infrastructure](../../../infrastructure/monitoring.yaml)
+The [monitoring infrastructure](../../../platform/monitoring/infrastructure/monitoring.yaml)
 defines a namespace, Helm repository and local PV in the infrastructure Flux
 root. On 2026-12-31 Flux reported revision `d90089f` Ready, and the namespace,
 repository and available PV were observed. The PV is reserved for a single
 Prometheus claim on worker-1 and uses `Retain`. The operator separately created
 the Grafana administrator Secret; its required keys were observed, without
 recording their values in Git. Its backup and recovery remain to be established.
-The [Helm release](../../../apps/monitoring.yaml) stages kube-prometheus-stack
+The [Helm release](../../../platform/monitoring/release/monitoring.yaml) stages kube-prometheus-stack
 97.3.1 in the applications Flux root. On 2026-12-31 Flux reported revision
 `ac33b4c` Ready; the release was suspended and no monitoring pods were
 present. The chart uses ephemeral Grafana storage. No Discord or other alert

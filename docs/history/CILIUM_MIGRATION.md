@@ -381,9 +381,9 @@ kubectl get tiers.projectcalico.org -o yaml
 - [ ] Render all active and draft Kustomizations:
 
 ```sh
-kubectl kustomize infrastructure
-kubectl kustomize infrastructure/cilium
-kubectl kustomize infrastructure/cilium/node-config
+kubectl kustomize platform/reconciliation/infrastructure
+kubectl kustomize platform/cilium
+kubectl kustomize platform/cilium/node-config
 ```
 
 - [ ] Render the pinned Cilium chart and compare it with the checked-in values:
@@ -394,14 +394,14 @@ helm repo update cilium
 helm template cilium cilium/cilium \
   --version 1.20.5 \
   --namespace kube-system \
-  --values infrastructure/cilium/values.yaml
+  --values platform/cilium/values.yaml
 ```
 
 - [ ] Resolve the draft's difference from Cilium's documented migration
   setting `policyEnforcementMode: never`, and record explicit approval of the
   policy-enforcement tradeoff before using that setting.
 - [ ] Verify Cilium CRDs are applied before Cilium or the per-node config.
-- [ ] Do not enable the draft overlay in `infrastructure/kustomization.yaml`
+- [ ] Do not enable the draft overlay in `platform/reconciliation/infrastructure/kustomization.yaml`
   until all preceding gates pass.
 
 ### 6. Maintenance-window gate

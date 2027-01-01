@@ -516,7 +516,7 @@
               ["kubectl", "kustomize", path], text=True
           )))
 
-      cilium = render("${../../infrastructure/cilium}")
+      cilium = render("${../../platform/cilium}")
       lab = render("${../bgp-route-test}")
       peers = {
           obj["metadata"]["name"]: obj

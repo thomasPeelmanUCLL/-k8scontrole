@@ -16,7 +16,7 @@ in
     import yaml
 
     rendered = subprocess.check_output(
-        ["kubectl", "kustomize", "${../../apps}"], text=True
+        ["kubectl", "kustomize", "${../../platform}/reconciliation/apps"], text=True
     )
     resources = list(yaml.safe_load_all(rendered))
     kustomization, = (
@@ -125,7 +125,7 @@ in
             assert actual_application[kind] == yaml.safe_load(file)
 
     infrastructure = list(yaml.safe_load_all(subprocess.check_output(
-        ["kubectl", "kustomize", "${../../infrastructure}"], text=True
+        ["kubectl", "kustomize", "${../../platform}/reconciliation/infrastructure"], text=True
     )))
     platform_namespace, = (
         resource for resource in infrastructure
@@ -282,9 +282,9 @@ in
         and route_subject in resource.get("subjects", [])
     ] == [route_binding]
 
-    with open("${../../clusters/lab/apps.yaml}") as file:
+    with open("${../../clusters/flux/apps.yaml}") as file:
         apps_parent = yaml.safe_load(file)
-    with open("${../../clusters/lab/infrastructure.yaml}") as file:
+    with open("${../../clusters/flux/infrastructure.yaml}") as file:
         infrastructure_parent = yaml.safe_load(file)
     assert apps_parent["spec"]["dependsOn"] == [{"name": "infrastructure"}]
     assert apps_parent["spec"]["path"] == "./platform/reconciliation/apps"
@@ -358,54 +358,15 @@ in
     PY
     touch "$out"
   '';
-  parallel-platform-layout = pkgs.runCommand "parallel-platform-layout" {
-    nativeBuildInputs = [ pkgs.kubectl python ];
+  flux-platform-paths = pkgs.runCommand "flux-platform-paths" {
+    nativeBuildInputs = [ python ];
   } ''
     python - <<'PY'
     import pathlib
-    import subprocess
     import yaml
 
-    platform = pathlib.Path("${../../platform}")
-    pairs = [
-        ("${../../infrastructure}", platform / "reconciliation/infrastructure"),
-        ("${../../apps}", platform / "reconciliation/apps"),
-        ("${../../infrastructure/platform-gateway}", platform / "gateway/configuration"),
-        ("${../../infrastructure/platform-gateway-tls}", platform / "gateway/tls-staging"),
-        (
-            "${../../infrastructure/platform-gateway-tls-production}",
-            platform / "gateway/tls-production",
-        ),
-    ]
-
-    def render(path):
-        output = subprocess.check_output(
-            ["kubectl", "kustomize", str(path)], text=True
-        )
-        result = {}
-        for resource in yaml.safe_load_all(output):
-            metadata = resource["metadata"]
-            identity = (
-                resource["apiVersion"],
-                resource["kind"],
-                metadata.get("namespace", ""),
-                metadata["name"],
-            )
-            assert identity not in result, identity
-            result[identity] = resource
-        return result
-
-    for existing, proposed in pairs:
-        assert render(existing) == render(proposed), (existing, proposed)
-
-    existing = pathlib.Path("${../../clusters/lab}")
-    proposed = pathlib.Path("${../../clusters/flux}")
-    existing_files = {p.relative_to(existing) for p in existing.rglob("*") if p.is_file()}
-    proposed_files = {p.relative_to(proposed) for p in proposed.rglob("*") if p.is_file()}
-    assert existing_files == proposed_files
-    for path in existing_files:
-        assert (existing / path).read_bytes() == (proposed / path).read_bytes(), path
-    with (existing / "flux-system/gotk-sync.yaml").open() as file:
+    entry = pathlib.Path("${../../clusters/flux}")
+    with (entry / "flux-system/gotk-sync.yaml").open() as file:
         source, bootstrap = yaml.safe_load_all(file)
     assert source["kind"] == "GitRepository"
     assert bootstrap["kind"] == "Kustomization"
@@ -415,7 +376,7 @@ in
     assert bootstrap["spec"]["sourceRef"] == {
         "kind": "GitRepository", "name": "flux-system",
     }
-    with (existing / "gateway-api.yaml").open() as file:
+    with (entry / "gateway-api.yaml").open() as file:
         gateway, = (
             item for item in yaml.safe_load_all(file)
             if item["kind"] == "Kustomization"
@@ -433,7 +394,7 @@ in
     import yaml
 
     resources = list(yaml.safe_load_all(subprocess.check_output(
-        ["kubectl", "kustomize", "${../../apps}"], text=True
+        ["kubectl", "kustomize", "${../../platform}/reconciliation/apps"], text=True
     )))
     namespace, = (
         item for item in resources
@@ -525,7 +486,7 @@ in
     import yaml
 
     resources = list(yaml.safe_load_all(subprocess.check_output(
-        ["kubectl", "kustomize", "${../../apps}"], text=True
+        ["kubectl", "kustomize", "${../../platform}/reconciliation/apps"], text=True
     )))
     release, = (
         item for item in resources

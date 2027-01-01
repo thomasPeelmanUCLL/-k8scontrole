@@ -168,12 +168,12 @@ current GitLab-primary workflow and GitHub mirror satisfy that requirement.
   settings and each node's role and addresses.
 - [`modules/`](./modules/) groups NixOS settings into system, network,
   Kubernetes and router modules.
-- [`clusters/lab/`](./clusters/lab/) is the Flux entry point. Flux reconciles
-  `infrastructure/` first, then `apps/`. Both Flux Kustomizations enable
-  pruning, so removing a managed resource from Git can delete it from the
-  cluster.
-- The `shores-of-ebaria` application is sourced from its own public GitHub
-  repository, separately from this cluster repository.
+- [`clusters/flux/`](./clusters/flux/) is the Flux entry point. Flux reconciles
+  the infrastructure and apps stages under [`platform/`](./platform/) in
+  dependency order. Both Flux Kustomizations enable pruning, so removing a
+  managed resource from Git can delete it from the cluster.
+- The `shores-of-ebaria` application and route manifests are in
+  [`tenants/shores-of-ebaria/`](./tenants/shores-of-ebaria/).
 - Flux references a `flux-system` source credential, which is not defined in
   this repository and must be provisioned separately.
 
@@ -367,13 +367,13 @@ The Cilium configuration has not been validated as a clean-rebuild bootstrap.
 See [`CILIUM_MIGRATION.md`](./docs/history/CILIUM_MIGRATION.md) before changing the live cluster.
 
 The kubelet uses the `kube-dns` Service IP, and CoreDNS is managed by Flux
-under `infrastructure`. Bootstrap CoreDNS before Flux so the source controller
+under `platform/coredns`. Bootstrap CoreDNS before Flux so the source controller
 can resolve the Git repository hostname. Apply the same manifest that Flux
 will later reconcile:
 
 ```sh
 kubectl apply --server-side --force-conflicts \
-  --field-manager=kustomize-controller -f infrastructure/coredns.yaml
+  --field-manager=kustomize-controller -f platform/coredns/coredns.yaml
 kubectl rollout status deployment/coredns -n kube-system --timeout=180s
 ```
 
