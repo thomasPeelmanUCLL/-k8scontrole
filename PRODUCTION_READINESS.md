@@ -569,29 +569,34 @@ provider-specific behavior; validate before enabling.
 
 ### 10. Headlamp access model
 
-**Status:** deployed by Flux at revision `e435783` using chart `0.46.0`. The
-Helm values use the built-in read-only `view` ClusterRole and disable Helm
-operations and shared service-account authentication. A temporary Ingress for
+**Status:** the Headlamp server was observed deployed by Flux at revision
+`4c66060` using chart `0.46.0`. The chart's `view` binding is supplemented by
+a separate `cluster-admin` binding for the Headlamp ServiceAccount. Helm
+operations and shared service-account authentication are disabled in the
+chart. A temporary Ingress for
 `headlamp.iswleuven.be` is active. The operator reports that NPM has an Access
 List and HTTPS, DNS points to NPM, and TCP NodePort `31644` is restricted to
 NPM's private IP `10.1.1.3`.
 
-The current UI login uses the Headlamp service account's short-lived,
-read-only token. Metrics Server is not installed, so the `metrics.k8s.io` API
-and CPU/memory metrics in Headlamp are unavailable. On 2026-12-09, both
+Desktop uses a short-lived Headlamp ServiceAccount token with cluster-admin
+permissions; a newly requested 24-hour token worked on 2027-01-01. Tokens can
+read Secrets and perform cluster-wide administrative actions. On that date,
+`kubectl top nodes` reported the Metrics API unavailable, so Headlamp's
+CPU/memory usage should not be assumed to be accurate. On 2026-12-09, both
 kubelet serving certificates were verified against the cluster CA, with DNS
 SANs matching their node names. This confirms the current kubelet TLS chain
 works, but does not replace the planned managed PKI before production. When
 adding Metrics Server later, provide it the public cluster CA certificate,
 prefer node `Hostname` addresses, and keep kubelet TLS verification enabled.
-Headlamp will also need explicit read-only `get`/`list` access to the metrics
-API. For multiple users or administrative actions, use per-user Kubernetes
-credentials or OIDC so the API server enforces each user's RBAC. NPM proxies
+If Headlamp returns to read-only permissions, it will also need `get`/`list`
+access to the metrics API. For multiple users or administrative actions, use
+per-user Kubernetes credentials or OIDC so the API server enforces each user's
+RBAC. NPM proxies
 HTTP to worker `10.1.1.71:31644`, with its Access List enabled and TLS
 terminated at NPM. Do not rely on a Kubernetes token as a perimeter control or
-publish an unauthenticated administrative UI. To turn off the temporary route,
-remove the NPM proxy host and `apps/headlamp-ingress.yaml`, then push; Flux
-pruning removes the Ingress.
+publish an unauthenticated administrative UI. Local changes prepare removal of
+the server and Ingress; they have not yet been deployed. The NPM proxy host
+requires separate review and cleanup.
 
 On 2026-12-30 the operator reported the shipped Prometheus plugin 0.9.1 as
 loaded and a forbidden error when Headlamp listed CRDs as

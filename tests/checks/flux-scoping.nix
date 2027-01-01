@@ -390,21 +390,24 @@ in
     assert view_binding["subjects"] == [{
         "kind": "ServiceAccount", "name": "headlamp", "namespace": "headlamp",
     }]
-    release, = (
+    assert not [
         item for item in resources
         if item["kind"] == "HelmRelease"
         and item["metadata"]["name"] == "headlamp"
         and item["metadata"]["namespace"] == "headlamp"
+    ]
+    assert not [
+        item for item in resources
+        if item["kind"] == "Ingress"
+        and item["metadata"]["name"] == "headlamp"
+        and item["metadata"]["namespace"] == "headlamp"
+    ]
+    repository, = (
+        item for item in resources
+        if item["kind"] == "HelmRepository"
+        and item["metadata"]["name"] == "headlamp"
+        and item["metadata"]["namespace"] == "flux-system"
     )
-    values = release["spec"]["values"]
-    assert values["serviceAccount"]["annotations"] == {
-        "helm.sh/resource-policy": "keep",
-    }
-    assert values["clusterRoleBinding"] == {
-        "create": True,
-        "clusterRoleName": "view",
-        "annotations": {"helm.sh/resource-policy": "keep"},
-    }
     role, = (
         item for item in resources
         if item["kind"] == "ClusterRole"
