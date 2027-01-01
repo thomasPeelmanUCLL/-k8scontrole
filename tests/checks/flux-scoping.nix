@@ -357,6 +357,56 @@ in
     PY
     touch "$out"
   '';
+  parallel-platform-layout = pkgs.runCommand "parallel-platform-layout" {
+    nativeBuildInputs = [ pkgs.kubectl python ];
+  } ''
+    python - <<'PY'
+    import pathlib
+    import subprocess
+    import yaml
+
+    platform = pathlib.Path("${../../platform}")
+    pairs = [
+        ("${../../infrastructure}", platform / "reconciliation/infrastructure"),
+        ("${../../apps}", platform / "reconciliation/apps"),
+        ("${../../infrastructure/platform-gateway}", platform / "gateway/configuration"),
+        ("${../../infrastructure/platform-gateway-tls}", platform / "gateway/tls-staging"),
+        (
+            "${../../infrastructure/platform-gateway-tls-production}",
+            platform / "gateway/tls-production",
+        ),
+    ]
+
+    def render(path):
+        output = subprocess.check_output(
+            ["kubectl", "kustomize", str(path)], text=True
+        )
+        result = {}
+        for resource in yaml.safe_load_all(output):
+            metadata = resource["metadata"]
+            identity = (
+                resource["apiVersion"],
+                resource["kind"],
+                metadata.get("namespace", ""),
+                metadata["name"],
+            )
+            assert identity not in result, identity
+            result[identity] = resource
+        return result
+
+    for existing, proposed in pairs:
+        assert render(existing) == render(proposed), (existing, proposed)
+
+    existing = pathlib.Path("${../../clusters/lab}")
+    proposed = pathlib.Path("${../../clusters/flux}")
+    existing_files = {p.relative_to(existing) for p in existing.rglob("*") if p.is_file()}
+    proposed_files = {p.relative_to(proposed) for p in proposed.rglob("*") if p.is_file()}
+    assert existing_files == proposed_files
+    for path in existing_files:
+        assert (existing / path).read_bytes() == (proposed / path).read_bytes(), path
+    PY
+    touch "$out"
+  '';
   headlamp-crd-access = pkgs.runCommand "headlamp-crd-access" {
     nativeBuildInputs = [ pkgs.kubectl python ];
   } ''

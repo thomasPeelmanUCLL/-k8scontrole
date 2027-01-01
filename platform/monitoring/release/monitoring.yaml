@@ -1,0 +1,156 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: monitoring
+  namespace: monitoring
+spec:
+  suspend: false
+  interval: 30m
+  releaseName: monitoring
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: "97.3.1"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  values:
+    alertmanager:
+      enabled: false
+    grafana:
+      admin:
+        existingSecret: grafana-admin
+      persistence:
+        enabled: false
+      ingress:
+        enabled: false
+      service:
+        type: ClusterIP
+    kubeProxy:
+      enabled: false
+    kubelet:
+      serviceMonitor:
+        enabled: false
+    defaultRules:
+      rules:
+        kubeProxy: false
+    prometheus:
+      ingress:
+        enabled: false
+      service:
+        type: ClusterIP
+      additionalRulesForClusterRole:
+        - apiGroups: [""]
+          resources: ["nodes/proxy"]
+          verbs: ["get"]
+      prometheusSpec:
+        disableAlerting: true
+        replicas: 1
+        shards: 1
+        retention: 15d
+        retentionSize: 16GiB
+        additionalScrapeConfigs:
+          - job_name: kubelet-api-proxy
+            scheme: https
+            authorization:
+              credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+            tls_config:
+              ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            kubernetes_sd_configs:
+              - role: node
+            honor_labels: true
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: __metrics_path__
+                replacement: /api/v1/nodes/${1}/proxy/metrics
+              - target_label: __address__
+                replacement: kubernetes.default.svc:443
+              - target_label: job
+                replacement: kubelet
+              - target_label: metrics_path
+                replacement: /metrics
+          - job_name: kubelet-cadvisor-api-proxy
+            scheme: https
+            scrape_interval: 10s
+            honor_labels: true
+            honor_timestamps: true
+            track_timestamps_staleness: true
+            authorization:
+              credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+            tls_config:
+              ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            kubernetes_sd_configs:
+              - role: node
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: __metrics_path__
+                replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+              - target_label: __address__
+                replacement: kubernetes.default.svc:443
+              - target_label: job
+                replacement: kubelet
+              - target_label: metrics_path
+                replacement: /metrics/cadvisor
+            metric_relabel_configs:
+              - source_labels: [__name__]
+                action: drop
+                regex: 'container_cpu_(cfs_throttled_seconds_total|load_average_10s|system_seconds_total|user_seconds_total)'
+              - source_labels: [__name__]
+                action: drop
+                regex: 'container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)'
+              - source_labels: [__name__]
+                action: drop
+                regex: container_memory_mapped_file
+              - source_labels: [__name__]
+                action: drop
+                regex: 'container_(file_descriptors|tasks_state|threads_max)'
+              - source_labels: [__name__, scope]
+                action: drop
+                regex: 'container_memory_failures_total;hierarchy'
+              - source_labels: [__name__, interface]
+                action: drop
+                regex: 'container_network_.*;(cali|cilium|cni|lxc|nodelocaldns|tunl).*'
+              - source_labels: [__name__]
+                action: drop
+                regex: 'container_spec.*'
+              - source_labels: [id, pod]
+                action: drop
+                regex: '.+;'
+          - job_name: kubelet-probes-api-proxy
+            scheme: https
+            honor_labels: true
+            authorization:
+              credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+            tls_config:
+              ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            kubernetes_sd_configs:
+              - role: node
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: __metrics_path__
+                replacement: /api/v1/nodes/${1}/proxy/metrics/probes
+              - target_label: __address__
+                replacement: kubernetes.default.svc:443
+              - target_label: job
+                replacement: kubelet
+              - target_label: metrics_path
+                replacement: /metrics/probes
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: ""
+              accessModes:
+                - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 20Gi
+    prometheus-node-exporter:
+      hostNetwork: false
+      hostPID: false
