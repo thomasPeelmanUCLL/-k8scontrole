@@ -569,14 +569,11 @@ provider-specific behavior; validate before enabling.
 
 ### 10. Headlamp access model
 
-**Status:** the Headlamp server was observed deployed by Flux at revision
-`4c66060` using chart `0.46.0`. The chart's `view` binding is supplemented by
-a separate `cluster-admin` binding for the Headlamp ServiceAccount. Helm
-operations and shared service-account authentication are disabled in the
-chart. A temporary Ingress for
-`headlamp.iswleuven.be` is active. The operator reports that NPM has an Access
-List and HTTPS, DNS points to NPM, and TCP NodePort `31644` is restricted to
-NPM's private IP `10.1.1.3`.
+**Status:** on 2027-01-01 Flux applied revision `fac359d`, removing the
+in-cluster Headlamp server and Ingress. The ServiceAccount retained its UID,
+and its `view`, CRD-reader and `cluster-admin` bindings remained. The operator
+reported that Desktop and its Grafana port-forward still worked. The external
+NPM proxy and DNS were not checked or removed.
 
 Desktop uses a short-lived Headlamp ServiceAccount token with cluster-admin
 permissions; a newly requested 24-hour token worked on 2027-01-01. Tokens can
@@ -591,12 +588,11 @@ prefer node `Hostname` addresses, and keep kubelet TLS verification enabled.
 If Headlamp returns to read-only permissions, it will also need `get`/`list`
 access to the metrics API. For multiple users or administrative actions, use
 per-user Kubernetes credentials or OIDC so the API server enforces each user's
-RBAC. NPM proxies
-HTTP to worker `10.1.1.71:31644`, with its Access List enabled and TLS
-terminated at NPM. Do not rely on a Kubernetes token as a perimeter control or
-publish an unauthenticated administrative UI. Local changes prepare removal of
-the server and Ingress; they have not yet been deployed. The NPM proxy host
-requires separate review and cleanup.
+RBAC. NPM was previously reported to proxy HTTP to worker
+`10.1.1.71:31644`, with its Access List enabled and TLS terminated at NPM.
+Do not rely on a Kubernetes token as a perimeter control or publish an
+unauthenticated administrative UI. The NPM proxy host requires separate
+review and cleanup.
 
 On 2026-12-30 the operator reported the shipped Prometheus plugin 0.9.1 as
 loaded and a forbidden error when Headlamp listed CRDs as
@@ -608,8 +604,8 @@ or verified live; Flux's apps reconciliation can apply it after a push, so its
 status and effective access must then be checked.
 
 **Benefit:** convenient cluster inspection and operations.
-**Tradeoff:** a reachable dashboard expands the attack surface; service-account
-permissions and ingress/authentication must be designed before exposing it.
+**Tradeoff:** the Desktop token grants cluster-admin access; service-account
+permissions and authentication need tightening.
 
 ## Suggested order for production hardening
 

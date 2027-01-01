@@ -33,12 +33,12 @@ a pruning Flux Kustomization can delete it from the cluster.
   restrict this elevated access.
 - The operator requested removal of the in-cluster Headlamp server while
   retaining desktop access. By 2027-01-01 Flux had applied revision
-  `190dfe6` and Helm upgrade `headlamp.v2` had succeeded. The existing Helm-managed
-  ServiceAccount retained its UID, and both it and the chart's view binding
-  had Helm's `helm.sh/resource-policy: keep` annotation in their live metadata
-  and the stored release manifest. The operator reported Desktop access with
-  a newly created, 24-hour-requested ServiceAccount token. The kubeconfig
-  copied earlier was rejected by the API on Windows and is not a working
+  `190dfe6` and Helm upgrade `headlamp.v2` had succeeded. The existing
+  Helm-managed ServiceAccount retained its UID, and both it and the chart's
+  view binding had Helm's `helm.sh/resource-policy: keep` annotation in their
+  live metadata and the stored release manifest. The operator reported Desktop
+  access with a newly created, 24-hour-requested ServiceAccount token. The
+  kubeconfig copied earlier was rejected by the API on Windows and is not a working
   fallback; the token saved in Desktop was separate. Previously issued tokens
   were not revoked.
 - On 2027-01-01 Flux applied revision `4c66060` with the same ServiceAccount
@@ -49,20 +49,20 @@ a pruning Flux Kustomization can delete it from the cluster.
   their adoption: the apps Kustomization prunes removed resources and could
   delete the ServiceAccount. A rollback must retain those manifests, or
   first establish and verify a separate protection and ownership transition.
-- The repository now prepares removal of the Headlamp HelmRelease and web
-  Ingress; this change is not yet deployed. If approved and reconciled, Flux
-  should prune the Ingress and HelmRelease, and Helm should uninstall the
-  Deployment, Service, chart-owned `oidc` Secret and release history while
-  retaining the annotated account and view binding. The live `oidc` Secret
-  was observed to have no data keys. Keep the Namespace, account and all
-  bindings; the HelmRepository remains temporarily for rollback. The NPM
-  proxy and DNS are external to this removal and may need separate cleanup.
-  To restore the server, first wait for uninstall to finish, then restore the
-  previous HelmRelease and Ingress manifests without removing the retained
-  account or bindings. Reinstallation, including Helm re-adoption of the
-  retained objects, has not been tested; it may recreate an empty OIDC
-  Secret. Confirm the account UID, bindings, Helm health, Desktop access and
-  web route after any rollback. No server has yet been removed.
+- On 2027-01-01 Flux applied revision `fac359d`; the Headlamp HelmRelease,
+  Deployment, Service, Ingress, `oidc` Secret and Helm release Secrets were
+  absent. The `oidc` Secret had no data keys before removal. The Namespace
+  and ServiceAccount remained, the ServiceAccount UID was unchanged, and
+  the view, CRD and cluster-admin bindings still pointed to it. The operator
+  reported that Desktop and its Grafana port-forward still worked. Keep the
+  Namespace, account and all bindings; the HelmRepository remains configured
+  temporarily for rollback. The NPM proxy and DNS are external to this
+  removal and may need separate cleanup.
+  To restore the server, restore the previous HelmRelease and Ingress
+  manifests without removing the retained account or bindings.
+  Reinstallation, including Helm re-adoption of the retained objects, has not
+  been tested; it may recreate an empty OIDC Secret. Confirm the account UID,
+  bindings, Helm health, Desktop access and web route after any rollback.
 - The repository groups platform-owned Shores Namespace, Ingress and
   identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
   They remain part of the same infrastructure Kustomization, separate from

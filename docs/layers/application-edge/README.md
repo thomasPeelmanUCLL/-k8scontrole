@@ -16,9 +16,9 @@ Client -> CloudStack public entry -> Nginx Proxy Manager
 ```
 
 Nginx Proxy Manager is outside this repository. Ingress NGINX uses NodePorts
-`31644` for HTTP and `31079` for HTTPS. The existing Headlamp Ingress and
-application configuration are managed through Flux. Local changes prepare
-removal of the Headlamp Ingress and server; this has not yet been deployed.
+`31644` for HTTP and `31079` for HTTPS. On 2027-01-01 Flux applied the
+Headlamp server and Ingress removal; both were absent afterward. The external
+NPM proxy and DNS were not checked or removed as part of this change.
 
 On 2026-12-26, the Shores of Ebaria Ingress was excluded from its app Flux
 inventory with pruning disabled. The infrastructure Kustomization adopted the
