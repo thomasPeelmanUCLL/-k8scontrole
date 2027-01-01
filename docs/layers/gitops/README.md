@@ -37,11 +37,19 @@ a pruning Flux Kustomization can delete it from the cluster.
   baselines, Gateway conditions were Accepted and Programmed, and external
   IPv6 HTTPS returned HTTP 200. Flux applied staging TLS path switch
   `ddb1a9d`; its two-item inventory fingerprint matched the baseline, and
-  its Issuer and Certificate were Ready. A production TLS path switch is
-  now prepared but not yet deployed. Keep the existing paths available for
-  rollback, and verify Flux health and inventory after each switch. The
-  parallel copies must stay synchronized until the separately approved
-  switches are verified.
+  its Issuer and Certificate were Ready. Flux applied production TLS path
+  switch `a77c840`; its three-item inventory fingerprint, Issuer,
+  Certificate, Secret and ReferenceGrant UIDs, and certificate revision
+  matched their baselines. Both Issuer and Certificate were Ready and
+  external IPv6 HTTPS returned HTTP 200. A Flux bootstrap path switch is
+  prepared but not yet deployed; the live entry remains `clusters/lab`.
+  Keep the existing paths available for rollback, and verify Flux health
+  and inventory after each switch. The parallel copies must stay synchronized
+  until the separately approved switches are verified.
+  For bootstrap rollback, restore the old path in both sync manifests and
+  wait until the Git source has fetched that revision. If Flux cannot build
+  the new entry path, an authorized operator may then need to restore the
+  live `flux-system` Kustomization path to `./clusters/lab` manually.
 - The [Headlamp configuration](../../../apps/headlamp.yaml) grants
   `cluster-admin` to the shared `headlamp` ServiceAccount at the operator's
   request. On 2026-12-31 Flux applied revision `69364ba`, an impersonated

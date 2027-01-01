@@ -20,7 +20,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./clusters/lab
+  path: ./clusters/flux
   prune: true
   sourceRef:
     kind: GitRepository

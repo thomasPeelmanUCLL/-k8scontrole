@@ -405,6 +405,16 @@ in
     assert existing_files == proposed_files
     for path in existing_files:
         assert (existing / path).read_bytes() == (proposed / path).read_bytes(), path
+    with (existing / "flux-system/gotk-sync.yaml").open() as file:
+        source, bootstrap = yaml.safe_load_all(file)
+    assert source["kind"] == "GitRepository"
+    assert bootstrap["kind"] == "Kustomization"
+    assert bootstrap["metadata"]["name"] == "flux-system"
+    assert bootstrap["spec"]["path"] == "./clusters/flux"
+    assert bootstrap["spec"]["prune"] is True
+    assert bootstrap["spec"]["sourceRef"] == {
+        "kind": "GitRepository", "name": "flux-system",
+    }
     with (existing / "gateway-api.yaml").open() as file:
         gateway, = (
             item for item in yaml.safe_load_all(file)
