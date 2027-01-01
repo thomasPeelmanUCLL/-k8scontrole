@@ -7,7 +7,7 @@ spec:
   interval: 10m
   dependsOn:
     - name: infrastructure
-  path: ./apps
+  path: ./platform/reconciliation/apps
   prune: true
   sourceRef:
     kind: GitRepository

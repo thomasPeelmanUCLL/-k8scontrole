@@ -20,17 +20,20 @@ a pruning Flux Kustomization can delete it from the cluster.
   failure remains unexplained.
 - Flux's [cluster entry](../../../clusters/lab/flux-system/gotk-sync.yaml)
   points to the GitLab repository and the `feat/cilium-migration` branch.
-- Flux reconciles [infrastructure](../../../infrastructure/kustomization.yaml)
+- Flux reconciles [infrastructure](../../../platform/reconciliation/infrastructure/kustomization.yaml)
   and then [applications](../../../apps/kustomization.yaml).
 - On 2027-01-01 Flux applied revision `c42ef85` with a parallel
   component-oriented [platform](../../../platform/) layout and
   [clusters/flux](../../../clusters/flux/) entry; the live paths remained
   unchanged. Local render comparisons found the five proposed resource sets
-  identical to their existing counterparts. A switch of the infrastructure
-  path alone is now prepared but not yet deployed. Keep the existing paths
-  available for rollback and verify Flux health and inventory before changing
-  any other path. The parallel copies must stay synchronized until the
-  separately approved path switches are verified.
+  identical to their existing counterparts. Flux applied infrastructure path
+  switch `2c9c7e7`; its 34-item inventory fingerprint and website resource UIDs
+  matched their baselines. Cilium was ready on five nodes, ingress-nginx on
+  two replicas, and external IPv6 HTTPS returned HTTP 200. An applications
+  path switch is now prepared but not yet deployed. Keep the existing paths
+  available for rollback, and verify Flux health and inventory after each
+  switch. The parallel copies must stay synchronized until the separately
+  approved switches are verified.
 - The [Headlamp configuration](../../../apps/headlamp.yaml) grants
   `cluster-admin` to the shared `headlamp` ServiceAccount at the operator's
   request. On 2026-12-31 Flux applied revision `69364ba`, an impersonated
