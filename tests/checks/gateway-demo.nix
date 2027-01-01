@@ -443,7 +443,7 @@ in
         spec = yaml.safe_load(file)["spec"]
     assert spec["suspend"] is False
     assert spec["prune"] is False
-    assert spec["path"] == "./infrastructure/platform-gateway-tls-production"
+    assert spec["path"] == "./platform/gateway/tls-production"
     assert spec["sourceRef"] == {"kind": "GitRepository", "name": "flux-system"}
     assert spec["dependsOn"] == [
         {"name": "infrastructure"}, {"name": "platform-gateway"}

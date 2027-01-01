@@ -11,6 +11,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./infrastructure/platform-gateway-tls-production
+  path: ./platform/gateway/tls-production
   prune: false
   suspend: false
