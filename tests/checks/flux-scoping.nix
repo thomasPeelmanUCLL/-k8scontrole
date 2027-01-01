@@ -367,6 +367,29 @@ in
     resources = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../apps}"], text=True
     )))
+    namespace, = (
+        item for item in resources
+        if item["kind"] == "Namespace" and item["metadata"]["name"] == "headlamp"
+    )
+    account, = (
+        item for item in resources
+        if item["kind"] == "ServiceAccount"
+        and item["metadata"]["name"] == "headlamp"
+        and item["metadata"]["namespace"] == "headlamp"
+    )
+    assert account["metadata"]["annotations"]["helm.sh/resource-policy"] == "keep"
+    view_binding, = (
+        item for item in resources
+        if item["kind"] == "ClusterRoleBinding"
+        and item["metadata"]["name"] == "headlamp-admin"
+    )
+    assert view_binding["metadata"]["annotations"]["helm.sh/resource-policy"] == "keep"
+    assert view_binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "view",
+    }
+    assert view_binding["subjects"] == [{
+        "kind": "ServiceAccount", "name": "headlamp", "namespace": "headlamp",
+    }]
     release, = (
         item for item in resources
         if item["kind"] == "HelmRelease"

@@ -32,16 +32,27 @@ a pruning Flux Kustomization can delete it from the cluster.
   requires Flux reconciliation. Review Headlamp's existing access paths and
   restrict this elevated access.
 - The operator requested removal of the in-cluster Headlamp server while
-  retaining desktop access. The existing `headlamp` ServiceAccount was
-  observed to be Helm-managed. The local HelmRelease prepares Helm's
-  `helm.sh/resource-policy: keep` annotation on that account and the chart's
-  view binding as a first step; this is not yet deployed or verified live.
-  Do not remove the HelmRelease, namespace, credentials or bindings until
-  the annotated Helm release is deployed, the existing account UID and
-  desktop access are verified, and explicit Flux ownership and a rollback
-  are prepared. Token binding, expiration and other dependencies also need
-  verification. This preparation does not reduce the existing cluster-admin
-  permission or remove the server.
+  retaining desktop access. By 2027-01-01 Flux had applied revision
+  `190dfe6` and Helm upgrade `headlamp.v2` had succeeded. The existing Helm-managed
+  ServiceAccount retained its UID, and both it and the chart's view binding
+  had Helm's `helm.sh/resource-policy: keep` annotation in their live metadata
+  and the stored release manifest. The operator reported Desktop access with
+  a newly created, 24-hour-requested ServiceAccount token. The kubeconfig
+  copied earlier was rejected by the API on Windows and is not a working
+  fallback; the token saved in Desktop was separate. Previously issued tokens
+  were not revoked.
+- The repository now prepares Flux adoption of the same ServiceAccount and
+  view binding while keeping the HelmRelease and server. This adoption has
+  not yet been deployed or verified; Helm and Flux will temporarily manage
+  the same objects. After a separately approved deployment, verify the Flux
+  inventory, unchanged ServiceAccount UID, binding, Helm health and Desktop
+  access before proposing server removal. Keep the namespace, CRD and admin
+  bindings. Do not remove these new manifests or simply revert the adoption:
+  the apps Kustomization prunes removed resources and could delete the
+  ServiceAccount. A rollback must retain those manifests, or first establish
+  and verify a separate protection and ownership transition. Removing the
+  HelmRelease and web Ingress requires a later approved rollout and rollback
+  plan; Helm may also delete chart-owned Secrets. No server has been removed.
 - The repository groups platform-owned Shores Namespace, Ingress and
   identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
   They remain part of the same infrastructure Kustomization, separate from
