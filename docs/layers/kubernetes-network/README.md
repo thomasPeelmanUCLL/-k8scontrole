@@ -16,6 +16,12 @@ internal ClusterIP is different from a node's CloudStack address.
   masquerading before the upgrade. Helm reported the upgrade successful and
   all five pre-release agents reported OK, but comprehensive networking
   validation remains outstanding.
+- On 2027-01-01, the operator removed the leftover `tigera-operator`
+  namespace after listing its namespaced resources: only the default CA
+  ConfigMap, default ServiceAccount and an operator Lease last renewed on
+  2026-12-14 were found. The namespace was subsequently absent and the
+  Cilium DaemonSet reported 5/5 Ready. This does not verify all cluster
+  networking or rule out other Calico remnants.
 - Cilium uses a VXLAN overlay on UDP `8473` and allocates pod addresses from
   `10.245.0.0/16` and `fd73:7ab4:1c90:300::/56`.
 - [Cilium's firewall requirements](https://docs.cilium.io/en/v1.20/operations/system_requirements/#firewall-rules)

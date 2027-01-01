@@ -119,9 +119,37 @@ records. These tests did not uniquely establish backend identity or verify
 external TCP or UDP access at that time.
 An external Windows client also received an nginx HTTP 200 response through
 the public test port using the demo HTTP hostname. The live demo HTTPRoute
-references `gateway-demo-backend/web`, reports Accepted and ResolvedRefs at
-its current generation, and the live ReferenceGrant permits that reference.
+then referenced `gateway-demo-backend/web`, reported Accepted and ResolvedRefs
+at its current generation, and the ReferenceGrant permitted that reference.
 The response did not uniquely establish the backend identity.
+
+On 2027-01-01, the operator deleted the `gateway-demo` and
+`gateway-demo-backend` namespaces after inventorying their resources. Both
+namespaces were subsequently absent and the shared Gateway remained
+Programmed. The demo HTTP, TCP, UDP and cross-namespace ReferenceGrant
+resources must be recreated before repeating those demonstrations.
+
+To recreate the Gateway demo after cleanup, first verify the shared Gateway,
+its listeners, namespace selector, DNS and approved external traffic path.
+The demo is outside Flux and makes test endpoints reachable wherever its
+Gateway is exposed. With operator approval, from the repository root on
+control-1:
+
+```bash
+sudo kubectl apply -k tests/gateway-demo
+sudo kubectl -n gateway-demo-backend rollout status deployment/web --timeout=120s
+sudo kubectl -n gateway-demo-backend rollout status deployment/dns --timeout=120s
+sudo kubectl get httproutes,tcproutes,udproutes,referencegrants -A
+```
+
+Inspect the route parent conditions for the current generation, the backend
+EndpointSlices, and the ReferenceGrant before testing. The grant permits the
+HTTPRoute in `gateway-demo` to reference the `web` Service in
+`gateway-demo-backend`; Gateway listener selection is a separate permission.
+Test HTTP, TCP and UDP from the router and an approved external client.
+External TCP/UDP forwarding was temporary and must not be assumed active;
+any new forwarding or firewall changes need separate approval. This recreates
+the test resources, not the shared Gateway, production routes or certificates.
 
 The opt-in `bgp-gateway-protocol-test-k8s-lb-1` target prepares temporary
 IPv4 test proxies on the FRR VM: TCP `8080` to Gateway TCP `8080`, and UDP
@@ -386,6 +414,40 @@ The first request began at 22:52:13 UTC and the last at 23:02:13 UTC.
 This is zero observed failures for one sequential client, not proof of
 uninterrupted service for all users or that warmup caused the improvement.
 The warmup route and namespace-wide grant remained applied after the run.
+
+On 2027-01-01, the operator removed both migration HTTPRoutes, the migration
+Ingress, Deployment and Service, the old proxy Deployment, Service and
+ConfigMaps, and the `shores-migration-ingress` ReferenceGrant. The remaining
+Shores resource inventory contained the production website resources and
+default CA ConfigMap. The production route was Accepted and ResolvedRefs at
+its current generation after the test routes were removed, and an external
+IPv6 HTTPS request returned 200 after cleanup. The operator also removed the
+two local migration result CSVs; the summarized measurements above remain,
+but the raw files in that workspace are no longer available. Whether other
+copies or demo DNS records remain has not been checked.
+
+To recreate the migration demo after cleanup, verify that the
+`shores-of-ebaria` namespace, shared Gateway, ingress-nginx, DNS and intended
+external access are in place. The demo is separate from the production
+website but exposes an HTTP test hostname. With operator approval, from the
+repository root on control-1, create the demo application and Ingress:
+
+```bash
+sudo kubectl apply -f tests/ingress-gateway-migration/application.yaml \
+  -f tests/ingress-gateway-migration/ingress.yaml
+sudo kubectl -n shores-of-ebaria rollout status deployment/shores-migration-demo --timeout=120s
+```
+
+The base Kustomization also applies the direct Gateway route, so the two
+explicit files above are used when preparing the initial Ingress stage.
+After separate approval, apply the warmup and `routes/via-ingress`
+Kustomizations using the staged procedure below. The latter creates the broad
+`ingress-nginx` ReferenceGrant and routes the demo through ingress-nginx.
+Check route conditions and independently verify the intended external path
+before starting a load test; preserve its raw output. Switch only after
+approval. The older `proxy/base` resources were for an alternative test
+method and are not required for this procedure. This procedure leaves the
+production website, shared Gateway and certificates intact.
 
 For the staged repeat:
 
