@@ -94,6 +94,25 @@ approved reset and retry, Helm reported upgrade success, the kubelet
 ServiceMonitor was absent and Prometheus reported zero active kubelet targets
 and 15 of 15 remaining targets healthy. Kubelet and container metrics remain
 unavailable until verified TLS and connectivity are configured.
+On 2027-01-01, all five kubelet serving certificates verified against the
+cluster CA using their node hostnames from control-1. From the Prometheus pod
+on worker-1, worker-2's kubelet port timed out; its firewall received SYNs
+from worker-1's node address. A temporary worker-2 rule allowing that source
+made the connection succeed; after removal it timed out again. The operator
+confirmed that all three API servers could proxy health checks to all five
+kubelets, and an administrator retrieved cAdvisor metric metadata for every
+node through the API. Each API server reported a configured kubelet CA.
+Prometheus was denied the tested node proxy request. These checks do not prove
+Prometheus's API connection, all metric paths, or sustained scrape behavior.
+
+The local HelmRelease now prepares kubelet, cAdvisor and probe scrapes through
+the Kubernetes API instead of enabling the insecure direct ServiceMonitor.
+It grants Prometheus `get` on `nodes/proxy`, which is not metrics-only and can
+provide access to other kubelet APIs, potentially including command execution.
+Kubernetes RBAC cannot constrain this permission to the metrics paths. This
+change is not deployed or validated live. It can increase API-server traffic,
+Prometheus resource consumption and disk usage; monitor those during rollout.
+Separate approval is required before committing, pushing or deploying it.
 Grafana's health endpoint reported its database healthy. On worker-1 the
 expected ext4 UUID remained mounted at `/srv/prometheus`, and the data
 directory contained `prometheus-db/wal` and `prometheus-db/chunks_head`,

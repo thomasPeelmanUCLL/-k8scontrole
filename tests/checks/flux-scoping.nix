@@ -406,4 +406,61 @@ in
     PY
     touch "$out"
   '';
+  monitoring-kubelet-proxy = pkgs.runCommand "monitoring-kubelet-proxy" {
+    nativeBuildInputs = [ pkgs.kubectl pkgs.prometheus python ];
+  } ''
+    python - <<'PY'
+    import os
+    import pathlib
+    import subprocess
+    import yaml
+
+    resources = list(yaml.safe_load_all(subprocess.check_output(
+        ["kubectl", "kustomize", "${../../apps}"], text=True
+    )))
+    release, = (
+        item for item in resources
+        if item["kind"] == "HelmRelease"
+        and item["metadata"]["name"] == "monitoring"
+    )
+    values = release["spec"]["values"]
+    assert values["kubelet"]["serviceMonitor"]["enabled"] is False
+    prometheus = values["prometheus"]
+    assert prometheus["additionalRulesForClusterRole"] == [{
+        "apiGroups": [""], "resources": ["nodes/proxy"], "verbs": ["get"],
+    }]
+    scrapes = prometheus["prometheusSpec"]["additionalScrapeConfigs"]
+    paths = {
+        "kubelet-api-proxy": "/metrics",
+        "kubelet-cadvisor-api-proxy": "/metrics/cadvisor",
+        "kubelet-probes-api-proxy": "/metrics/probes",
+    }
+    assert len(scrapes) == len(paths)
+    for scrape in scrapes:
+        path = paths[scrape["job_name"]]
+        assert scrape["scheme"] == "https"
+        assert scrape["kubernetes_sd_configs"] == [{"role": "node"}]
+        assert scrape["authorization"]["credentials_file"] == (
+            "/var/run/secrets/kubernetes.io/serviceaccount/token"
+        )
+        assert scrape["tls_config"] == {
+            "ca_file": "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+        }
+        relabel = {item["target_label"]: item for item in scrape["relabel_configs"]}
+        assert relabel["instance"]["source_labels"] == ["__meta_kubernetes_node_name"]
+        assert relabel["__metrics_path__"]["source_labels"] == [
+            "__meta_kubernetes_node_name"
+        ]
+        assert relabel["__metrics_path__"]["replacement"].replace(
+            "$" + "{1}", "k8s-worker-2"
+        ) == "/api/v1/nodes/k8s-worker-2/proxy" + path
+        assert relabel["__address__"]["replacement"] == "kubernetes.default.svc:443"
+        assert relabel["job"]["replacement"] == "kubelet"
+        assert relabel["metrics_path"]["replacement"] == path
+    config = pathlib.Path(os.environ["TMPDIR"]) / "proxy-scrape.yaml"
+    config.write_text(yaml.safe_dump({"scrape_configs": scrapes}))
+    PY
+    promtool check config --syntax-only "$TMPDIR/proxy-scrape.yaml"
+    touch "$out"
+  '';
 }
