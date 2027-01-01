@@ -33,7 +33,7 @@ spec:
   interval: 10m
   dependsOn:
     - name: infrastructure
-  path: ./infrastructure/platform-gateway
+  path: ./platform/gateway/configuration
   prune: true
   sourceRef:
     kind: GitRepository

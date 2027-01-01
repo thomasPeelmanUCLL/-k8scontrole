@@ -405,6 +405,13 @@ in
     assert existing_files == proposed_files
     for path in existing_files:
         assert (existing / path).read_bytes() == (proposed / path).read_bytes(), path
+    with (existing / "gateway-api.yaml").open() as file:
+        gateway, = (
+            item for item in yaml.safe_load_all(file)
+            if item["kind"] == "Kustomization"
+            and item["metadata"]["name"] == "platform-gateway"
+        )
+    assert gateway["spec"]["path"] == "./platform/gateway/configuration"
     PY
     touch "$out"
   '';
