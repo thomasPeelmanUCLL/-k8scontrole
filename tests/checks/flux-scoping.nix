@@ -367,6 +367,21 @@ in
     resources = list(yaml.safe_load_all(subprocess.check_output(
         ["kubectl", "kustomize", "${../../apps}"], text=True
     )))
+    release, = (
+        item for item in resources
+        if item["kind"] == "HelmRelease"
+        and item["metadata"]["name"] == "headlamp"
+        and item["metadata"]["namespace"] == "headlamp"
+    )
+    values = release["spec"]["values"]
+    assert values["serviceAccount"]["annotations"] == {
+        "helm.sh/resource-policy": "keep",
+    }
+    assert values["clusterRoleBinding"] == {
+        "create": True,
+        "clusterRoleName": "view",
+        "annotations": {"helm.sh/resource-policy": "keep"},
+    }
     role, = (
         item for item in resources
         if item["kind"] == "ClusterRole"

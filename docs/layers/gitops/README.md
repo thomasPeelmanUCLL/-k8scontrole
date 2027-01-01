@@ -31,6 +31,17 @@ a pruning Flux Kustomization can delete it from the cluster.
   the existing read-only grants so it can be removed later; removing it
   requires Flux reconciliation. Review Headlamp's existing access paths and
   restrict this elevated access.
+- The operator requested removal of the in-cluster Headlamp server while
+  retaining desktop access. The existing `headlamp` ServiceAccount was
+  observed to be Helm-managed. The local HelmRelease prepares Helm's
+  `helm.sh/resource-policy: keep` annotation on that account and the chart's
+  view binding as a first step; this is not yet deployed or verified live.
+  Do not remove the HelmRelease, namespace, credentials or bindings until
+  the annotated Helm release is deployed, the existing account UID and
+  desktop access are verified, and explicit Flux ownership and a rollback
+  are prepared. Token binding, expiration and other dependencies also need
+  verification. This preparation does not reduce the existing cluster-admin
+  permission or remove the server.
 - The repository groups platform-owned Shores Namespace, Ingress and
   identities under [infrastructure/tenants/shores-of-ebaria](../../../infrastructure/tenants/shores-of-ebaria/).
   They remain part of the same infrastructure Kustomization, separate from

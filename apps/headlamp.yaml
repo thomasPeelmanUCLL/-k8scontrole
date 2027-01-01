@@ -32,9 +32,14 @@ spec:
     config:
       enableHelm: false
       unsafeUseServiceAccountToken: false
+    serviceAccount:
+      annotations:
+        helm.sh/resource-policy: keep
     clusterRoleBinding:
       create: true
       clusterRoleName: view
+      annotations:
+        helm.sh/resource-policy: keep
     ingress:
       enabled: false
     service:
