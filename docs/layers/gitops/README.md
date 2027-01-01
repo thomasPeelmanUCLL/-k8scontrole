@@ -32,11 +32,13 @@ a pruning Flux Kustomization can delete it from the cluster.
   two replicas, and external IPv6 HTTPS returned HTTP 200. Flux then applied
   apps path switch `af22a0d`; its 11-item inventory fingerprint and the
   Headlamp ServiceAccount UID matched their baselines. The operator reported
-  Desktop access after creating a new token. A shared Gateway path switch is
-  now prepared but not yet deployed. Keep the existing paths available for
-  rollback, and verify Flux health and inventory after each switch. The
-  parallel copies must stay synchronized until the separately approved
-  switches are verified.
+  Desktop access after creating a new token. Flux applied shared Gateway path
+  switch `91b454d`; its four-item inventory fingerprint and UID matched their
+  baselines, Gateway conditions were Accepted and Programmed, and external
+  IPv6 HTTPS returned HTTP 200. A staging TLS path switch is now prepared but
+  not yet deployed. Keep the existing paths available for rollback, and
+  verify Flux health and inventory after each switch. The parallel copies
+  must stay synchronized until the separately approved switches are verified.
 - The [Headlamp configuration](../../../apps/headlamp.yaml) grants
   `cluster-admin` to the shared `headlamp` ServiceAccount at the operator's
   request. On 2026-12-31 Flux applied revision `69364ba`, an impersonated
