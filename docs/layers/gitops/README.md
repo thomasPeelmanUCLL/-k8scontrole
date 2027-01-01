@@ -45,9 +45,14 @@ a pruning Flux Kustomization can delete it from the cluster.
   `01273eb`; its UID and 41-item inventory fingerprint were unchanged,
   and its observed generation matched. All nine Kustomizations reported
   Ready, and the five platform paths and bootstrap path were verified live.
-  Removal of the old parallel folders is prepared but not yet deployed.
-  After their removal, rolling back to an old path requires restoring the
-  corresponding files from Git before changing the live Kustomization path.
+  Flux then applied cleanup `5928652`; all nine Kustomizations were Ready
+  and all six checked inventory fingerprints matched their baselines.
+  Rolling back to an old path requires restoring the corresponding files from
+  Git before changing the live Kustomization path. After cleanup, external
+  IPv6 HTTPS timed out while direct Gateway and load-balancer-local HTTPS
+  returned 200. No packets were captured on the load balancer during a
+  reported retry; the cause remains unverified. On 2027-01-02 the operator
+  reported that external access worked again.
 - The [Headlamp configuration](../../../platform/headlamp/headlamp.yaml) grants
   `cluster-admin` to the shared `headlamp` ServiceAccount at the operator's
   request. On 2026-12-31 Flux applied revision `69364ba`, an impersonated
