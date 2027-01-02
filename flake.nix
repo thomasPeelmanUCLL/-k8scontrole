@@ -67,7 +67,7 @@
                 modules = [ ./modules/kubernetes/etcd-peer-preparation.nix ];
               }
             else mkHost name host)
-          flakeHosts)
+          (builtins.removeAttrs flakeHosts [ "k8s-worker-1" "k8s-worker-2" ]))
         // {
           k8s-storage-1 = (nixpkgs.lib.nixosSystem {
             inherit system;
