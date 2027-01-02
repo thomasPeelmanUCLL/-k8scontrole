@@ -6,12 +6,12 @@ in
   assertions = [
     {
       assertion = config.systemd.services.kube-apiserver.enable;
-      message = "Staged controllers require the staged local API server.";
+      message = "Control-plane controllers require the local API server.";
     }
     {
       assertion = config.services.kubernetes.controllerManager.leaderElect
         && config.services.kubernetes.scheduler.leaderElect;
-      message = "Staged controllers require leader election.";
+      message = "Control-plane controllers require leader election.";
     }
   ];
 

@@ -43,8 +43,8 @@
         (mkHost name host).extendModules {
           modules = [
             ./modules/kubernetes/etcd-member.nix
-            ./modules/kubernetes/control-plane-api-stage.nix
-            ./modules/kubernetes/control-plane-controller-stage.nix
+            ./modules/kubernetes/control-plane-api.nix
+            ./modules/kubernetes/control-plane-controller.nix
             ({ lib, ... }: {
               systemd.services = lib.genAttrs
                 ([ "kubelet" ] ++ lib.optional (!(host.disableKubeProxy or false)) "kube-proxy") (_: {
