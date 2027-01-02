@@ -11,6 +11,8 @@
     }
   ];
 
+  services.kubernetes.apiserver.extraOpts = "--endpoint-reconciler-type=lease";
+
   systemd.services.kube-apiserver = {
     enable = lib.mkOverride 40 true;
     requires = [ "kube-certmgr-bootstrap.service" ];

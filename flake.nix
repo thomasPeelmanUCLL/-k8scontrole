@@ -46,8 +46,6 @@
             ./modules/kubernetes/control-plane-api-stage.nix
             ./modules/kubernetes/control-plane-controller-stage.nix
             ({ lib, ... }: {
-              services.kubernetes.apiserver.extraOpts =
-                lib.mkForce "--endpoint-reconciler-type=lease";
               systemd.services = lib.genAttrs
                 ([ "kubelet" ] ++ lib.optional (!(host.disableKubeProxy or false)) "kube-proxy") (_: {
                   enable = lib.mkOverride 40 true;
