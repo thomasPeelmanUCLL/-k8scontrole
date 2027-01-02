@@ -136,45 +136,6 @@
     nixpkgs.legacyPackages.${system}.runCommand "api-ha-stage-config" {
       nativeBuildInputs = [ nixpkgs.legacyPackages.${system}.haproxy ];
     } "haproxy -c -f ${staged.system.build.toplevel}/etc/haproxy.cfg && touch $out";
-  gateway-http-stage-config =
-    let
-      lib = nixpkgs.lib;
-      pkgs = nixpkgs.legacyPackages.${system};
-      hardware = {
-        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
-      };
-      apiStage = ((mkLoadBalancer hardware).extendModules {
-        modules = [
-          ../../modules/router/bgp-router-stage.nix
-          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
-        ];
-      }).config;
-      staged = ((mkLoadBalancer hardware).extendModules {
-        modules = [
-          ../../modules/router/bgp-router-stage.nix
-          {
-            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-            k8scontrole.gatewayHttpProxy = true;
-          }
-        ];
-      }).config;
-      nodes = vars.hosts // vars.plannedControlPlanes;
-      expectedServer = name:
-        "server ${name} ${nodes.${name}.ip4}:32284 check";
-      configFile = pkgs.writeText "gateway-http-stage-haproxy.cfg" staged.services.haproxy.config;
-    in
-    assert !apiStage.k8scontrole.gatewayHttpProxy;
-    assert staged.k8scontrole.gatewayHttpProxy;
-    assert lib.hasPrefix apiStage.services.haproxy.config staged.services.haproxy.config;
-    assert lib.hasInfix "bind [${lb.ip6}]:80 v6only" staged.services.haproxy.config;
-    assert lib.all (name: lib.hasInfix (expectedServer name) staged.services.haproxy.config)
-      (builtins.attrNames nodes);
-    assert staged.services.frr.config == apiStage.services.frr.config;
-    assert staged.services.frr.bgpd.extraOptions == apiStage.services.frr.bgpd.extraOptions;
-    assert staged.networking.firewall.extraCommands == apiStage.networking.firewall.extraCommands;
-    assert staged.networking.firewall.allowedTCPPorts == apiStage.networking.firewall.allowedTCPPorts;
-    pkgs.runCommand "gateway-http-stage-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
-      "haproxy -c -f ${configFile} && touch $out";
   bgp-router-stage-config =
     let
       lib = nixpkgs.lib;
@@ -276,44 +237,6 @@
     assert lib.sort builtins.lessThan staged.networking.firewall.allowedTCPPorts
       == lib.sort builtins.lessThan (routing.networking.firewall.allowedTCPPorts ++ [ 18080 ]);
     pkgs.runCommand "bgp-gateway-http-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
-      "haproxy -c -f ${configFile} && touch $out";
-  bgp-gateway-protocol-test-config =
-    let
-      lib = nixpkgs.lib;
-      pkgs = nixpkgs.legacyPackages.${system};
-      hardware = {
-        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
-      };
-      baseModules = [
-        ../../modules/router/bgp-router-stage.nix
-        {
-          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-          k8scontrole.bgpGatewayRouting = true;
-          k8scontrole.gatewayVipHttpProxy = true;
-        }
-      ];
-      baseline = ((mkLoadBalancer hardware).extendModules {
-        modules = baseModules;
-      }).config;
-      staged = ((mkLoadBalancer hardware).extendModules {
-        modules = baseModules ++ [ { k8scontrole.gatewayVipProtocolTest = true; } ];
-      }).config;
-      configFile = pkgs.writeText "gateway-protocol-test-haproxy.cfg" staged.services.haproxy.config;
-      udp = staged.systemd.services.gateway-vip-udp-test;
-    in
-    assert !baseline.k8scontrole.gatewayVipProtocolTest;
-    assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
-    assert lib.hasInfix "bind ${lb.ip4}:8080" staged.services.haproxy.config;
-    assert lib.hasInfix "server shared_gateway_tcp 198.18.0.1:8080 check" staged.services.haproxy.config;
-    assert staged.services.frr.config == baseline.services.frr.config;
-    assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
-    assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
-    assert lib.hasInfix "-i ${vars.iface} -d ${lb.ip4} -p tcp --dport 8080" staged.networking.firewall.extraCommands;
-    assert lib.hasInfix "-i ${vars.iface} -d ${lb.ip4} -p udp --dport 15353" staged.networking.firewall.extraCommands;
-    assert udp.serviceConfig.DynamicUser;
-    assert lib.hasInfix "UDP4-RECVFROM:15353,bind=${lb.ip4},reuseaddr,fork UDP4:198.18.0.1:5353"
-      udp.serviceConfig.ExecStart;
-    pkgs.runCommand "bgp-gateway-protocol-test-config" { nativeBuildInputs = [ pkgs.haproxy ]; }
       "haproxy -c -f ${configFile} && touch $out";
   bgp-gateway-ipv6-http-test-config =
     let
@@ -420,7 +343,10 @@
     assert staged.k8scontrole.apiIpv6Proxy;
     assert active.services.haproxy.config == staged.services.haproxy.config;
     assert active.services.frr.config == staged.services.frr.config;
+    assert active.services.frr.bgpd.extraOptions == staged.services.frr.bgpd.extraOptions;
     assert active.networking.firewall.extraCommands == staged.networking.firewall.extraCommands;
+    assert active.networking.firewall.allowedTCPPorts == staged.networking.firewall.allowedTCPPorts;
+    assert active.networking.firewall.allowedUDPPorts == staged.networking.firewall.allowedUDPPorts;
     assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
     assert lib.hasInfix "bind ${lb.ip4}:6443" baseline.services.haproxy.config;
     assert lib.hasInfix "bind [${lb.ip6}]:${toString vars.apiEndpoint.port} v6only\n  default_backend control_planes"
@@ -459,51 +385,6 @@
         if bash "$script" ens3 2001:db8::2 ${toString vars.apiEndpoint.port} "$sourceFile"; then exit 1; fi
         touch "$out"
       '';
-  ingress-gateway-migration-config =
-    let
-      lib = nixpkgs.lib;
-      pkgs = nixpkgs.legacyPackages.${system};
-      hardware = {
-        fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
-      };
-      baseModules = [
-        ../../modules/router/bgp-router-stage.nix
-        {
-          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-          k8scontrole.bgpGatewayRouting = true;
-          k8scontrole.gatewayVipHttpProxy = true;
-          k8scontrole.gatewayVipIpv6HttpTest = true;
-          k8scontrole.gatewayVipIpv6HttpsTest = true;
-        }
-      ];
-      mkStage = enabled: ((mkLoadBalancer hardware).extendModules {
-        modules = baseModules ++ [ { k8scontrole.ingressGatewayMigrationDemo = enabled; } ];
-      }).config;
-      baseline = mkStage false;
-      staged = mkStage true;
-      configFile = pkgs.writeText "migration-proxy-haproxy.cfg" staged.services.haproxy.config;
-      nodes = vars.hosts // vars.plannedControlPlanes;
-    in
-    assert !baseline.k8scontrole.ingressGatewayMigrationDemo;
-    assert staged.k8scontrole.ingressGatewayMigrationDemo;
-    assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
-    assert lib.hasInfix "bind [${lb.ip6}]:18081 v6only" staged.services.haproxy.config;
-    assert lib.hasInfix "default_backend ingress_gateway_migration_proxy" staged.services.haproxy.config;
-    assert lib.all (name: lib.hasInfix "server ${name} ${nodes.${name}.ip4}:31881 check"
-      staged.services.haproxy.config) (builtins.attrNames nodes);
-    assert staged.services.frr.config == baseline.services.frr.config;
-    assert staged.services.frr.bgpd.extraOptions == baseline.services.frr.bgpd.extraOptions;
-    assert staged.networking.firewall.allowedTCPPorts == baseline.networking.firewall.allowedTCPPorts;
-    assert staged.networking.firewall.allowedUDPPorts == baseline.networking.firewall.allowedUDPPorts;
-    assert lib.hasInfix "ip6tables -A nixos-fw -i ${vars.iface} -d ${lb.ip6} -p tcp --dport 18081 -j nixos-fw-accept"
-      staged.networking.firewall.extraCommands;
-    assert lib.replaceStrings
-      [ "ip6tables -A nixos-fw -i ${vars.iface} -d ${lb.ip6} -p tcp --dport 18081 -j nixos-fw-accept\n" ]
-      [ "" ] staged.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
-    pkgs.runCommand "ingress-gateway-migration-config" { nativeBuildInputs = [ pkgs.haproxy ]; } ''
-      haproxy -c -f ${configFile}
-      touch $out
-    '';
   bgp-gateway-selection =
     let
       pkgs = nixpkgs.legacyPackages.${system};

@@ -168,6 +168,11 @@ absent, the existing HTTP listener returned 200, and all five BGP next hops
 remained. The operator reported removing the temporary CloudStack rules;
 their removal was not independently inspected.
 
+The optional Nix proxies for the NodePort HTTP test, the TCP/UDP test and
+the older migration demo have been removed. This does not remove Gateway
+routes. A future external TCP/UDP test requires a new entry path and
+separately approved network changes.
+
 The demo also configures a test ServiceAccount, `gateway-route-author`, with a
 Role to manage HTTPRoutes, TCPRoutes and UDPRoutes only in `gateway-demo`.
 It does not grant management of Namespaces, the shared Gateway, or the backend
