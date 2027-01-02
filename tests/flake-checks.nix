@@ -9,6 +9,7 @@ nixpkgs.lib.mapAttrs
 // import ./checks/nix-gc.nix args
 // import ./checks/networking.nix args
 // import ./checks/policy-audit.nix args
+// import ./checks/kyverno.nix args
 // import ./checks/radar.nix args
 // import ./checks/etcd.nix args
 // import ./checks/pki.nix args

@@ -1,0 +1,12 @@
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: test-only
+  namespace: kyverno
+spec:
+  policyRefs:
+    - name: pod-no-privileged
+      kind: ValidatingPolicy
+  matchConditions:
+    - name: exact-pod
+      expression: "object.metadata.namespace == 'test' && object.metadata.name == 'privileged-init'"

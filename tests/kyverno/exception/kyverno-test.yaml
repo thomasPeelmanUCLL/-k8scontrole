@@ -1,0 +1,26 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: narrowly-scoped-exception
+policies:
+  - ../../../platform/kyverno/policies/pod-policies.yaml
+resources:
+  - ../resources.yaml
+exceptions:
+  - exception.yaml
+results:
+  - policy: pod-no-privileged
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [privileged-init]
+    result: skip
+  - policy: pod-no-privileged
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [privileged-other]
+    result: fail
+  - policy: pod-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [privileged-init]
+    result: fail

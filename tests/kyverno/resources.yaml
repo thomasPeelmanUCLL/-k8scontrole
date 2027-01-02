@@ -1,0 +1,189 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: restricted
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.37
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unlabeled
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: compliant
+  namespace: test
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      securityContext:
+        allowPrivilegeEscalation: false
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+      readinessProbe:
+        httpGet:
+          path: /
+          port: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: untagged
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: latest
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:latest
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-init
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+  initContainers:
+    - name: init
+      image: example.org/team/init:v1
+      securityContext:
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-other
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      securityContext:
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-ephemeral
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+  ephemeralContainers:
+    - name: debug
+      image: example.org/team/debug:v1
+      securityContext:
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-missing-requests
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+  initContainers:
+    - name: init
+      image: example.org/team/init:v1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: root-override
+  namespace: test
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      securityContext:
+        runAsNonRoot: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privilege-escalation
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      securityContext:
+        allowPrivilegeEscalation: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: root
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      securityContext:
+        runAsNonRoot: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unconfined
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      securityContext:
+        seccompProfile:
+          type: Unconfined
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: missing-memory
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1
+      resources:
+        requests:
+          cpu: 100m
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: missing-probe
+  namespace: test
+spec:
+  containers:
+    - name: app
+      image: example.org/team/app:v1

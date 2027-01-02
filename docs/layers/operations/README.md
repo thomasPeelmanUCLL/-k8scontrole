@@ -41,6 +41,74 @@ external TCP/UDP forwarding, certificate renewal, tenant isolation or
 node-failure recovery. The demo routes are not required. Failure experiments
 and changes to live resources require separate approval.
 
+## Kyverno audit preparation
+
+The repository prepares [Kyverno](../../../platform/kyverno/) for Flux, but
+its installation and policies have not yet been verified on the live cluster.
+Publishing [its Flux reconcilers](../../../clusters/flux/kyverno.yaml) will
+install Kyverno and enable the audit policies; it is not a passive documentation
+change. Review the live cluster, capacity and rollback before publishing.
+
+The configuration pins chart `3.10.0` (Kyverno `1.20.0`), with two admission
+replicas required to run on different workers. Verify sufficient capacity,
+placement and webhook connectivity before relying on this for availability.
+The controller reconciler has pruning disabled; deleting that reconciler does
+not uninstall Kyverno. The policy reconciler has pruning enabled, so removing
+its policies from Git can remove those checks after reconciliation.
+Kyverno's default registry mutation is disabled. During audit, its resource
+webhooks are configured to fail open on errors, and the nine policies use
+`Audit`, not `Deny`. Enforcing policy and choosing fail-open versus fail-closed
+behavior require a separate decision and tested recovery procedure.
+
+Eight policies carry forward the pod checks from the prototype below. A ninth
+audits whether Namespace objects have the `restricted` enforcement label
+pinned to `v1.37`. That label check neither configures Pod Security Admission
+nor detects API-server exemptions or defaults. Restricted Pod Security is not
+yet enabled by this configuration. Kyverno's own namespace remains excluded
+from its admission webhook to avoid a self-dependency; this is a policy
+coverage gap, not an exemption from Pod Security Admission. The configured
+webhook includes `kube-system`, while the chart enables background scanning
+without resource filters; verify both behaviors live rather than assuming
+complete coverage.
+
+The [Kyverno check](../../../tests/checks/kyverno.nix) renders the pinned
+chart and uses its matching CLI to test passing and failing examples for all
+nine policies. It also tests that a sample exception skips only its named
+policy and matching pod. These checks do not prove live admission, report
+freshness, rollout safety or actual workload compliance.
+
+Before deploying, inventory existing Kyverno resources and webhooks, namespace
+labels, privileged system workloads, API-server Pod Security exemptions,
+worker resources and any broader RBAC grants. After a separately approved
+deployment, check the Flux reconciler, HelmRelease, admission replicas and
+endpoints, then verify reports for known passing and failing workloads,
+including system namespaces. Preserve both report kinds locally, for example:
+
+```bash
+kubectl get policyreports.wgpolicyk8s.io -A -o yaml > policyreports.yaml
+kubectl get clusterpolicyreports.wgpolicyk8s.io -o yaml > clusterpolicyreports.yaml
+```
+
+Record the UTC capture time, policy revision, scan freshness, namespaces
+covered, failures, skips and errors. Reports describe observed resources,
+not every future pod or denied request; missing or stale reports are not a
+pass. Treat them as potentially sensitive inventory. Resolve violations or
+approve documented exceptions before any enforcement rollout.
+
+Policy exceptions are enabled only in the platform-owned `kyverno` namespace.
+Before using them, verify that only authorized platform operators can create,
+update or delete them, including through cluster-wide RBAC. Each reviewed
+exception must identify the exact policy and workload, owner, reason,
+compensating controls and expiry. Add approved `PolicyException` resources in
+`platform/kyverno/policies/` and its Kustomization, test their scope with the
+Kyverno CLI, and review the resulting report. Labels alone are not a safe
+workload identity if untrusted users can create pods with those labels. Review
+exceptions periodically and remove them after expiry; expiry is a manual
+process, not automatically enforced. A Kyverno exception cannot override Pod
+Security Admission. Namespace-level Pod Security exceptions require separate
+review and compensating controls and mean that namespace is not fully
+Restricted.
+
 ## Pod policy audit prototype
 
 The opt-in [pod policy prototype](../../../platform/policy-audit/) is not

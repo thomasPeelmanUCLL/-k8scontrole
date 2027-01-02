@@ -1,0 +1,99 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: pod-hardening
+policies:
+  - ../../platform/kyverno/policies/pod-policies.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: namespace-restricted-pod-security
+    isValidatingPolicy: true
+    kind: Namespace
+    resources: [restricted]
+    result: pass
+  - policy: namespace-restricted-pod-security
+    isValidatingPolicy: true
+    kind: Namespace
+    resources: [unlabeled]
+    result: fail
+  - policy: pod-image-explicit
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-image-explicit
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [untagged]
+    result: fail
+  - policy: pod-image-no-latest
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-image-no-latest
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [latest]
+    result: fail
+  - policy: pod-no-privileged
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-no-privileged
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [privileged-init, privileged-ephemeral]
+    result: fail
+  - policy: pod-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [privilege-escalation]
+    result: fail
+  - policy: pod-run-as-nonroot
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-run-as-nonroot
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [root, root-override]
+    result: fail
+  - policy: pod-seccomp
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-seccomp
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [unconfined]
+    result: fail
+  - policy: pod-resource-requests
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-resource-requests
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [missing-memory, init-missing-requests]
+    result: fail
+  - policy: pod-readiness-probes
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: pod-readiness-probes
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [missing-probe]
+    result: fail
