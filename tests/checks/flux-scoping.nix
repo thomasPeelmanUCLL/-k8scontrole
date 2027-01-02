@@ -377,12 +377,25 @@ in
         "kind": "GitRepository", "name": "flux-system",
     }
     with (entry / "gateway-api.yaml").open() as file:
-        gateway, = (
-            item for item in yaml.safe_load_all(file)
-            if item["kind"] == "Kustomization"
-            and item["metadata"]["name"] == "platform-gateway"
-        )
+        gateway_resources = list(yaml.safe_load_all(file))
+    gateway, = (
+        item for item in gateway_resources
+        if item["kind"] == "Kustomization"
+        and item["metadata"]["name"] == "platform-gateway"
+    )
     assert gateway["spec"]["path"] == "./platform/gateway/configuration"
+    demo, = (
+        item for item in gateway_resources
+        if item["kind"] == "Kustomization"
+        and item["metadata"]["name"] == "gateway-demo"
+    )
+    assert demo["metadata"]["namespace"] == "flux-system"
+    assert demo["spec"]["path"] == "./tests/gateway-demo"
+    assert demo["spec"]["dependsOn"] == [{"name": "platform-gateway"}]
+    assert demo["spec"]["prune"] is False
+    assert demo["spec"]["sourceRef"] == {
+        "kind": "GitRepository", "name": "flux-system",
+    }
     PY
     touch "$out"
   '';

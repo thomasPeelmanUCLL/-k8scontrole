@@ -102,13 +102,14 @@ received `198.18.0.1` from the configured pool. TCP and UDP ports `8080` and
 `5353` are initial test ports, not a final allocation. The existing ingress
 path is unchanged.
 
-The optional [Gateway demo](../../../tests/gateway-demo/) is not applied by
-Flux. It includes HTTP, TCP and UDP routes and a ReferenceGrant in the
+The [Gateway demo](../../../tests/gateway-demo/) is prepared for persistent
+Flux reconciliation, but the new Kustomization has not yet been deployed or
+verified live. It includes HTTP, TCP and UDP routes and a ReferenceGrant in the
 backend namespace. The grant permits only HTTPRoutes from `gateway-demo` to
 reference its `web` Service; a cross-namespace backend reference is otherwise
 not permitted. Route attachment to the Gateway is authorized separately by
-the Gateway's namespace selector. Apply the demo only for testing and remove
-it afterward; it exposes test endpoints if the Gateway later becomes reachable.
+the Gateway's namespace selector. Once deployed, it exposes test endpoints
+wherever the Gateway is reachable.
 The demo requires dual-stack Services and configures nginx to listen on IPv4
 and IPv6. On 2026-12-26, the operator applied this configuration, the web
 Deployment rolled out, and both Services showed IPv4 and IPv6 EndpointSlices.
@@ -130,14 +131,20 @@ namespaces were subsequently absent and the shared Gateway remained
 Programmed. The demo HTTP, TCP, UDP and cross-namespace ReferenceGrant
 resources must be recreated before repeating those demonstrations.
 
-To recreate the Gateway demo after cleanup, first verify the shared Gateway,
-its listeners, namespace selector, DNS and approved external traffic path.
-The demo is outside Flux and makes test endpoints reachable wherever its
-Gateway is exposed. With operator approval, from the repository root on
-control-1:
+Before deploying the demo through Flux, inventory both demo namespaces and
+any existing resources to avoid unintentionally adopting them. Verify the
+shared Gateway, its listeners, namespace selector and approved traffic paths.
+Publishing this configuration to the Flux branch will create the demo after
+`platform-gateway` is ready. The dedicated `gateway-demo` Kustomization uses
+`prune: false`: removing resources from Git or removing the Kustomization
+does not clean up the demo or its namespaces. Stop reconciliation and
+explicitly review and remove resources when cleanup is intended; otherwise
+Flux will recreate deleted resources.
+
+After deployment, verify on control-1:
 
 ```bash
-sudo kubectl apply -k tests/gateway-demo
+sudo kubectl -n flux-system get kustomization gateway-demo
 sudo kubectl -n gateway-demo-backend rollout status deployment/web --timeout=120s
 sudo kubectl -n gateway-demo-backend rollout status deployment/dns --timeout=120s
 sudo kubectl get httproutes,tcproutes,udproutes,referencegrants -A
@@ -149,8 +156,9 @@ HTTPRoute in `gateway-demo` to reference the `web` Service in
 `gateway-demo-backend`; Gateway listener selection is a separate permission.
 Test HTTP, TCP and UDP from the router and an approved external client.
 External TCP/UDP forwarding was temporary and must not be assumed active;
-any new forwarding or firewall changes need separate approval. This recreates
-the test resources, not the shared Gateway, production routes or certificates.
+any new forwarding or firewall changes need separate approval. The demo
+reconciler does not manage the shared Gateway, production routes or
+certificates.
 
 The former `bgp-gateway-protocol-test-k8s-lb-1` target prepared temporary
 IPv4 test proxies on the FRR VM: TCP `8080` to Gateway TCP `8080`, and UDP
@@ -578,11 +586,10 @@ including revocation behavior. Protect Gateway and namespace management with
 RBAC, including namespace creation and deletion; ownership assumes a namespace
 belongs to one trusted team.
 
-To apply and verify the optional demo from the repository root, using an
-administrator kubeconfig for the intended cluster:
+To check the demo delegation from the repository root, using an administrator
+kubeconfig for the intended cluster:
 
 ```bash
-kubectl apply -k tests/gateway-demo
 bash tests/gateway-demo/verify-delegation.sh
 kubectl -n gateway-demo get httproute web -o yaml
 ```

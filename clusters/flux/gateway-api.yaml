@@ -38,3 +38,18 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-demo
+  namespace: flux-system
+spec:
+  interval: 10m
+  dependsOn:
+    - name: platform-gateway
+  path: ./tests/gateway-demo
+  prune: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
