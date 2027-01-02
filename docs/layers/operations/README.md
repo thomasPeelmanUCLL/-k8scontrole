@@ -6,6 +6,41 @@ Monitoring, tests, recovery procedures and measurements show whether the
 platform actually works. A configuration that builds is not by itself proof
 that routes, applications or failover work.
 
+## Read-only platform smoke checks
+
+The opt-in [smoke tool](../../../tests/platform-smoke/smoke.py) checks the
+normal healthy state without changing cluster resources. It needs Python 3 on
+each machine, plus `kubectl` access on control-1 and `vtysh` and `ip` on the
+load balancer. Run it from a checkout of the intended revision:
+
+```bash
+# On control-1, with permission to read resources and exec Cilium status:
+sudo python3 tests/platform-smoke/smoke.py cluster
+
+# On the load balancer, with permission to query FRR:
+sudo python3 tests/platform-smoke/smoke.py router
+```
+
+From an external IPv6-capable Windows client with Python 3 and the repository
+checkout, run:
+
+```powershell
+python .\tests\platform-smoke\smoke.py external
+```
+
+The checks require all five expected nodes and Cilium agents, IPv4 BGP peers
+and Gateway next hops; they also check Gateway and route status, production
+Issuer and Certificate readiness, and external HTTPS with certificate
+verification. A missing command, permission, unhealthy component or failed
+request is a failure, not a skipped success. Run all three modes; passing
+only one is not an end-to-end pass. The external check uses the public DNS
+name and IPv6, not an internal address or a proxy.
+
+These are point-in-time checks. They do not prove IPv6 BGP session health,
+external TCP/UDP forwarding, certificate renewal, tenant isolation or
+node-failure recovery. The demo routes are not required. Failure experiments
+and changes to live resources require separate approval.
+
 ## Current setup
 
 FRR and HAProxy were verified active after the router stage was switched. The

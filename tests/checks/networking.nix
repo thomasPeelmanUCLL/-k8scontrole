@@ -385,6 +385,31 @@
         if bash "$script" ens3 2001:db8::2 ${toString vars.apiEndpoint.port} "$sourceFile"; then exit 1; fi
         touch "$out"
       '';
+  platform-smoke =
+    let
+      pkgs = nixpkgs.legacyPackages.${system};
+      python = pkgs.python3.withPackages (packages: [ packages.pyyaml ]);
+    in
+    pkgs.runCommand "platform-smoke" { nativeBuildInputs = [ python ]; } ''
+      export PYTHONPATH="${../platform-smoke}"
+      python -m unittest discover -s "${../platform-smoke}" -p test_smoke.py
+      python - <<'PY'
+      import yaml
+      import smoke
+
+      assert smoke.NODES == ${builtins.toJSON (nixpkgs.lib.mapAttrs (_: host: host.ip4) (vars.hosts // vars.additionalControlPlanes))}
+      assert smoke.NODE_ASN == ${toString vars.bgp.nodeAsn}
+      with open("${../../platform/cilium/gateway-bgp.yaml}") as source:
+          resources = list(yaml.safe_load_all(source))
+      pool, = (item for item in resources if item["kind"] == "CiliumLoadBalancerIPPool")
+      assert pool["spec"]["blocks"] == [{"cidr": smoke.GATEWAY_IP + "/32"}]
+      with open("${../../platform/gateway/configuration/gateway.yaml}") as source:
+          gateway = yaml.safe_load(source)
+      listener, = (item for item in gateway["spec"]["listeners"] if item["name"] == "https-shores")
+      assert listener["hostname"] == smoke.HOSTNAME
+      PY
+      touch "$out"
+    '';
   bgp-gateway-selection =
     let
       pkgs = nixpkgs.legacyPackages.${system};
@@ -402,6 +427,51 @@
 
       cilium = render("${../../platform/cilium}")
       lab = render("${../bgp-route-test}")
+      config, = (
+          obj for obj in cilium
+          if obj["kind"] == "ConfigMap" and obj["metadata"]["name"] == "cilium-values"
+      )
+      values = yaml.safe_load(config["data"]["values.yaml"])
+      release, = (
+          obj for obj in cilium
+          if obj["kind"] == "HelmRelease" and obj["metadata"]["name"] == "cilium"
+      )
+      assert {
+          "kind": "ConfigMap", "name": "cilium-values", "valuesKey": "values.yaml",
+      } in release["spec"]["valuesFrom"]
+      assert values["kubeProxyReplacement"] is True
+      assert values["gatewayAPI"]["enabled"] is True
+      assert values["gatewayAPI"]["gatewayClass"]["create"] is True
+      assert values["bgpControlPlane"]["enabled"] is True
+      assert values["k8sServiceHost"] == "${vars.apiLoadBalancer.ip4}"
+      assert values["k8sServicePort"] == ${toString vars.apiEndpoint.port}
+      assert values["routingMode"] == "tunnel"
+      assert values["tunnelProtocol"] == "vxlan"
+      assert values["tunnelPort"] == 8473
+      assert values["ipv4"]["enabled"] is True and values["ipv6"]["enabled"] is True
+      assert values["ipam"]["mode"] == "cluster-pool"
+      assert values["ipam"]["operator"]["clusterPoolIPv4PodCIDRList"] == ["${vars.ciliumPods4}"]
+      assert values["ipam"]["operator"]["clusterPoolIPv6PodCIDRList"] == ["${vars.ciliumPods6}"]
+      overrides = release["spec"].get("values", {})
+      assert not {
+          "kubeProxyReplacement", "gatewayAPI", "bgpControlPlane", "k8sServiceHost",
+          "k8sServicePort", "routingMode", "tunnelProtocol", "tunnelPort", "ipv4", "ipv6", "ipam",
+      }.intersection(overrides)
+      cluster, = (obj for obj in cilium if obj["kind"] == "CiliumBGPClusterConfig")
+      expressions = cluster["spec"]["nodeSelector"]["matchExpressions"]
+      assert len(expressions) == 1
+      assert expressions[0]["key"] == "kubernetes.io/hostname"
+      assert expressions[0]["operator"] == "In"
+      assert sorted(expressions[0]["values"]) == sorted(${builtins.toJSON (builtins.attrNames (vars.hosts // vars.additionalControlPlanes))})
+      instance, = cluster["spec"]["bgpInstances"]
+      assert instance["localASN"] == ${toString vars.bgp.nodeAsn}
+      assert {
+          (peer["peerAddress"], peer["peerASN"], peer["peerConfigRef"]["name"])
+          for peer in instance["peers"]
+      } == {
+          ("${lb.ip4}", ${toString vars.bgp.routerAsn}, "frr-ipv4"),
+          ("${lb.ip6}", ${toString vars.bgp.routerAsn}, "frr-ipv6"),
+      }
       peers = {
           obj["metadata"]["name"]: obj
           for obj in cilium if obj["kind"] == "CiliumBGPPeerConfig"
