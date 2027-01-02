@@ -69,11 +69,11 @@ Kustomization. Their earlier tests do not establish end-to-end forwarding.
 The operator selected `198.18.0.1/32` for an internal Gateway Service
 address. The repository configures an IPv4 pool and advertisement restricted
 to `platform-gateway/cilium-gateway-shared`, and the activated
-`bgp-gateway-routing-k8s-lb-1` target permits only that prefix from the nodes
-and requests five ECMP paths. Unlike the baseline, this target intentionally
-allows kernel route installation and does not start bgpd with `-n`. IPv6
-imports and all BGP exports remain denied; the API HAProxy configuration is
-unchanged.
+`bgp-gateway-routing-k8s-lb-1` stage permitted only that prefix from the nodes
+and requested five ECMP paths. The prepared `k8s-lb-1` target retains this
+configuration: it allows kernel route installation and does not start bgpd
+with `-n`. IPv6 imports and all BGP exports remain denied; the API HAProxy
+configuration is unchanged.
 
 The address is from the benchmarking range, not a public Internet address.
 An external-facing path to the FRR VM, forwarding or proxying for the
@@ -98,10 +98,11 @@ Public reachability, forwarding or proxying for each required protocol,
 return traffic and node-failure recovery still need verification. Do not
 assume an IPv6 subnet is available for Service addresses.
 
-The `bgp-gateway-http-k8s-lb-1` target enables an HTTP test listener
+The former `bgp-gateway-http-k8s-lb-1` target enabled an HTTP test listener
 on the VM's IPv4 port 18080, proxying to the Gateway Service address. It
-opens that port on the VM but does not configure CloudStack. It is active
-persistently; an HTTP request from the VM returned 200. A Windows client
+opened that port on the VM but did not configure CloudStack. The listener was
+activated persistently and is included in the prepared normal load-balancer
+target; an HTTP request from the VM returned 200. A Windows client
 also received HTTP 200 via the public IPv4 address and port 18080, and an
 unmatched hostname returned 404. The CloudStack forwarding rule was not
 independently inspected.

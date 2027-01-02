@@ -86,9 +86,9 @@ through the existing load-balancer VM instead of the earlier single-node test.
 Verify staging issuance and renewal before configuring production issuance and
 a Gateway HTTPS listener. Public IPv6 HTTPS remains unverified.
 
-The opt-in `bgp-gateway-ipv6-http-test-k8s-lb-1` target prepares an IPv6
+The former `bgp-gateway-ipv6-http-test-k8s-lb-1` target prepared an IPv6
 port 80 listener on the FRR VM, forwarding to the IPv4 Gateway address while
-retaining the active API, BGP and IPv4 HTTP test configuration. The target
+retaining the active API, BGP and IPv4 HTTP test configuration. This listener
 permits access to eligible shared HTTP routes. On 2026-12-30 its build and
 configuration check passed. During a temporary activation, an external Windows
 client received HTTP 200 for the Shores hostname over IPv6; the client
@@ -105,7 +105,7 @@ timer was stopped. The operator then added an AAAA record for the VM; both
 returned 200. The staging certificate is not publicly trusted or configured
 for Gateway HTTPS.
 
-The opt-in `bgp-gateway-ipv6-https-test-k8s-lb-1` target is configured to
+The former `bgp-gateway-ipv6-https-test-k8s-lb-1` target was configured to
 preserve that HTTP setup and proxy IPv6 port 443 as TCP to the Gateway IP;
 TLS terminates at the Gateway, not on the VM. It opens the VM's IPv6 firewall
 for port 443 and may expose any eligible Gateway HTTPS listener. The target

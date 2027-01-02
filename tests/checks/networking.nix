@@ -26,11 +26,10 @@
       control.users.users.tom.openssh.authorizedKeys.keys;
     assert lib.elem (import ../../modules/storage/control1-ssh-key.nix)
       cfg.users.users.tom.openssh.authorizedKeys.keys;
-    assert !cfg.services.nfs.server.enable;
     nixpkgs.legacyPackages.${system}.runCommand "storage-bootstrap-config" { } "touch $out";
   storage-nfs-stage-config =
     let
-      cfg = self.nixosConfigurations.nfs-stage-k8s-storage-1.config;
+      cfg = self.nixosConfigurations.k8s-storage-1.config;
       lib = nixpkgs.lib;
       workers = [ vars.hosts.k8s-worker-1.ip4 vars.hosts.k8s-worker-2.ip4 ];
       exportOptions = "rw,sync,root_squash,no_subtree_check,fsid=0,mountpoint";
@@ -410,6 +409,7 @@
       staged = ((mkLoadBalancer hardware).extendModules {
         modules = baseModules ++ [ { k8scontrole.apiIpv6Proxy = true; } ];
       }).config;
+      active = self.nixosConfigurations.${lb.name}.config;
       baselineFirewallLines = lib.filter
         (line: builtins.match "[[:space:]]*" line == null)
         (lib.splitString "\n" baseline.networking.firewall.extraCommands);
@@ -418,6 +418,9 @@
     assert vars.apiEndpoint.port == 6443;
     assert !baseline.k8scontrole.apiIpv6Proxy;
     assert staged.k8scontrole.apiIpv6Proxy;
+    assert active.services.haproxy.config == staged.services.haproxy.config;
+    assert active.services.frr.config == staged.services.frr.config;
+    assert active.networking.firewall.extraCommands == staged.networking.firewall.extraCommands;
     assert lib.hasPrefix baseline.services.haproxy.config staged.services.haproxy.config;
     assert lib.hasInfix "bind ${lb.ip4}:6443" baseline.services.haproxy.config;
     assert lib.hasInfix "bind [${lb.ip6}]:${toString vars.apiEndpoint.port} v6only\n  default_backend control_planes"

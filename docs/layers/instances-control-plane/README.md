@@ -27,13 +27,13 @@ their Linux builds matched the deployed system paths on 2026-12-16.
 On 2026-12-16, their kubelets and kube-proxies were active and their kubelet
 proxy health checks from control-1 passed. Registration alone does not add an API to HAProxy or the Kubernetes Service.
 
-The `api-ha-stage-k8s-lb-1` target was deployed and HAProxy reloaded with all
+The former `api-ha-stage-k8s-lb-1` target was deployed and HAProxy reloaded with all
 three backends while retaining FRR. The Kubernetes API Service lists all three
 API endpoints. End-to-end API failover remains unverified.
 
-An opt-in `gateway-http-stage-k8s-lb-1` target retains those API backends and
-FRR while preparing a separate IPv6 HTTP frontend. It does not open the
-firewall and has not been persistently deployed. A temporary test failed to
+The former `gateway-http-stage-k8s-lb-1` target retained those API backends and
+FRR while preparing a separate IPv6 HTTP frontend. It did not open the
+firewall and was not persistently deployed. A temporary test failed to
 connect to port 80 and was rolled back to the baseline on 2026-12-26; one
 load-balanced API readiness sample reported an etcd failure during the test.
 The relationship is unverified. On 2026-12-27 three readiness samples passed
@@ -42,7 +42,8 @@ These checks do not prove sustained health or determine the prior failure.
 A later temporary retry served six local HTTP 200 responses and restored the
 baseline; a concurrent load-balanced API monitor passed 90 samples.
 
-An opt-in `api-ipv6-stage-k8s-lb-1` target prepares an IPv6 TCP frontend on
+The `k8s-lb-1` target now prepares the previously deployed
+`api-ipv6-stage-k8s-lb-1` configuration, including an IPv6 TCP frontend on
 the load balancer's port 6443, forwarding to the existing API backends. It
 binds IPv6 only, alongside the existing IPv4 API frontend on port 6443, and
 retains the configured BGP and IPv6 Gateway HTTP/HTTPS frontends. Its host
@@ -50,8 +51,8 @@ firewall rule reads one IPv6 address from the root-managed local file
 `/var/lib/k8scontrole/api-ipv6-source` and allows only that address as a
 `/128`; a missing or invalid file produces an error and adds no rule. This is
 separate from ingress-nginx's HTTP NodePort 31644 on the Kubernetes nodes.
-The target is not deployed or validated live; existing firewall rules must
-also be checked rather than assumed to block it.
+The former stage's evaluated system path matched the running and boot
+profiles on 2027-01-02. Recheck live firewall rules before a switch.
 
 Before any activation, verify the live HAProxy configuration and firewall,
 confirm CloudStack's IPv6 source restriction, and arrange an independent

@@ -7,8 +7,8 @@
       pkgs = nixpkgs.legacyPackages.${system};
       validNode = name:
         let
-          baseline = self.nixosConfigurations.${name}.config;
-          target = self.nixosConfigurations."nfs-client-stage-${name}".config;
+          baseline = (mkHost name vars.hosts.${name}).config;
+          target = self.nixosConfigurations.${name}.config;
         in
         !(baseline.boot.supportedFilesystems.nfs or false)
         && (target.boot.supportedFilesystems.nfs or false)
@@ -24,8 +24,8 @@
   prometheus-storage-stage-worker =
     let
       lib = nixpkgs.lib;
-      baseline = self.nixosConfigurations.nfs-client-stage-k8s-worker-1.config;
-      target = self.nixosConfigurations.prometheus-storage-stage-k8s-worker-1.config;
+      baseline = (mkHost "k8s-worker-1" vars.hosts.k8s-worker-1).config;
+      target = self.nixosConfigurations.k8s-worker-1.config;
       disk = target.fileSystems."/srv/prometheus";
     in
     assert !(builtins.hasAttr "/srv/prometheus" baseline.fileSystems);

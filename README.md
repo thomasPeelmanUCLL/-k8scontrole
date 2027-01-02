@@ -118,11 +118,11 @@ and recovery are outside this repository.
 
 ### BGP router preparation
 
-The deployed `api-ha-stage-k8s-lb-1` target prepares FRR on the API
-load-balancer VM for all five registered nodes. It uses private ASNs 64512
-for the router and 64513 for nodes, restricts TCP 179 to those nodes, denies
-all BGP route imports and exports, and disables kernel route installation by
-bgpd. It does not allocate VIPs or provide service reachability. On
+The earlier `api-ha-stage-k8s-lb-1` target prepared FRR on the API
+load-balancer VM for all five registered nodes. It used private ASNs 64512
+for the router and 64513 for nodes, restricted TCP 179 to those nodes, denied
+all BGP route imports and exports, and disabled kernel route installation by
+bgpd. It did not allocate VIPs or provide service reachability. On
 2026-12-16, Flux configured Cilium BGP and FRR showed all ten IPv4 and IPv6
 sessions established, with zero accepted or sent prefixes and no BGP routes.
 TCP 179 was reachable from control-1 over IPv4 and IPv6, and the Kubernetes API
@@ -132,10 +132,9 @@ The `bgp-router-stage-runtime` check starts FRR in a disposable VM without
 network interfaces and checks the staged configuration. It does not test
 peering, route filtering with actual peers, or CloudStack connectivity.
 
-The staged router shares the API proxy's failure domain. Validate CloudStack
-forwarding and obtain approved VIP ranges before enabling route exchange.
-Applying the ordinary `k8s-lb-1` target would remove FRR and the secondary API
-backends; use the deployed `api-ha-stage-k8s-lb-1` target instead.
+The router shares the API proxy's failure domain. Gateway route exchange was
+subsequently enabled for the selected internal VIP; see
+[BGP and service routing](./docs/layers/bgp-routing/README.md).
 
 The operator plans a separate L2 network with OPNsense and one public IPv4
 address. Its addressing and upstream attachment are not yet known or deployed.
@@ -155,15 +154,17 @@ current GitLab-primary workflow and GitHub mirror satisfy that requirement.
 
 ## Configuration and reconciliation
 
-- [`flake.nix`](./flake.nix) builds a NixOS configuration per active host and
-  staged control-plane target; `nix flake check` evaluates all of these builds
+- [`flake.nix`](./flake.nix) builds a NixOS configuration per host;
+  `nix flake check` evaluates all of these builds
   and runs the checks collected by [`tests/flake-checks.nix`](./tests/flake-checks.nix),
   with check definitions grouped under [`tests/checks/`](./tests/checks/).
 - The normal `k8s-control-1`, `k8s-control-2` and `k8s-control-3` targets now
   contain the active configurations. The earlier incremental and `api-active`
   target names were removed. Their Linux builds matched the deployed system
-  paths on 2026-12-16. HAProxy uses `api-ha-stage-k8s-lb-1`, which retains the
-  FRR stage.
+  paths on 2026-12-16. The normal load-balancer, worker and storage targets
+  have been prepared to match their selected previously deployed stages.
+  The local Nix derivations matched those stages; the cleanup has not been
+  deployed. Review the intended configuration before any NixOS switch.
 - [`cluster-vars.nix`](./cluster-vars.nix) contains cluster-wide network
   settings and each node's role and addresses.
 - [`modules/`](./modules/) groups NixOS settings into system, network,

@@ -36,9 +36,9 @@ formatted a separate 20 GiB ext4 disk on worker-1 for Prometheus, with UUID
 `9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac`. The operator activated its mount
 temporarily and then persistently; the running system and boot profile
 matched, and the expected ext4 UUID was mounted at `/srv/prometheus`.
-Kubernetes volume configuration is not yet deployed. An opt-in
-`prometheus-storage-stage-k8s-worker-1` target prepares a `nofail` mount at
-`/srv/prometheus` while retaining the worker's NFS client stage; its focused
+The `k8s-worker-1` target now prepares the previously deployed
+`prometheus-storage-stage-k8s-worker-1` configuration, including a `nofail`
+mount at `/srv/prometheus` and NFS client support. The earlier stage's focused
 checks and system build passed on control-1. The operator verified the mounted
 UUID and created `/srv/prometheus/data` on the disk for a future local PV.
 Using a directory created only on the mounted disk, rather than the mount
@@ -119,10 +119,11 @@ directory contained `prometheus-db/wal` and `prometheus-db/chunks_head`,
 using 44 MiB at inspection. Persistence across pod replacement or reboot
 and restoration from backup remain untested.
 
-An opt-in `nfs-stage-k8s-storage-1` target prepares NFSv4 for the two worker
+The `k8s-storage-1` target now prepares the previously deployed
+`nfs-stage-k8s-storage-1` configuration, including NFSv4 for the two worker
 addresses, with `root_squash`, synchronous writes and a source-restricted
-TCP 2049 firewall rule. Its configuration checks and system build passed on
-control-1. On 2026-12-31 the operator activated the target temporarily, then
+TCP 2049 firewall rule. The earlier stage's configuration checks and system
+build passed on control-1. On 2026-12-31 the operator activated it temporarily, then
 persistently switched to the same generation. The boot profile and running
 generation matched, and NFS and SSH were active with the expected disk
 mounted. NFSv3 was disabled and NFSv4.1 and 4.2 enabled. Its export and host
@@ -145,11 +146,11 @@ both the firewall and export access list. Both real workers subsequently
 mounted the share read-only using a temporarily fetched NFS utility and
 unmounted it afterward. In a separate test, each worker wrote a marker and
 read the other worker's marker after remounting. The operator removed the
-test markers and directories. Opt-in `nfs-client-stage-k8s-worker-1` and
-`nfs-client-stage-k8s-worker-2` targets prepare NixOS NFS client support
-without changing the existing worker targets. Their system builds and focused
-configuration checks passed on control-1. The operator temporarily activated
-both worker stages: kubelet and `rpcbind` were active on each, and their
+test markers and directories. The former `nfs-client-stage-k8s-worker-1` and
+`nfs-client-stage-k8s-worker-2` targets prepared NixOS NFS client support.
+Their system builds and focused configuration checks passed on control-1.
+The normal worker targets now include that support. The operator temporarily
+activated both worker stages: kubelet and `rpcbind` were active on each, and their
 system `mount` helpers mounted the share read-only. The operator then switched
 both workers persistently to those same generations; their running systems
 matched their boot profiles, and all nodes reported Ready afterward.

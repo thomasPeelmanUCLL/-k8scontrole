@@ -60,9 +60,9 @@ that VM, the Shores hostname returned HTTP 200 through the Gateway's IPv4
 NodePort `32284` on each of the five nodes. This does not verify public IPv6
 reachability or the CloudStack firewall.
 
-The opt-in `gateway-http-stage-k8s-lb-1` NixOS target prepares an IPv6 port 80
+The former `gateway-http-stage-k8s-lb-1` NixOS target prepared an IPv6 port 80
 HAProxy frontend to those five NodePorts while preserving the API frontend
-and staged FRR configuration. It does not open the firewall and has not been
+and staged FRR configuration. It did not open the firewall and was not
 persistently deployed. On 2026-12-26 it was activated temporarily with a
 rollback watchdog; the firewall was unchanged, but an immediate local
 connection to port 80 failed. The baseline was restored and HAProxy was
@@ -152,11 +152,11 @@ External TCP/UDP forwarding was temporary and must not be assumed active;
 any new forwarding or firewall changes need separate approval. This recreates
 the test resources, not the shared Gateway, production routes or certificates.
 
-The opt-in `bgp-gateway-protocol-test-k8s-lb-1` target prepares temporary
+The former `bgp-gateway-protocol-test-k8s-lb-1` target prepared temporary
 IPv4 test proxies on the FRR VM: TCP `8080` to Gateway TCP `8080`, and UDP
 `15353` to Gateway UDP `5353`. UDP `5353` on the VM was already occupied by
-systemd-resolved. The target retains the API and existing HTTP test listener,
-and is not a production UDP proxy. On 2026-12-29 its Nix build and
+systemd-resolved. The target retained the API and existing HTTP test listener
+and was not a production UDP proxy. On 2026-12-29 its Nix build and
 configuration check passed. A guarded temporary activation passed local TCP
 and UDP checks. After the operator reported adding CloudStack forwarding
 rules, a Windows client received an nginx HTTP 200 response on public TCP
@@ -644,9 +644,9 @@ still demonstrate them.
 
 The Gateway Service now has `198.18.0.1`; FRR has five kernel next hops and
 an HTTP request from the FRR VM returned 200. This does not verify external
-access. The opt-in `bgp-gateway-http-k8s-lb-1` target prepares an IPv4
-port `18080` HAProxy listener to that address and opens that port on the VM.
-It preserves the API frontend and existing ports 80 and 443. A temporary
+access. The former `bgp-gateway-http-k8s-lb-1` target prepared an IPv4
+port `18080` HAProxy listener to that address and opened that port on the VM.
+The prepared normal load-balancer target retains this listener. A temporary
 activation returned HTTP 200 and was rolled back; a subsequent persistent
 activation also returned HTTP 200 from the LB VM. On 2026-12-29 a Windows
 client received HTTP 200 with the Shores Gateway hostname over public IPv4

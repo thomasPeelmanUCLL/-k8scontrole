@@ -9,11 +9,13 @@ a pruning Flux Kustomization can delete it from the cluster.
 ## Current setup
 
 - [NixOS targets](../../../flake.nix) and [host settings](../../../modules/)
-  define the operating-system side. Apply the staged targets used by the
-  running hosts rather than assuming every default target is safe.
-- The opt-in `gateway-http-stage-k8s-lb-1` target builds on the deployed
+  define the operating-system side. A local cleanup prepares normal host
+  targets matching the previously deployed load-balancer, worker and storage
+  stages; local derivations matched, but no host was switched for the cleanup.
+  Review the intended configuration before any NixOS switch.
+- The former `gateway-http-stage-k8s-lb-1` target built on the deployed
   three-backend API and FRR stage, adding an IPv6 HTTP proxy configuration
-  without opening the firewall. It is not persistently deployed. A temporary
+  without opening the firewall. It was not persistently deployed. A temporary
   activation was rolled back after an immediate local connection failure;
   a later temporary retry returned HTTP 200 locally and restored the baseline.
   Its concurrent API monitor passed 90 samples; the earlier API readiness

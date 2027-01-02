@@ -36,7 +36,7 @@
         specialArgs = { inherit vars; name = lb.name; host = lb; };
         modules = [ ./modules/system/base.nix ./modules/router/load-balancer.nix hardware ];
       };
-      mkNfsWorker = name: self.nixosConfigurations.${name}.extendModules {
+      mkNfsWorker = name: (mkHost name vars.hosts.${name}).extendModules {
         modules = [ { boot.supportedFilesystems = [ "nfs" ]; } ];
       };
       mkActiveHost = name: host:
@@ -71,140 +71,41 @@
             else mkHost name host)
           flakeHosts)
         // {
-          k8s-storage-1 = nixpkgs.lib.nixosSystem {
+          k8s-storage-1 = (nixpkgs.lib.nixosSystem {
             inherit system;
             specialArgs = { inherit vars; };
             modules = [
               ./hosts/k8s-storage-1/hardware-configuration.nix
               ./modules/storage/bootstrap.nix
             ];
+          }).extendModules {
+            modules = [ ./modules/storage/nfs-stage.nix ];
           };
-          nfs-stage-k8s-storage-1 =
-            self.nixosConfigurations.k8s-storage-1.extendModules {
-              modules = [ ./modules/storage/nfs-stage.nix ];
-            };
-          nfs-client-stage-k8s-worker-1 = mkNfsWorker "k8s-worker-1";
-          nfs-client-stage-k8s-worker-2 = mkNfsWorker "k8s-worker-2";
-          prometheus-storage-stage-k8s-worker-1 =
-            self.nixosConfigurations.nfs-client-stage-k8s-worker-1.extendModules {
-              modules = [ {
-                fileSystems."/srv/prometheus" = {
-                  device = "/dev/disk/by-uuid/9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac";
-                  fsType = "ext4";
-                  options = [ "nofail" ];
-                };
-              } ];
-            };
+          k8s-worker-1 = (mkNfsWorker "k8s-worker-1").extendModules {
+            modules = [ {
+              fileSystems."/srv/prometheus" = {
+                device = "/dev/disk/by-uuid/9fa5e1e2-0f21-4ebe-809a-dffcdc3d42ac";
+                fsType = "ext4";
+                options = [ "nofail" ];
+              };
+            } ];
+          };
+          k8s-worker-2 = mkNfsWorker "k8s-worker-2";
         }
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
-          ${lb.name} = mkLoadBalancer (hw lb.name);
-          bgp-router-stage-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [ ./modules/router/bgp-router-stage.nix ];
-            };
-          api-ha-stage-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
-              ];
-            };
-          bgp-gateway-routing-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                }
-              ];
-            };
-          bgp-gateway-http-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                }
-              ];
-            };
-          bgp-gateway-protocol-test-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                  k8scontrole.gatewayVipProtocolTest = true;
-                }
-              ];
-            };
-          bgp-gateway-ipv6-http-test-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                  k8scontrole.gatewayVipIpv6HttpTest = true;
-                }
-              ];
-            };
-          bgp-gateway-ipv6-https-test-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                  k8scontrole.gatewayVipIpv6HttpTest = true;
-                  k8scontrole.gatewayVipIpv6HttpsTest = true;
-                }
-              ];
-            };
-          api-ipv6-stage-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                  k8scontrole.gatewayVipIpv6HttpTest = true;
-                  k8scontrole.gatewayVipIpv6HttpsTest = true;
-                  k8scontrole.apiIpv6Proxy = true;
-                }
-              ];
-            };
-          migration-proxy-demo-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.bgpGatewayRouting = true;
-                  k8scontrole.gatewayVipHttpProxy = true;
-                  k8scontrole.gatewayVipIpv6HttpTest = true;
-                  k8scontrole.gatewayVipIpv6HttpsTest = true;
-                  k8scontrole.ingressGatewayMigrationDemo = true;
-                }
-              ];
-            };
-          gateway-http-stage-k8s-lb-1 =
-            (mkLoadBalancer (hw lb.name)).extendModules {
-              modules = [
-                ./modules/router/bgp-router-stage.nix
-                {
-                  k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
-                  k8scontrole.gatewayHttpProxy = true;
-                }
-              ];
-            };
+          ${lb.name} = (mkLoadBalancer (hw lb.name)).extendModules {
+            modules = [
+              ./modules/router/bgp-router-stage.nix
+              {
+                k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+                k8scontrole.bgpGatewayRouting = true;
+                k8scontrole.gatewayVipHttpProxy = true;
+                k8scontrole.gatewayVipIpv6HttpTest = true;
+                k8scontrole.gatewayVipIpv6HttpsTest = true;
+                k8scontrole.apiIpv6Proxy = true;
+              }
+            ];
+          };
         };
       checks.${system} = import ./tests/flake-checks.nix {
         inherit self nixpkgs system vars flakeHosts lb mkHost mkActiveHost mkLoadBalancer;
