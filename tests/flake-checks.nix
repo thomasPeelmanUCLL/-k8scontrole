@@ -8,5 +8,6 @@ nixpkgs.lib.mapAttrs
 // import ./checks/flux-scoping.nix args
 // import ./checks/nix-gc.nix args
 // import ./checks/networking.nix args
+// import ./checks/policy-audit.nix args
 // import ./checks/etcd.nix args
 // import ./checks/pki.nix args

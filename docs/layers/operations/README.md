@@ -41,6 +41,44 @@ external TCP/UDP forwarding, certificate renewal, tenant isolation or
 node-failure recovery. The demo routes are not required. Failure experiments
 and changes to live resources require separate approval.
 
+## Pod policy audit prototype
+
+The opt-in [pod policy prototype](../../../platform/policy-audit/) is not
+included in Flux and has not been installed or validated against the live
+API server. It uses Kubernetes `ValidatingAdmissionPolicy` with `Warn` and
+`Audit`, not `Deny`. It evaluates eight checks: explicit image tags or digests,
+no `latest` tag, no privileged containers, no privilege escalation,
+`runAsNonRoot: true`, a restricted seccomp profile, CPU and memory requests,
+and application readiness probes. Security and image checks include init and
+ephemeral containers; resource requests apply to application and init
+containers, and readiness probes to application containers only.
+
+The [flake check](../../../tests/checks/policy-audit.nix) renders the policy
+and exercises each CEL rule with passing and failing examples. It runs under
+the repository's `nix flake check` CI command. This is a local CEL interpreter
+test, not proof of API-server type checking or actual admission behavior.
+
+If installed later, the binding covers pod creates, updates and ephemeral
+container updates in every namespace; it does not retroactively inspect
+existing pods. Warnings are returned to the admission client, which may be a
+controller rather than a person. Audit annotations require a suitably
+configured and accessible Kubernetes API audit log; that configuration has
+not been established here. Neither mechanism alone is a report of all
+existing workloads. Validate audit capture and inventory existing workloads
+before drawing conclusions.
+
+This prototype does not enforce the restricted Pod Security Standard or
+provide an exception process. Before enforcement, inventory first- and
+third-party workloads, review each violation, pin the desired Pod Security
+version, document and narrowly scope exceptions with owners and expiry, and
+test pass/fail behavior and recovery in an isolated environment. Namespace
+exemptions from Pod Security Admission remove its checks for that namespace;
+they are not per-rule exceptions and need compensating controls. Decide how
+to authorize, audit and expire per-rule exceptions before adding any. Native
+admission runs in the API server rather than a separate policy controller;
+design its failure and lockout experiment accordingly and obtain separate
+approval before live changes.
+
 ## Current setup
 
 FRR and HAProxy were verified active after the router stage was switched. The
