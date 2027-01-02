@@ -6,4 +6,5 @@ resources:
   - ../../coredns
   - ../../ingress-nginx
   - ../../monitoring/infrastructure
+  - ../../radar/infrastructure
   - ../../tenant-access/shores-of-ebaria

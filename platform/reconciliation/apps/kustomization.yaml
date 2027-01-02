@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
   - ../../headlamp
   - ../../monitoring/release
+  - ../../radar/release
   - ../../tenant-reconciliation/shores-of-ebaria

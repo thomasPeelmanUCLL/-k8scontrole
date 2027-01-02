@@ -1,0 +1,47 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radar
+  namespace: radar
+spec:
+  interval: 30m
+  releaseName: radar
+  chart:
+    spec:
+      chart: radar
+      version: "1.25.1"
+      sourceRef:
+        kind: HelmRepository
+        name: radar
+        namespace: flux-system
+  values:
+    rbac:
+      secretAccess: none
+      secrets: false
+      helm: false
+      podExec: false
+      podLogs: false
+      portForward: false
+      traffic: false
+      viewNodeRuntime: false
+      crdGroups:
+        all: false
+        flux: true
+        certManager: true
+    disableExec: true
+    disableHelmWrite: true
+    disableSelfUpgrade: true
+    mcp:
+      enabled: false
+    cloud:
+      enabled: false
+    usageReporting:
+      enabled: false
+    hideCloudHints: true
+    env:
+      - name: RADAR_DISABLE_VERSION_CHECK
+        value: "1"
+      - name: RADAR_CLOUD_FUNNEL
+        value: "off"
+      - name: RADAR_POLL
+        value: "off"

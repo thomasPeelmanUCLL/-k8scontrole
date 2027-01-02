@@ -79,6 +79,42 @@ admission runs in the API server rather than a separate policy controller;
 design its failure and lockout experiment accordingly and obtain separate
 approval before live changes.
 
+## Radar dashboard
+
+The repository prepares Radar 1.25.1 as a Flux-managed, cluster-wide
+dashboard for Flux and cert-manager. It is a separate web UI, not a Headlamp
+plugin. The planned access is a Headlamp Desktop port-forward to
+`radar/radar` on port `9280`; no Ingress or Gateway route is configured.
+The [release](../../../platform/radar/release/radar.yaml) disables writes,
+exec, Helm changes, MCP, Cloud and Secret collection. Certificate status
+comes from cert-manager resources; certificates found only in Secrets are
+not collected. Radar's ClusterRole also permits a self-subject access review.
+The existing Headlamp permissions are unchanged.
+
+The [infrastructure](../../../platform/radar/infrastructure/radar.yaml)
+places an ingress-deny NetworkPolicy and a Cilium egress policy before the
+release is reconciled. The egress rule permits only the Kubernetes API
+entity; it does not permit DNS or Prometheus, so Prometheus-backed charts
+and other network integrations are not expected to work. Version checks and
+usage reporting are also disabled. The pinned chart archive is rendered and
+its permissions checked by [a flake check](../../../tests/checks/radar.nix);
+the OCI chart and the tested archive matched locally, but the live artifact
+and image have not been independently verified.
+
+Radar has no sign-in in this configuration. ClusterIP alone is not isolation,
+NetworkPolicies are additive, and node-originated traffic may bypass ingress
+policy. Anyone who can reach Radar can see the data its ServiceAccount can
+read, including ConfigMaps. Before treating it as private, check effective
+RBAC and all applicable policies, test access from another pod and from
+nodes, and verify that Headlamp port-forward and API connectivity work.
+Do not expose it through an Ingress or Gateway without a separately reviewed
+authentication and network design.
+
+This is configured but **not yet deployed or live-verified**. Review and
+approve deployment separately; after deployment, check Flux, Radar readiness,
+both dashboard views, and permitted and blocked traffic. Certificate renewal
+and ongoing metrics collection are not established by a working UI.
+
 ## Current setup
 
 FRR and HAProxy were verified active after the router stage was switched. The
