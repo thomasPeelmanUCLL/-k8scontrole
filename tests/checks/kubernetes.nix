@@ -110,7 +110,7 @@
         && builtins.toJSON target.services.certmgr.specs
           == builtins.toJSON (builtins.removeAttrs baseline.services.certmgr.specs [ "kubeProxyClient" ]);
     in
-    assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+    assert lib.all validNode (builtins.attrNames vars.additionalControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "kube-proxy-free-secondary-controls" { } "touch $out";
   api-endpoint =
     let
@@ -143,17 +143,17 @@
         let
           cfg = self.nixosConfigurations.${name}.config;
           kube = cfg.services.kubernetes;
-          host = vars.plannedControlPlanes.${name};
+          host = vars.additionalControlPlanes.${name};
           proxyEnabled = !(host.disableKubeProxy or false);
           localApi = "https://${host.ip4}:${toString vars.apiEndpoint.port}";
           enabled = [ "etcd" "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" ]
             ++ lib.optional proxyEnabled "kube-proxy";
           apiCerts = [ "apiServer" "apiserverProxyClient" "apiserverKubeletClient" "apiserverEtcdClient" ];
           peerNames = [ vars.cfsslIssuerHost ]
-            ++ builtins.filter (peer: peer <= name) (builtins.attrNames vars.plannedControlPlanes);
+            ++ builtins.filter (peer: peer <= name) (builtins.attrNames vars.additionalControlPlanes);
           peerHost = peer:
             if builtins.hasAttr peer vars.hosts then vars.hosts.${peer}
-            else vars.plannedControlPlanes.${peer};
+            else vars.additionalControlPlanes.${peer};
         in
         lib.all (service: cfg.systemd.services.${service}.enable) enabled
         && !cfg.systemd.services.cfssl.enable
@@ -193,6 +193,6 @@
           ([ "kube-apiserver" "kube-controller-manager" "kube-scheduler" "kubelet" ]
             ++ lib.optional proxyEnabled "kube-proxy");
     in
-    assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+    assert lib.all validNode (builtins.attrNames vars.additionalControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "active-api-configurations" { } "touch $out";
 }

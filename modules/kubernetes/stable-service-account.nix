@@ -1,7 +1,7 @@
 { config, lib, name, vars, ... }:
 let
   kube = config.services.kubernetes;
-  certificateOnly = builtins.hasAttr name vars.plannedControlPlanes;
+  certificateOnly = builtins.hasAttr name vars.additionalControlPlanes;
   token = "${kube.secretsPath}/apitoken.secret";
   remote = "https://${vars.cfsslIssuerHost}:${toString config.services.cfssl.port}";
   managedCerts = builtins.removeAttrs kube.pki.certs [ "serviceAccount" ];

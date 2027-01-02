@@ -1,7 +1,7 @@
 { config, host, lib, name, vars, ... }:
 let
   iface = host.iface or vars.iface;
-  peers = builtins.attrValues (vars.hosts // vars.plannedControlPlanes);
+  peers = builtins.attrValues (vars.hosts // vars.additionalControlPlanes);
   routerAsn = toString vars.bgp.routerAsn;
   nodeAsn = toString vars.bgp.nodeAsn;
   neighbor = ip: " neighbor ${ip} remote-as ${nodeAsn}\n";

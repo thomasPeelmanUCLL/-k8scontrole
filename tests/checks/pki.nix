@@ -32,11 +32,11 @@
         && !kube.pki.pkiTrustOnBootstrap
         && lib.all validSpec (builtins.attrValues specs)
         && specs.kubeletClient.request.CN == "system:node:${name}"
-        && lib.elem vars.plannedControlPlanes.${name}.ip4 specs.apiServer.request.hosts
-        && lib.elem vars.plannedControlPlanes.${name}.ip6 specs.apiServer.request.hosts
+        && lib.elem vars.additionalControlPlanes.${name}.ip4 specs.apiServer.request.hosts
+        && lib.elem vars.additionalControlPlanes.${name}.ip6 specs.apiServer.request.hosts
         && lib.elem vars.apiEndpoint.host specs.apiServer.request.hosts
         && lib.elem vars.apiLoadBalancer.ip4 specs.apiServer.request.hosts
-        && lib.elem vars.plannedControlPlanes.${name}.ip4 specs.etcd.request.hosts
+        && lib.elem vars.additionalControlPlanes.${name}.ip4 specs.etcd.request.hosts
         && kube.apiserver.etcd.servers == [ "https://etcd.local:2379" ]
         && cfg.services.etcd.listenClientUrls == [ "https://127.0.0.1:2379" ]
         && !(builtins.hasAttr "serviceAccount" specs)
@@ -50,7 +50,7 @@
         && lib.hasInfix "Missing CFSSL token" cfg.systemd.services.kube-certmgr-bootstrap.script
         && lib.hasInfix "Missing service-account signing key" cfg.systemd.services.kube-certmgr-bootstrap.script;
     in
-    assert lib.all validNode (builtins.attrNames vars.plannedControlPlanes);
+    assert lib.all validNode (builtins.attrNames vars.additionalControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "planned-control-plane-pki" { } "touch $out";
   pki-renewal =
     let

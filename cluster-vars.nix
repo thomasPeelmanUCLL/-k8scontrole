@@ -51,7 +51,7 @@ in {
   };
   cfsslIssuerHost = "k8s-control-1";
   # Additional active control planes; kept separate for their shared-CA configuration.
-  plannedControlPlanes = {
+  additionalControlPlanes = {
     k8s-control-2 = {
       ip4 = "10.1.1.178";
       ip6 = "2001:6a8:2880:1483:1:ff:fed6:29";

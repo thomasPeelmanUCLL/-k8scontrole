@@ -3,11 +3,11 @@ let
   iface = host.iface or vars.iface;
   controlPlanes = lib.filterAttrs (_: node: node.role == "control-plane") vars.hosts
     // lib.genAttrs config.k8scontrole.apiExtraControlPlanes
-      (name: vars.plannedControlPlanes.${name});
+      (name: vars.additionalControlPlanes.${name});
 in
 {
   options.k8scontrole.apiExtraControlPlanes = lib.mkOption {
-    type = lib.types.listOf (lib.types.enum (builtins.attrNames vars.plannedControlPlanes));
+    type = lib.types.listOf (lib.types.enum (builtins.attrNames vars.additionalControlPlanes));
     default = [ ];
     description = "Additional control-plane API backends enabled on this load balancer.";
   };

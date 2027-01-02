@@ -20,7 +20,7 @@
     assert staged.services.etcd.listenClientUrls == current.services.etcd.listenClientUrls;
     assert staged.services.etcd.peerClientCertAuth;
     assert lib.all (peer: lib.hasInfix (rule peer) staged.networking.firewall.extraCommands)
-       (builtins.attrValues vars.plannedControlPlanes);
+       (builtins.attrValues vars.additionalControlPlanes);
     nixpkgs.legacyPackages.${system}.runCommand "etcd-peer-preparation" { } "touch $out";
   etcd-peer-preparation-runtime =
     let
@@ -52,7 +52,7 @@
              vars = {
                cfsslIssuerHost = "k8s-control-1";
                iface = "etcd-test";
-               plannedControlPlanes = {
+               additionalControlPlanes = {
                  k8s-control-2.ip4 = "192.0.2.2";
                  k8s-control-3.ip4 = "192.0.2.3";
                };

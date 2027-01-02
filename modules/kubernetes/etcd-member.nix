@@ -1,19 +1,19 @@
 { config, lib, name, pkgs, vars, ... }:
 let
   kube = config.services.kubernetes;
-  host = vars.plannedControlPlanes.${name};
+  host = vars.additionalControlPlanes.${name};
   secrets = kube.secretsPath;
   etcdCert = "${secrets}/etcd.pem";
   etcdKey = "${secrets}/etcd-key.pem";
   peerNames =
     [ vars.cfsslIssuerHost ]
-    ++ builtins.filter (peer: peer <= name) (builtins.attrNames vars.plannedControlPlanes);
+    ++ builtins.filter (peer: peer <= name) (builtins.attrNames vars.additionalControlPlanes);
   firewallPeerNames =
-    [ vars.cfsslIssuerHost ] ++ builtins.attrNames vars.plannedControlPlanes;
+    [ vars.cfsslIssuerHost ] ++ builtins.attrNames vars.additionalControlPlanes;
   peerHost = peer:
     if builtins.hasAttr peer vars.hosts
     then vars.hosts.${peer}
-    else vars.plannedControlPlanes.${peer};
+    else vars.additionalControlPlanes.${peer};
   initialCluster = map
     (peer: "${peer}=https://${(peerHost peer).ip4}:2380")
     peerNames;
@@ -21,8 +21,8 @@ in
 {
   assertions = [
     {
-      assertion = builtins.hasAttr name vars.plannedControlPlanes;
-      message = "Only a planned control-plane node may activate as an etcd member.";
+      assertion = builtins.hasAttr name vars.additionalControlPlanes;
+      message = "Only an additional control-plane node may activate as an etcd member.";
     }
     {
       assertion = config.networking.firewall.backend == "iptables";

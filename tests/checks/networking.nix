@@ -113,7 +113,7 @@
       staged = ((mkLoadBalancer hardware).extendModules {
         modules = [
           ../../modules/router/bgp-router-stage.nix
-          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes; }
         ];
       }).config;
       router = ((mkLoadBalancer hardware).extendModules {
@@ -122,12 +122,12 @@
       serverLine = name: host:
         "server ${name} ${host.ip4}:${toString vars.apiEndpoint.port} check";
       expected = lib.filterAttrs (_: host: host.role == "control-plane") vars.hosts
-        // vars.plannedControlPlanes;
+        // vars.additionalControlPlanes;
     in
     assert lib.all (name: lib.hasInfix (serverLine name expected.${name}) staged.services.haproxy.config)
       (builtins.attrNames expected);
-    assert lib.all (name: !(lib.hasInfix (serverLine name vars.plannedControlPlanes.${name})
-      router.services.haproxy.config)) (builtins.attrNames vars.plannedControlPlanes);
+    assert lib.all (name: !(lib.hasInfix (serverLine name vars.additionalControlPlanes.${name})
+      router.services.haproxy.config)) (builtins.attrNames vars.additionalControlPlanes);
     assert staged.services.frr.config == router.services.frr.config;
     assert staged.services.frr.bgpd.extraOptions == router.services.frr.bgpd.extraOptions;
     assert staged.networking.firewall.extraCommands == router.networking.firewall.extraCommands;
@@ -157,7 +157,7 @@
     assert staged.services.frr.bgpd.enable;
     assert lib.elem "-n" staged.services.frr.bgpd.extraOptions;
     assert lib.hasInfix "route-map STAGE-DENY deny 10" staged.services.frr.config;
-    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
+    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.additionalControlPlanes));
     assert staged.services.haproxy.config == base.services.haproxy.config;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-router-stage-config" { } "touch $out";
   bgp-gateway-routing-config =
@@ -169,14 +169,14 @@
       baseline = ((mkLoadBalancer hardware).extendModules {
         modules = [
           ../../modules/router/bgp-router-stage.nix
-          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes; }
+          { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes; }
         ];
       }).config;
       routing = ((mkLoadBalancer hardware).extendModules {
         modules = [
           ../../modules/router/bgp-router-stage.nix
           {
-            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
             k8scontrole.bgpGatewayRouting = true;
           }
         ];
@@ -194,7 +194,7 @@
     assert lib.hasInfix "ip prefix-list GATEWAY-VIP seq 10 permit 198.18.0.1/32" routing.services.frr.config;
     assert lib.hasInfix "match ip address prefix-list GATEWAY-VIP" routing.services.frr.config;
     assert lib.hasInfix "maximum-paths 5" routing.services.frr.config;
-    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.plannedControlPlanes));
+    assert lib.all validPeer (builtins.attrValues (vars.hosts // vars.additionalControlPlanes));
     assert routing.services.haproxy.config == baseline.services.haproxy.config;
     assert routing.networking.firewall.extraCommands == baseline.networking.firewall.extraCommands;
     nixpkgs.legacyPackages.${system}.runCommand "bgp-gateway-routing-config" { } "touch $out";
@@ -209,7 +209,7 @@
         modules = [
           ../../modules/router/bgp-router-stage.nix
           {
-            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
             k8scontrole.bgpGatewayRouting = true;
           }
         ];
@@ -218,7 +218,7 @@
         modules = [
           ../../modules/router/bgp-router-stage.nix
           {
-            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+            k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
             k8scontrole.bgpGatewayRouting = true;
             k8scontrole.gatewayVipHttpProxy = true;
           }
@@ -248,7 +248,7 @@
       baseModules = [
         ../../modules/router/bgp-router-stage.nix
         {
-          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
           k8scontrole.bgpGatewayRouting = true;
           k8scontrole.gatewayVipHttpProxy = true;
         }
@@ -282,7 +282,7 @@
       baseModules = [
         ../../modules/router/bgp-router-stage.nix
         {
-          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
           k8scontrole.bgpGatewayRouting = true;
           k8scontrole.gatewayVipHttpProxy = true;
           k8scontrole.gatewayVipIpv6HttpTest = true;
@@ -321,7 +321,7 @@
       baseModules = [
         ../../modules/router/bgp-router-stage.nix
         {
-          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+          k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
           k8scontrole.bgpGatewayRouting = true;
           k8scontrole.gatewayVipHttpProxy = true;
           k8scontrole.gatewayVipIpv6HttpTest = true;
@@ -476,7 +476,7 @@
         running = router.succeed("vtysh -c 'show running-config'")
         assert "router bgp ${toString vars.bgp.routerAsn}" in running
         assert "route-map STAGE-DENY deny 10" in running
-        for peer in ${builtins.toJSON (builtins.attrValues (vars.hosts // vars.plannedControlPlanes))}:
+        for peer in ${builtins.toJSON (builtins.attrValues (vars.hosts // vars.additionalControlPlanes))}:
             for address in (peer["ip4"], peer["ip6"]):
                 assert f"neighbor {address} remote-as ${toString vars.bgp.nodeAsn}" in running
                 for direction in ("in", "out"):
@@ -508,7 +508,7 @@
             && (host.role != "control-plane" || hasRule
               "iptables -A nixos-fw -i ${iface} -s ${peer.ip4} -p tcp --dport 6443 -j nixos-fw-accept");
         in
-        lib.all validPeer (builtins.attrValues vars.plannedControlPlanes)
+        lib.all validPeer (builtins.attrValues vars.additionalControlPlanes)
         && cfg.networking.firewall.checkReversePath == "loose"
         && lib.all hasRule [
           "iptables -t mangle -I nixos-fw-rpfilter 1 -m mark --mark 0x200/0xf00 -m rpfilter --loose -j RETURN"
@@ -516,8 +516,8 @@
         ]
         && builtins.length proxyRules == 2
         && lib.all (peerName:
-          lib.hasInfix "${vars.plannedControlPlanes.${peerName}.ip4} ${peerName}"
-            cfg.networking.extraHosts) (builtins.attrNames vars.plannedControlPlanes)
+          lib.hasInfix "${vars.additionalControlPlanes.${peerName}.ip4} ${peerName}"
+            cfg.networking.extraHosts) (builtins.attrNames vars.additionalControlPlanes)
         && (host.role != "control-plane" || cfg.networking.hosts."127.0.0.2" == [ ]);
     in
     assert lib.all validNode (builtins.attrNames flakeHosts);

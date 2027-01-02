@@ -2,8 +2,8 @@
 {
   assertions = [
     {
-      assertion = builtins.hasAttr name vars.plannedControlPlanes;
-      message = "The staged API server is only for a planned control-plane node.";
+      assertion = builtins.hasAttr name vars.additionalControlPlanes;
+      message = "The staged API server is only for an additional control-plane node.";
     }
     {
       assertion = config.services.etcd.enable && !config.services.cfssl.enable;

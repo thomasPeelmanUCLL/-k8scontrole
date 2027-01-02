@@ -11,10 +11,10 @@
     let
       system = "x86_64-linux";
       vars = import ./cluster-vars.nix;
-      stagedHosts = nixpkgs.lib.mapAttrs
+      additionalControlPlaneHosts = nixpkgs.lib.mapAttrs
         (_: host: host // { role = "control-plane"; })
-        vars.plannedControlPlanes;
-      flakeHosts = vars.hosts // stagedHosts;
+        vars.additionalControlPlanes;
+      flakeHosts = vars.hosts // additionalControlPlaneHosts;
       hw = name: ./hosts + "/${name}/hardware-configuration.nix";
       mkHost = name: host: nixpkgs.lib.nixosSystem {
         inherit system;
@@ -26,7 +26,7 @@
           ./modules/network/cilium.nix
           ./modules/kubernetes/easy-certs-fix.nix
           (./modules/kubernetes + "/${host.role}.nix")
-        ] ++ nixpkgs.lib.optional (builtins.hasAttr name vars.plannedControlPlanes)
+        ] ++ nixpkgs.lib.optional (builtins.hasAttr name vars.additionalControlPlanes)
           ./modules/kubernetes/control-plane-pki-only.nix
           ++ nixpkgs.lib.optional (builtins.pathExists (hw name)) (hw name);
       };
@@ -62,7 +62,7 @@
       nixosConfigurations =
         (nixpkgs.lib.mapAttrs
           (name: host:
-            if builtins.hasAttr name vars.plannedControlPlanes then
+            if builtins.hasAttr name vars.additionalControlPlanes then
               mkActiveHost name host
             else if name == vars.cfsslIssuerHost then
               (mkHost name host).extendModules {
@@ -97,7 +97,7 @@
             modules = [
               ./modules/router/bgp-router-stage.nix
               {
-                k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.plannedControlPlanes;
+                k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
                 k8scontrole.bgpGatewayRouting = true;
                 k8scontrole.gatewayVipHttpProxy = true;
                 k8scontrole.gatewayVipIpv6HttpTest = true;

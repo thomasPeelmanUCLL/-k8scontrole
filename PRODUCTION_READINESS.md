@@ -333,7 +333,7 @@ opts out of `easyCerts` and the staged shared-CA PKI is deployed. This is not
 an HA deployment:
 no redundant API VIP or DNS name is configured, and control-plane 2 and 3 are
 provisioned, with address metadata staged in
-`plannedControlPlanes` and hardware files under `hosts/k8s-control-2/` and
+`additionalControlPlanes` and hardware files under `hosts/k8s-control-2/` and
 `hosts/k8s-control-3/`. Both secondaries are registered. On 2026-12-16, the
 single HAProxy VM at `10.1.1.248` was configured with all three API backends
 and reloaded successfully. Earlier probes through HAProxy returned `/readyz`

@@ -1,6 +1,6 @@
 { host, lib, vars, ... }:
 let
-  peers = builtins.attrValues (vars.hosts // vars.plannedControlPlanes);
+  peers = builtins.attrValues (vars.hosts // vars.additionalControlPlanes);
   iface = host.iface or vars.iface;
 
   ipv4CiliumRules = lib.concatMapStringsSep "\n" (peer: ''

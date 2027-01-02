@@ -1,7 +1,7 @@
 { config, lib, name, vars, host, ... }:
 let
   iface = host.iface or vars.iface;
-  peers = builtins.attrValues vars.plannedControlPlanes;
+  peers = builtins.attrValues vars.additionalControlPlanes;
 in
 {
   assertions = [
