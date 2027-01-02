@@ -77,7 +77,7 @@
               ./modules/storage/bootstrap.nix
             ];
           }).extendModules {
-            modules = [ ./modules/storage/nfs-stage.nix ];
+            modules = [ ./modules/storage/nfs.nix ];
           };
           k8s-worker-1 = (mkNfsWorker "k8s-worker-1").extendModules {
             modules = [ {

@@ -51,7 +51,7 @@
     nixpkgs.legacyPackages.${system}.testers.runNixOSTest {
       name = "storage-nfs-mount-runtime";
       nodes.machine = { pkgs, ... }: {
-        imports = [ ../../modules/storage/nfs-stage.nix ];
+        imports = [ ../../modules/storage/nfs.nix ];
         _module.args.vars = vars;
         virtualisation.fileSystems."/srv/k8s-shared" = {
           device = "/var/lib/nfs-test.img";
