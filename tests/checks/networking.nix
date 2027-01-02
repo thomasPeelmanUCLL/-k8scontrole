@@ -112,12 +112,12 @@
       };
       staged = ((mkLoadBalancer hardware).extendModules {
         modules = [
-          ../../modules/router/bgp-router-stage.nix
+          ../../modules/router/bgp-router.nix
           { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes; }
         ];
       }).config;
       router = ((mkLoadBalancer hardware).extendModules {
-        modules = [ ../../modules/router/bgp-router-stage.nix ];
+        modules = [ ../../modules/router/bgp-router.nix ];
       }).config;
       serverLine = name: host:
         "server ${name} ${host.ip4}:${toString vars.apiEndpoint.port} check";
@@ -144,7 +144,7 @@
       };
       base = (mkLoadBalancer hardware).config;
       staged = ((mkLoadBalancer hardware).extendModules {
-        modules = [ ../../modules/router/bgp-router-stage.nix ];
+        modules = [ ../../modules/router/bgp-router.nix ];
       }).config;
       validPeer = peer:
         lib.all (ip: lib.all (direction:
@@ -168,13 +168,13 @@
       };
       baseline = ((mkLoadBalancer hardware).extendModules {
         modules = [
-          ../../modules/router/bgp-router-stage.nix
+          ../../modules/router/bgp-router.nix
           { k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes; }
         ];
       }).config;
       routing = ((mkLoadBalancer hardware).extendModules {
         modules = [
-          ../../modules/router/bgp-router-stage.nix
+          ../../modules/router/bgp-router.nix
           {
             k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
             k8scontrole.bgpGatewayRouting = true;
@@ -207,7 +207,7 @@
       };
       routing = ((mkLoadBalancer hardware).extendModules {
         modules = [
-          ../../modules/router/bgp-router-stage.nix
+          ../../modules/router/bgp-router.nix
           {
             k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
             k8scontrole.bgpGatewayRouting = true;
@@ -216,7 +216,7 @@
       }).config;
       staged = ((mkLoadBalancer hardware).extendModules {
         modules = [
-          ../../modules/router/bgp-router-stage.nix
+          ../../modules/router/bgp-router.nix
           {
             k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
             k8scontrole.bgpGatewayRouting = true;
@@ -246,7 +246,7 @@
         fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
       };
       baseModules = [
-        ../../modules/router/bgp-router-stage.nix
+        ../../modules/router/bgp-router.nix
         {
           k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
           k8scontrole.bgpGatewayRouting = true;
@@ -280,7 +280,7 @@
         fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
       };
       baseModules = [
-        ../../modules/router/bgp-router-stage.nix
+        ../../modules/router/bgp-router.nix
         {
           k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
           k8scontrole.bgpGatewayRouting = true;
@@ -319,7 +319,7 @@
         fileSystems."/" = { device = "/dev/disk/by-label/test"; fsType = "ext4"; };
       };
       baseModules = [
-        ../../modules/router/bgp-router-stage.nix
+        ../../modules/router/bgp-router.nix
         {
           k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
           k8scontrole.bgpGatewayRouting = true;
@@ -457,7 +457,7 @@
       name = "bgp-router-stage-runtime";
       nodes.router = { lib, ... }: {
         imports = [
-          ({ config, lib, ... }: import ../../modules/router/bgp-router-stage.nix {
+          ({ config, lib, ... }: import ../../modules/router/bgp-router.nix {
             inherit config lib vars;
             host = lb;
             name = lb.name;

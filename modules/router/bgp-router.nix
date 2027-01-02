@@ -19,7 +19,7 @@ in
     assertions = [
       {
         assertion = name == vars.apiLoadBalancer.name;
-        message = "The BGP router stage is only for the API load-balancer host.";
+        message = "The BGP router is only for the API load-balancer host.";
       }
       {
         assertion = config.networking.firewall.backend == "iptables";

@@ -40,4 +40,4 @@ rollback are prepared; see the
 
 See [host networking](../../../modules/system/base.nix),
 [host firewall](../../../modules/network/firewall.nix) and
-[router firewall](../../../modules/router/bgp-router-stage.nix).
+[router firewall](../../../modules/router/bgp-router.nix).

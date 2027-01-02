@@ -161,5 +161,5 @@ report that explicitly. An interrupted run exits nonzero, but its recorded
 samples remain available. Requests are sequential and do not establish that
 all traffic remained available.
 
-See [FRR stage](../../../modules/router/bgp-router-stage.nix) and
+See [FRR router](../../../modules/router/bgp-router.nix) and
 [target architecture](../../TARGET_ARCHITECTURE.md).

@@ -93,7 +93,7 @@
         // nixpkgs.lib.optionalAttrs (builtins.pathExists (hw lb.name)) {
           ${lb.name} = (mkLoadBalancer (hw lb.name)).extendModules {
             modules = [
-              ./modules/router/bgp-router-stage.nix
+              ./modules/router/bgp-router.nix
               {
                 k8scontrole.apiExtraControlPlanes = builtins.attrNames vars.additionalControlPlanes;
                 k8scontrole.bgpGatewayRouting = true;
